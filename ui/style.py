@@ -1,0 +1,41 @@
+"""The only place with CSS. The app still works, only looks plainer, without it.
+
+Selectors are limited to data-testid attributes and the st-key-<key> classes that
+Streamlit gives keyed containers.
+"""
+
+import streamlit as st
+
+from ui.theme import FONT_SIZES
+
+_CSS = f"""
+<style>
+/* Less empty space above the page title. */
+[data-testid="stMainBlockContainer"] {{
+    padding-top: 2.5rem;
+}}
+
+/* Large hero title on Home (container key "card-hero"). */
+.st-key-card-hero [data-testid="stHeading"] h1 {{
+    font-size: {FONT_SIZES["hero_title"]}px;
+    line-height: 1.1;
+    padding-bottom: 0.1rem;
+}}
+
+/* Soft shadow on containers whose key starts with "card-". */
+[class*="st-key-card-"] {{
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.06);
+}}
+
+/* Spaced capitals for the group label above a page title. */
+.st-key-page-group p {{
+    letter-spacing: 0.08em;
+    font-weight: 600;
+}}
+</style>
+"""
+
+
+def apply() -> None:
+    """Add BeneSim's small CSS layer to the current page."""
+    st.html(_CSS)

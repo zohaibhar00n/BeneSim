@@ -1,0 +1,49 @@
+"""Tests for ui/charts.py: one style, fixed colours, plain data for the report."""
+
+import json
+
+import pytest
+
+from ui.charts import (bar_chart, chart_config, donut_chart, line_chart, partition_chart,
+                       size_curve_chart)
+from ui.theme import COLORS
+
+
+def test_size_curve_uses_log_axis_markers_and_stream_colours() -> None:
+    fig, data = size_curve_chart({
+        "King data": {"x": [1000, 500], "y": [90, 50], "role": "feed", "markers": True},
+        "Model": {"x": [1000, 500], "y": [88, 52]},
+    })
+    assert fig.layout.xaxis.type == "log"
+    assert data["x_title"] == "Particle size (µm)"
+    assert [s["mode"] for s in data["series"]] == ["markers", "lines"]
+    assert data["series"][0]["color"] == COLORS["feed"]
+    assert fig.layout.legend.orientation == "h"
+    assert json.loads(json.dumps(data)) == data
+
+
+def test_recycle_is_amber_and_dashed() -> None:
+    _, data = line_chart([1, 2], {"Recycle": {"y": [3, 4], "role": "recycle"}}, "x (s)", "y (t/h)")
+    assert data["series"][0]["color"] == COLORS["recycle"]
+    assert data["series"][0]["dash"] == "dash"
+
+
+def test_partition_and_bar_and_donut() -> None:
+    fig, data = partition_chart([100, 50], {"Model": [90, 40]}, {"King": [88, 42]})
+    assert fig.layout.xaxis.type == "log" and data["series"][1]["mode"] == "markers"
+    _, bars = bar_chart(["a", "b"], {"RR": [1, 2], "LN": [2, 1]}, "Residuals", "Model", "Error (%)")
+    assert bars["kind"] == "bar" and len(bars["series"]) == 2
+    _, donut = donut_chart(["Pass"], [3], ["pass"], "Checks")
+    assert donut["colors"] == [COLORS["pass"]]
+
+
+def test_mismatched_series_is_refused() -> None:
+    with pytest.raises(ValueError):
+        line_chart([1, 2, 3], {"a": [1, 2]}, "x", "y")
+
+
+def test_png_download_named_after_chart() -> None:
+    config = chart_config("Partition curve")
+    assert config["toImageButtonOptions"] == {"format": "png", "scale": 3,
+                                              "filename": "partition_curve"}
+    assert config["displaylogo"] is False

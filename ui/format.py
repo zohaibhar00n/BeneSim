@@ -1,0 +1,106 @@
+"""Number and unit formatting: every number shown in BeneSim goes through here."""
+
+import math
+import numbers
+import re
+from collections.abc import Callable, Mapping
+
+import pandas as pd
+from pandas.io.formats.style import Styler
+
+MISSING = "–"  # en dash for a missing value
+
+_UNIT_WORDS: dict[str, str] = {
+    "um": "µm",
+    "degC": "°C",
+    "deg": "°",
+}
+_SUPERSCRIPTS: dict[str, str] = {"2": "²", "3": "³"}
+
+
+def unit_symbol(unit: str) -> str:
+    """Return a plain unit name with display symbols, e.g. "t/m3" -> "t/m³", "um" -> "µm"."""
+    for word, symbol in _UNIT_WORDS.items():
+        unit = re.sub(rf"\b{word}\b", symbol, unit)
+    return re.sub(r"(m)([23])\b", lambda m: m.group(1) + _SUPERSCRIPTS[m.group(2)], unit)
+
+
+def _join(number: str, unit: str) -> str:
+    """Put a number and its unit symbol together."""
+    if not unit:
+        return number
+    symbol = unit_symbol(unit)
+    return number + symbol if symbol == "°" else f"{number} {symbol}"
+
+
+def _is_missing(value: object) -> bool:
+    """True for None and NaN."""
+    return value is None or (isinstance(value, float) and math.isnan(value))
+
+
+def fmt(value: float | None, unit: str = "", sig: int = 4) -> str:
+    """Format a number to `sig` significant figures with thousands separators and a unit.
+
+    Integers are shown in full. Values below 0.001 (and from 1e12 up) use scientific
+    notation. Example: fmt(1074.2, "um") -> "1,074 µm"; fmt(552.27, "t/h") -> "552.3 t/h".
+    """
+    if _is_missing(value):
+        return _join(MISSING, unit)
+    if isinstance(value, bool):
+        raise ValueError("fmt needs a number, not True or False.")
+    if isinstance(value, numbers.Integral):
+        return _join(f"{value:,}", unit)
+    value = float(value)
+    if math.isinf(value):
+        return _join("∞" if value > 0 else "-∞", unit)
+    if value == 0:
+        return _join("0", unit)
+    magnitude = abs(value)
+    if magnitude < 1e-3 or magnitude >= 1e12:
+        return _join(f"{value:.{sig - 1}e}", unit)
+    exponent = math.floor(math.log10(magnitude))
+    rounded = round(value, sig - 1 - exponent)
+    if rounded != 0 and math.floor(math.log10(abs(rounded))) > exponent:
+        exponent += 1  # rounding moved the value up a decade, e.g. 9999.6 -> 10,000
+    decimals = max(0, sig - 1 - exponent)
+    return _join(f"{rounded:,.{decimals}f}", unit)
+
+
+def fmt_fixed(value: float | None, decimals: int, unit: str = "") -> str:
+    """Format a number with a fixed number of decimals, e.g. a time of 0.04 s."""
+    if _is_missing(value):
+        return _join(MISSING, unit)
+    return _join(f"{value:,.{decimals}f}", unit)
+
+
+def fmt_pct(fraction: float | None, decimals: int = 1) -> str:
+    """Format a fraction as a percentage, e.g. 0.89901 -> "89.9 %"."""
+    if _is_missing(fraction):
+        return f"{MISSING} %"
+    return f"{fraction * 100:,.{decimals}f} %"
+
+
+_TABLE_FORMATS: dict[str, Callable[[float], str]] = {
+    "sig": fmt,
+    "pct": fmt_pct,
+    "percent": lambda v: fmt_fixed(v, 1),
+    "int": lambda v: fmt_fixed(v, 0),
+    "text": str,
+}
+
+
+def fmt_table(df: pd.DataFrame, formats: Mapping[str, str] | None = None) -> Styler:
+    """Return a Styler for st.dataframe that shows numbers through fmt.
+
+    Numeric columns use 4 significant figures unless `formats` names another style for
+    the column: "sig", "pct" (fraction shown as %), "percent" (value already in %, one
+    decimal), "int" or "text". The numbers stay numbers, so the table still sorts.
+    """
+    formats = dict(formats or {})
+    unknown = {style for style in formats.values() if style not in _TABLE_FORMATS}
+    if unknown:
+        raise ValueError(f"Unknown table format {sorted(unknown)}; use one of {list(_TABLE_FORMATS)}.")
+    numeric = df.select_dtypes("number").columns
+    styles = {col: _TABLE_FORMATS[formats.get(col, "sig")] for col in numeric}
+    styles.update({col: _TABLE_FORMATS[style] for col, style in formats.items() if col in df})
+    return df.style.format(styles, na_rep=MISSING)

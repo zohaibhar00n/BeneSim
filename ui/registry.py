@@ -1,0 +1,86 @@
+"""Every BeneSim page in one list: app.py builds the navigation from it and Home builds
+its tool cards from it. A later prompt adds a page by adding one PageInfo line."""
+
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+import streamlit as st
+
+ROOT = Path(__file__).resolve().parent.parent
+SECTIONS: tuple[str, ...] = (
+    "Start", "Particles", "Classification", "Comminution", "Plant", "Separation", "Evidence",
+)
+
+
+@dataclass(frozen=True)
+class PageInfo:
+    """A page: its file, navigation title and icon, section and, for tools, a card text.
+
+    tool=False marks Home and Help; main=True puts a link to the page in the Home hero.
+    """
+
+    file: str
+    title: str
+    icon: str
+    section: str
+    summary: str = ""
+    chapter: int | None = None
+    tool: bool = True
+    main: bool = False
+    default: bool = False
+
+    @property
+    def path(self) -> Path:
+        """Absolute path of the page file."""
+        return ROOT / self.file
+
+    def st_page(self) -> st.Page:
+        """The st.Page for the navigation and for st.page_link (both must match)."""
+        return st.Page(self.path, title=self.title, icon=self.icon, default=self.default)
+
+
+PAGES: list[PageInfo] = [
+    PageInfo("app_pages/home.py", "Home", ":material/home:", "Start",
+             summary="Overview of the tools and their book checks.", tool=False, default=True),
+    PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
+             summary="How a page works, units, glossary and references.", tool=False, main=True),
+]
+
+
+def existing_pages() -> list[PageInfo]:
+    """Pages whose file exists, in registry order."""
+    return [p for p in PAGES if p.path.exists()]
+
+
+def tools() -> list[PageInfo]:
+    """Existing tool pages (not Home or Help)."""
+    return [p for p in existing_pages() if p.tool]
+
+
+def by_section(pages: list[PageInfo]) -> dict[str, list[PageInfo]]:
+    """Group pages by section in navigation order, leaving out empty sections."""
+    groups = {s: [p for p in pages if p.section == s] for s in SECTIONS}
+    return {s: group for s, group in groups.items() if group}
+
+
+def navigation_pages() -> dict[str, list[st.Page]]:
+    """The st.navigation input: section name -> st.Page objects with Material icons."""
+    return {
+        section: [p.st_page() for p in group]
+        for section, group in by_section(existing_pages()).items()
+    }
+
+
+def chapters_covered() -> int:
+    """Number of distinct King chapters that the existing tools cover."""
+    return len({p.chapter for p in tools() if p.chapter is not None})
+
+
+def equations_implemented(folder: Path = ROOT / "models") -> int:
+    """Count the distinct King equation numbers cited ("Eq. 4.43", "Eqs. 2.3-2.5") in models/."""
+    numbers: set[str] = set()
+    for file in folder.glob("*.py"):
+        for citation in re.findall(r"Eqs?\.\s*([\d.,\s\-–and]+)", file.read_text(encoding="utf-8")):
+            numbers.update(re.findall(r"\d+\.\d+[a-z]?", citation))
+    return len(numbers)

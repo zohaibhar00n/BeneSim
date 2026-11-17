@@ -1,0 +1,42 @@
+# BeneSim settings. Colours must match ui/theme.py.
+# Both themes are defined, so the user can switch in the app's settings menu.
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+linkColor = "#0F766E"
+borderColor = "#E2E8F0"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+font = "sans-serif"
+
+[theme.light.sidebar]
+backgroundColor = "#0B2530"
+secondaryBackgroundColor = "#12343F"
+textColor = "#E2EEF0"
+primaryColor = "#2DD4BF"
+borderColor = "#1E4652"
+linkColor = "#5EEAD4"
+
+[theme.dark]
+primaryColor = "#2DD4BF"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#111C2E"
+textColor = "#E2E8F0"
+borderColor = "#1E293B"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+font = "sans-serif"
+
+[theme.dark.sidebar]
+backgroundColor = "#07161D"
+secondaryBackgroundColor = "#0E2630"
+textColor = "#E2EEF0"

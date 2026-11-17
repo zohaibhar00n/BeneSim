@@ -1,0 +1,171 @@
+"""Shared page parts. Tool pages call them in this order: page_header, settings_panel,
+kpi_row, result_tabs, page_actions, status_footer."""
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any, NamedTuple
+
+import pandas as pd
+import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
+
+from ui.cases import save_case
+from ui.export import excel_download
+from ui.format import fmt, fmt_fixed, fmt_pct
+from ui.report import RowsInput, add_to_report_button, make_report_item, rows_frame
+from ui.state import page_key
+
+TAB_LABELS: tuple[str, ...] = (
+    ":material/show_chart: Charts",
+    ":material/table: Table",
+    ":material/function: Equations",
+    ":material/description: Model notes",
+    ":material/verified: Book check",
+)
+
+
+@dataclass
+class Kpi:
+    """One result card: the value is formatted with its unit; delta is against a base case."""
+
+    label: str
+    value: float | int | str | None
+    unit: str = ""
+    help: str = ""
+    delta: float | None = None
+    sparkline: Sequence[float] | None = None
+
+
+class ResultTabs(NamedTuple):
+    """The five result tabs of a tool page."""
+
+    charts: DeltaGenerator
+    table: DeltaGenerator
+    equations: DeltaGenerator
+    notes: DeltaGenerator
+    check: DeltaGenerator
+
+
+def page_header(title: str, purpose: str, king_ref: str, group: str, icon: str) -> None:
+    """Group label, title with icon, purpose in muted text, and King / steady-state badges."""
+    with st.container(key="page-group"):
+        st.caption(f":primary[{group.upper()}]")
+    st.title(title, icon=icon, anchor=False)
+    st.markdown(f":gray[{purpose}]")
+    with st.container(horizontal=True, gap="small"):
+        st.badge(king_ref, icon=":material/menu_book:", color="blue")
+        st.badge("Steady state", icon=":material/balance:", color="gray")
+
+
+def settings_panel() -> tuple[DeltaGenerator, DeltaGenerator]:
+    """Split the page: return (settings box, results column); settings take a third."""
+    left, right = st.columns([1, 2], gap="large")
+    box = left.container(border=True, key="card-settings")
+    box.subheader(":material/tune: Settings", anchor=False)
+    return box, right
+
+
+def section(title: str, icon: str) -> DeltaGenerator:
+    """An expanded group of inputs, e.g. section("Feed", ":material/input:")."""
+    return st.expander(title, expanded=True, icon=icon)
+
+
+def _metric_value(kpi: Kpi) -> str:
+    """Card value text: strings as given, numbers through fmt with the unit."""
+    return kpi.value if isinstance(kpi.value, str) else fmt(kpi.value, kpi.unit)
+
+
+def kpi_row(items: Sequence[Kpi | Mapping[str, Any]]) -> None:
+    """Show 3 to 5 bordered metric cards with units, optional delta and sparkline."""
+    kpis = [k if isinstance(k, Kpi) else Kpi(**k) for k in items]
+    if not 3 <= len(kpis) <= 5:
+        raise ValueError(f"kpi_row shows 3 to 5 cards, but got {len(kpis)}.")
+    for column, kpi in zip(st.columns(len(kpis)), kpis):
+        delta = None
+        if kpi.delta is not None:
+            delta = ("+" if kpi.delta > 0 else "") + fmt(kpi.delta, kpi.unit)
+        column.metric(kpi.label, _metric_value(kpi), delta=delta, help=kpi.help or None,
+                      border=True, chart_data=kpi.sparkline)
+
+
+def result_tabs() -> ResultTabs:
+    """Create the tabs Charts, Table, Equations, Model notes and Book check."""
+    return ResultTabs(*st.tabs(list(TAB_LABELS)))
+
+
+def book_badge(name: str, rel_diff: float, tol: float) -> None:
+    """Green badge when BeneSim matches King's value within `tol` (fraction), amber otherwise."""
+    if abs(rel_diff) <= tol:
+        st.badge(f"Matches King {name} within {fmt_pct(tol)}", icon=":material/check_circle:",
+                 color="green")
+    else:
+        st.badge(f"Differs from King {name} by {fmt_pct(abs(rel_diff))}", icon=":material/warning:",
+                 color="orange")
+
+
+def _load_values(values: Mapping[str, Any]) -> None:
+    """Button callback: write example values into the session before widgets are drawn."""
+    for key, value in values.items():
+        st.session_state[key] = value
+    st.toast("Book example loaded", icon=":material/menu_book:")
+
+
+def example_button(key: str, values: Mapping[str, Any], label: str = "Load book example") -> None:
+    """A button that writes `values` (widget key -> value) into st.session_state and reruns."""
+    st.button(label, key=key, icon=":material/menu_book:", on_click=_load_values,
+              args=(dict(values),), width="stretch")
+
+
+def _save_case_from_popover(page: str, inputs: RowsInput | None, results: RowsInput | None,
+                            charts: Sequence[Mapping[str, Any]] | None) -> None:
+    """Save-case button callback: store the case under the typed name, then clear the name."""
+    name_key = page_key(page, "case_name")
+    save_case(page, st.session_state.get(name_key, ""), inputs, results, charts)
+    st.session_state[name_key] = ""
+
+
+def page_actions(page: str, title: str, king_ref: str, inputs: RowsInput | None,
+                 results: RowsInput | None, tables: Mapping[str, pd.DataFrame] | None = None,
+                 charts: Sequence[Mapping[str, Any]] | None = None,
+                 check_ids: Sequence[str] | None = None,
+                 equations: Sequence[Mapping[str, Any]] | None = None,
+                 sheets: Mapping[str, pd.DataFrame] | None = None) -> None:
+    """One row of actions: "Add to report", "Save case" and "Download Excel".
+
+    The Excel file holds the inputs (first sheet), the results and then `sheets`.
+    """
+    item = make_report_item(page, title, king_ref, inputs, results, tables, charts, equations,
+                            check_ids)
+    with st.container(horizontal=True, gap="small"):
+        add_to_report_button(item, key=page_key(page, "add_report"))
+        with st.popover("Save case", icon=":material/bookmark:"):
+            name = st.text_input("Case name", key=page_key(page, "case_name"),
+                                 placeholder="Base case", help="A short name to find this case later.")
+            st.button("Save", key=page_key(page, "save_case"), type="primary",
+                      disabled=not name.strip(), on_click=_save_case_from_popover,
+                      args=(page, inputs, results, charts))
+        workbook = {"Inputs": rows_frame(inputs), "Results": rows_frame(results), **(sheets or {})}
+        excel_download(workbook, f"BeneSim_{page}", title, key=page_key(page, "excel"))
+
+
+def status_footer(model: str, king_ref: str, seconds: float, extra: str = "") -> None:
+    """One caption line, e.g. "Model: Karra (1979) - King Eq. 4.30-4.48 - computed in 0.04 s"."""
+    parts = [f"Model: {model}", king_ref, f"computed in {fmt_fixed(seconds, 2, 's')}"]
+    st.caption(" - ".join(parts + ([extra] if extra else [])))
+
+
+def empty_state(icon: str, title: str, text: str) -> None:
+    """A centred bordered box for a page or panel that has no data yet."""
+    with st.container(border=True, horizontal_alignment="center"):
+        st.markdown(f"### {icon}", text_alignment="center")
+        st.markdown(f"**{title}**", text_alignment="center")
+        st.caption(text, text_alignment="center")
+
+
+def show_error(exc: Exception) -> None:
+    """Show a plain one-sentence error; the technical details sit in a closed expander."""
+    plain = str(exc) if isinstance(exc, ValueError) and str(exc) else (
+        "The calculation could not be completed. Check the inputs and try again.")
+    st.error(plain, icon=":material/error:")
+    with st.expander("Details", expanded=False, icon=":material/info:"):
+        st.code(f"{type(exc).__name__}: {exc}", language=None)

@@ -1,0 +1,43 @@
+"""BeneSim colours and font sizes: the only place where colour codes live.
+
+The theme colours repeat .streamlit/config.toml so that charts, logos and exports use
+the same values as the app.
+"""
+
+COLORS: dict[str, str] = {
+    # Brand
+    "brand": "#0F766E",
+    "brand_light": "#2DD4BF",
+    "sidebar": "#0B2530",
+    "sidebar_text": "#E2EEF0",
+    "text": "#0F172A",
+    "surface": "#F1F5F9",
+    "border": "#E2E8F0",
+    # Streams
+    "feed": "#64748B",
+    "product1": "#0F766E",
+    "product2": "#D97706",
+    "product3": "#2563EB",
+    "extra": "#7C3AED",
+    "recycle": "#D97706",
+    # Check status
+    "pass": "#15803D",
+    "explained": "#B45309",
+    "reference": "#1D4ED8",
+    "fail": "#B91C1C",
+    # Text
+    "muted": "#64748B",
+    # Chart grid (slate, mostly transparent so it suits light and dark mode)
+    "grid": "rgba(100, 116, 139, 0.22)",
+}
+
+# Colour order for chart series that have no stream role.
+SERIES_ORDER: tuple[str, ...] = ("product1", "product2", "product3", "extra", "feed")
+
+# Chart and page font sizes in px.
+FONT_SIZES: dict[str, int] = {
+    "chart_label": 13,
+    "chart_title": 15,
+    "hero_title": 52,
+    "page_title": 32,
+}
