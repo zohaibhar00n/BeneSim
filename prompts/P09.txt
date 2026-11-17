@@ -1,0 +1,97 @@
+PROMPT 9 - DENSE-MEDIUM SEPARATION OF COAL
+
+Read CLAUDE.md. Plan first. New file models/dense_medium.py.
+
+WASHABILITY (King Sec. 2.7)
+  A washability table lists density fractions with their mass % and ash %.
+  Cumulative floats up to fraction n: yield = sum of mass 1..n; ash = sum(mass*ash)/
+  yield. Cumulative sinks: the same from the heavy end.
+  Composite of a size-by-size table: mass % of density fraction j = sum over sizes s of
+  (size weight_s * washability_js).
+  FUNCTIONS: composite_washability(size_weights, table); washability_curves(mass_pct,
+  ash_pct) -> floats and sinks yield and ash for each fraction; yield_at_ash(curves,
+  ash) by linear interpolation on the cumulative floats points.
+
+PARTITION CURVES (King Sec. 7.2). Rc = fraction to FLOATS (clean coal), x = rho/rho50,
+rho = representative density of each fraction. Imperfection Ic = EPM/rho50 (Eq. 7.8),
+EPM = (rho25 - rho75)/2. Table 7.1 forms, with lam from Ic:
+  1  G(lam*(1 - x)),  G = standard normal distribution     lam = 0.674/Ic
+  2  1 - G(lam*ln x)                                        lam = 0.674/asinh(Ic)
+  3  1/(1 + exp(lam*(x - 1)))                               lam = 1.099/Ic
+  4  1/(1 + x^lam)                                          lam = 1.099/asinh(Ic)
+  5  exp(-0.693*x^lam)              solve 2*Ic = 2^(1/lam) - 0.415^(1/lam)
+  6  1 - exp(-0.693*x^(-lam))       solve 2*Ic = 2.411^(1/lam) - 0.5^(1/lam)
+  7  (e^lam - 1)/(e^lam + e^(lam*x) - 2)
+                                    solve 2*lam*Ic = ln((9*e^lam - 6)/(e^lam + 2))
+  8  1/2 - (1/pi)*atan(lam*(x - 1))                         lam = 1.0/Ic
+  9  1/(1 + exp(lam*(x^n - 1)))     solve 2*Ic = (1 + 1.099/lam)^(1/n)
+                                                 - (1 - 1.099/lam)^(1/n)
+  Short circuits (Eq. 7.6): R = beta + (1 - alpha - beta)*Rc; alpha = fraction of
+  every density class sent to sinks regardless, beta = sent to floats (both default 0).
+  Cut point by size, Gottfried-Jacobsen (Eq. 7.53-7.54): rho50 of size class s =
+  target rho50 * (a + b*exp(-c*rep_s/d_mean)), d_mean = mass-weighted mean of the
+  representative sizes of the feed; a, b, c from Table 7.5.
+  FUNCTIONS: partition(x, form, Ic, n=2); lam_for(form, Ic, n); separate(table,
+  size_weights, rep_sizes_mm, sg_rep, ash, rho50, Ic, form, alpha, beta, size_unit=None)
+  -> floats and sinks yield and ash, by size and in total, and organic efficiency =
+  100 * actual yield / washability yield at the same ash.
+
+DATA (King Table 10.6), each file with a comment line naming the source:
+ data/table_10_6a_coal_size.csv - columns passed, retained, weight_pct, ash_pct:
+  ,1.5 in,15.8,18.12  1.5 in,0.75 in,22.5,13.44  0.75 in,0.375 in,18.2,12.17
+  0.375 in,28 mesh,33.2,11.08  28 mesh,100 mesh,4.5,10.88  100 mesh,200 mesh,1.7,12.25
+  200 mesh,,4.1,27.07
+  representative sizes (mm), from limits 76.2, 38.1, 19.05, 9.525, 0.600, 0.150,
+  0.075: 53.88, 26.94, 13.47, 2.391, 0.300, 0.106, 0.053
+ data/table_10_6b_coal_density.csv - columns sg_sink, sg_float, sg_rep, ash_pct,
+  sulfur_pct, btu_lb:
+  ,1.30,1.299,2.96,0.99,14812  1.30,1.35,1.325,5.93,1.13,14387
+  1.35,1.40,1.375,11.04,1.83,13350  1.40,1.45,1.425,16.07,1.68,12502
+  1.45,1.50,1.475,22.78,1.26,11424  1.50,1.60,1.550,28.99,0.91,10386
+  1.60,1.70,1.650,36.43,0.83,9122  1.70,1.80,1.750,45.71,0.58,7493
+  1.80,2.17,1.985,58.99,0.88,5296  2.17,,2.500,81.52,2.38,1850
+ data/table_10_6c_coal_washability.csv - weight % of each density fraction (rows, in
+  the order of 10_6b) in each size fraction (columns, in the order of 10_6a):
+  37.7,42.4,41.0,50.3,63.0,60.7,48.94
+  31.1,28.0,30.1,23.4,14.2,12.9,10.40
+  1.9,7.4,9.0,8.1,5.9,4.0,3.22
+  1.4,2.9,4.4,4.3,3.2,4.9,3.95
+  2.4,2.0,1.9,1.7,1.4,2.1,1.69
+  4.0,5.4,3.6,2.4,2.2,2.9,2.34
+  3.7,3.4,2.4,1.7,1.3,1.7,1.37
+  2.9,1.9,1.8,1.4,0.9,1.0,0.81
+  9.0,4.0,3.3,2.8,2.4,2.7,2.18
+  5.9,2.6,2.5,3.9,5.5,7.1,25.10
+ data/table_7_5_cutpoint_by_size.csv - King Table 7.5 - columns unit, a, b, c:
+  water-only cyclone,0.8,0.6,1.26  dense-medium cyclone,0.98,0.1,1.61
+  shaking table,0.97,0.3,7.7  coal washing drum,0.98,0.1,1.61
+
+PAGE app_pages/dense_medium.py (group Separation, icon layers)
+Header: "Dense-medium separation", "Clean-coal yield and ash at a cut density", "King
+Sec. 2.7 and 7.2, Table 7.1, Table 10.6". Settings: cut density, imperfection Ic (or
+EPM, with a switch), curve form (1-9, named), short circuits, size effect on or off
+(unit type from Table 7.5). Cards: clean-coal yield, clean-coal ash, reject ash,
+ideal yield and ash at the same density, organic efficiency. Charts: the partition
+curve with the ideal step; cumulative floats and sinks (yield against ash); what-if:
+yield and ash against cut density from 1.30 to 1.90; yield by size fraction.
+Table: each density fraction with feed %, % to floats, floats and sinks mass.
+Load book example = Table 10.6 coal, cut 1.50, Ic 0.02, form 3, no short circuits.
+
+TESTS (tests/test_dense_medium.py)
+- Table 10.6 composite mass % by density = 45.53, 25.75, 6.76, 3.49, 1.91, 3.54, 2.49,
+  1.77, 4.10, 4.66 (within 0.01); whole-coal ash 13.58 % from the composite and
+  13.59 % from Table 10.6a
+- cumulative floats: at 1.40, 78.04 % at 4.64 % ash; at 1.50, 83.43 % at 5.53 % ash
+- every form gives Rc = 0.5 at x = 1; the Ic read back from each curve equals the Ic
+  put in (1e-3); lam for Ic = 0.02: 33.70, 33.70, 54.95, 54.95, 39.22, 39.43, 54.93,
+  50.00, 27.48 for forms 1 to 9 (n = 2)
+- Ic = 1e-4 at 1.40 reproduces the washability: 78.04 % at 4.64 % ash
+- reference, cut 1.50, Ic 0.02, no short circuits: form 3: yield 83.04 %, ash 5.53 %,
+  reject ash 52.98 %, organic efficiency 99.54 %; form 1: 83.17 %, 5.53 %; form 4:
+  83.11 %, 5.54 %; form 3 with alpha 0.05: 78.89 %, 5.53 %
+- size effect, dense-medium cyclone, target 1.50, form 3, Ic 0.02: d_mean 17.84 mm;
+  ratios by size 0.9808, 0.9888, 1.0096, 1.0606, 1.0773, 1.0790, 1.0795; yield
+  83.95 %, ash 5.77 %
+- the cut density for 6.00 % ash (form 3, Ic 0.02) is 1.548, at 85.02 % yield
+Register checks T-10.6 (78.04 % at 4.64 % ash, reference from book data) and RG-8.1
+(83.04 % at 5.53 % ash). Finish with the DONE checklist (commit as P09).

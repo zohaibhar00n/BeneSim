@@ -1,0 +1,42 @@
+PROMPT 23 - USER GUIDE, REPORT NOTES AND HAND-IN
+
+Read CLAUDE.md. Plan first. No new models in this prompt.
+
+1) docs/USER_GUIDE.md (about ten printed pages, plain language):
+   - starting BeneSim (double-click run_app.bat, or the terminal command)
+   - the page layout, with the parts named (header, settings, result cards, tabs,
+     actions, status line)
+   - one short section per tool: what it does, the inputs, the results, and one example
+     to try with the number the user should see (from the book checks)
+   - the Flowsheet studio (templates, builder, and the results tabs: Overview, Diagram
+     with the stream inspector, Sankey, Streams, Water balance, Convergence)
+   - Mass balance and calibration, Projects and the Library, the Case manager, the
+     Sensitivity studio, the Report page and the Book checks page
+   - troubleshooting (port already in use, a red message, the app does not open) and
+     the limits of the models
+   - screenshot placeholders such as ![Hydrocyclone](screenshots/hydrocyclone.png).
+     List the screenshots I must take myself (Win+Shift+S) and where to save them.
+2) docs/REPORT_NOTES.md: material for my written CEP report: problem statement and
+   objectives; the software design (layers, folders, design system); for each tool the
+   King models with equation numbers and the assumptions; the mass-balance and
+   calibration methods; the full book-checks table (generated from checks.run_all());
+   the corrections to the book; the limits; ideas for future work. Mark clearly at the
+   top that I must rewrite it in my own words before submitting.
+3) docs/sample_report.docx: load the demo project, run the demo examples, add them to
+   the report and build it with the Report page code, so I have a ready example in the
+   UET format to show.
+4) README.md: final version with features, screenshots placeholders, install, run,
+   tests, folder structure, and the reference to King (2012).
+5) A clean-install test: copy the project (without .venv) to a temporary folder,
+   create a new environment there with the same Python, pip install -r
+   requirements.txt, run the tests, and report the result. Delete the temporary folder
+   afterwards.
+6) Tidy up: remove unused files and debug prints; every public function has a
+   docstring; the tests pass.
+7) Commit as P23, tag the commit v1.0, and make the hand-in zip WITHOUT .venv:
+   git archive --format=zip -o ../BeneSim_hand_in.zip HEAD
+8) docs/DEPLOY.md: the steps for an optional free public link on Streamlit Community
+   Cloud (create a GitHub repository, push, then create the app from app.py). Write the
+   steps only. Do not create accounts or repositories, and do not push anything.
+
+Finish with the DONE checklist and a final summary of the whole project for me.

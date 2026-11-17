@@ -1,0 +1,50 @@
+PROMPT 19 - MAGNETIC SEPARATION
+
+Read CLAUDE.md. Plan first. New file models/magnetic.py, SI units, mu0 = 4*pi*1e-7.
+
+MODELS (King Ch. 8)
+  kappa = rho_p*chi (Eq. 8.25); magnetic volume Vm = 0.5*vp*kappa/(1 + kappa*N)
+  (Eq. 8.26), N = 0.333 for a sphere; composite particle (Eq. 8.29): component i adds
+  0.5*v_i*vp*kappa_i/(1 + N*kappa_p). Force F = Vm*fm, fm = mu0*grad(H^2) (8.27-8.28).
+  Example 8.1 field near a saturated wire of radius a:
+    H^2 = (Hs*a^2/r^2 + H0)^2*cos(phi)^2 + (Hs*a^2/r^2 - H0)^2*sin(phi)^2
+  Magnetic circuit (Eq. 8.30-8.34): Phi = B*gap area; ampere-turns = Phi*sum of
+  l_i/(a_i*mu0*mu_r_i) over the parts of the circuit; current = ampere-turns/turns.
+  Drum separator, Hopstock (Eq. 8.37-8.50); R = drum radius, phi0 = pole pitch (rad),
+  H0 = field at the drum surface:
+    fm = 2*pi*mu0*H0^2/(phi0*R)                                           (Eq. 8.42)
+    critical speed omega_c = (2*pi*Vm*mu0/(phi0*rho_p*vp))^0.5*H0/R       (Eq. 8.46)
+    sin(phi_d) = Vm*fm/(rho_p*vp*g) - omega^2*R/g                         (Eq. 8.47)
+    sin(phi_d) >= 1: the particle stays on the drum -> magnetics; phi_d below the
+    tailing splitter angle phi_T -> tailing; between phi_T and 90 degrees ->
+    middlings. The split does not depend on particle size.
+    capacity per metre of drum width = omega*R*rho_b*b                   (Eq. 8.49)
+  WHIMS, Dobby and Finch (Eq. 8.51-8.53):
+    RM = 0.5 + B*log10(ML/M50) between M50*10^(-0.45/B) and M50*10^(0.45/B);
+    0.05 below, 0.95 above. Their machine: beta 1.8, B 0.383, M50 2.63e-2.
+  Particle types: kappa from props "chi" (kappa = density*chi), or, for grade-class
+  types from Prompt 18, the composite rule with the grade as the volume fraction of a
+  magnetic mineral of given kappa.
+FLOWSHEET UNIT: "magnetic drum" in models/units.py with products magnetics, middlings,
+tailing; parameters R, phi0, H0, speed (rev/min), phi_T, mineral kappa.
+PAGE app_pages/magnetic.py (group Separation, icon join). Selector: Force on a particle
+| Magnetic circuit | Drum separator | WHIMS. Drum: chart of detachment angle against
+magnetite content, with phi_T and 90 degrees marked and the three zones shaded;
+what-if: product split against drum speed. Load book example = Examples 8.1 and 8.2;
+drum = the reference case below. Add to report.
+TESTS (tests/test_magnetic.py)
+- Example 8.1: 100 um sphere, kappa 1.36e-3, a 1 mm, Hs 2e3, H0 3e3 A/m, r 1.05 mm,
+  phi 0: dH2/dr = -3.327e10, Vm 3.559e-16 m3, fm 4.18e4 N/m3, F 1.49e-11 N (book)
+- Example 8.2: 1.2 T in a 2 mm air gap, core 5 cm x 4 cm, iron path 0.598 m (60 cm
+  less the gap), mu_r 300, 800 turns: Phi 2.40e-3 Wb, 3813 ampere-turns, 4.77 A (book)
+- drum reference (assumed values): R 0.3 m, phi0 0.2 rad, H0 8e4 A/m, magnetite
+  (kappa 3.0, 5180 kg/m3) in gangue (2650 kg/m3): fm 8.422e5 N/m3; 2 % magnetite by
+  volume: Vm/vp 0.02941, critical speed 52.80 rev/min, detachment angle 39.28, 14.83
+  and -15.80 degrees at 30, 45 and 60 rev/min. At 45 rev/min with phi_T 20 degrees,
+  particles with 1, 2, 3 and 5 % magnetite go to tailing (-11.68), tailing (14.83),
+  middlings (44.18) and magnetics
+- WHIMS: RM at ML/M50 = 0.1, 0.5, 1, 2, 10 with B 0.383 = 0.117, 0.385, 0.5, 0.615,
+  0.883
+- the drum unit closes its mass balance to 1e-9
+Register checks EX-8.1 (book 1.49e-11 N), EX-8.2 (book 3813) and RG-12.1 (drum
+reference). Finish with the DONE checklist (commit as P19).

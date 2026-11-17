@@ -1,0 +1,11 @@
+PROMPT U2 - EXPLAIN A TOOL FOR MY VIVA
+
+Read CLAUDE.md. Do not change any file. Explain the <tool name> tool to me as a
+mining engineering student preparing for an oral exam:
+1. what physical process it models, in five sentences;
+2. each equation it uses, with King's equation number, what every symbol means and
+   its unit;
+3. the assumptions and the limits of the model;
+4. how BeneSim checks it against the book, and what each book check showed;
+5. ten questions an examiner might ask, each with a short answer.
+Point to the file and function where each equation is coded.

@@ -1,0 +1,133 @@
+PROMPT 15 - MASS BALANCING AND MODEL CALIBRATION FROM SURVEY DATA
+
+Read CLAUDE.md. Plan first. New files models/massbal.py and models/calibrate.py (no
+streamlit), data/survey_demo_cyclone.csv and app_pages/mass_balance.py.
+
+This is how commercial simulators are used on real plants: sample the plant, reconcile
+the measurements so that mass is conserved, fit the model to the reconciled data, then
+simulate. King Sec. 10.2 warns that models only show trends until they are calibrated
+against plant data; this tool does that for the hydrocyclone. The methods are the
+standard least-squares mass-balance methods of mineral processing (see for example
+Wills and Finch, Mineral Processing Technology, 8th ed., 2016, Ch. 3). Every equation
+is written out below: implement exactly these and nothing else.
+
+A - FLOW RECONCILIATION (any network of nodes)
+  Measured flows x (t/h) with standard deviations sigma (> 0); node balances A x = 0,
+  where A has one row per node (+1 for a stream entering the node, -1 for a stream
+  leaving it). With V = diag(sigma^2):
+    r = A x ;  lambda = (A V A^T)^-1 r ;  reconciled flows x^ = x - V A^T lambda
+    global test J = r^T (A V A^T)^-1 r, compared with scipy.stats.chi2.ppf(0.95, number
+    of rows of A). J above that value means a gross error: say so and list the streams
+    with the largest standardised adjustment |x^ - x| / sigma.
+  reconcile_flows(x, sigma, A, names) -> reconciled flows, adjustments, standardised
+  adjustments, J, the 95 % value and a pass flag. A without full row rank raises
+  ValueError naming the problem.
+  incidence_from_flowsheet(flowsheet) -> (A, stream names) for any Flowsheet of Prompt
+  8, so any template or builder flowsheet can be reconciled (solids flows).
+
+B - ONE NODE WITH ASSAYS (one feed, two products)
+  Two-product formula, one assay (f feed, c first product, t second product):
+    C/F = (f - t)/(c - t) ; recovery = c (f - t)/(f (c - t)) ; enrichment ratio = c/f.
+    c = t raises ValueError.
+  Several components j (assays, or the size-class fractions of a stream): split
+  s = (first product)/(feed) by least squares on the closure residuals:
+    s = sum_j (f_j - t_j)(c_j - t_j) / sum_j (c_j - t_j)^2
+    r_j = f_j - s c_j - (1 - s) t_j
+  Adjusted values, with one standard deviation per stream (sF, sC, sT; default 1):
+    lambda_j = r_j / (sF^2 + s^2 sC^2 + (1 - s)^2 sT^2)
+    f'_j = f_j - sF^2 lambda_j ; c'_j = c_j + s sC^2 lambda_j ;
+    t'_j = t_j + (1 - s) sT^2 lambda_j
+  The adjusted values close every balance exactly, and size fractions that summed to 1
+  still sum to 1. Recovery of component j to the first product = s c'_j / f'_j.
+  node_balance(f, c, t, sigmas) -> s, residuals, adjusted values, recoveries.
+
+C - HYDROCYCLONE SURVEY -> PARTITION CURVE -> PLITT CALIBRATION
+  Inputs: % passing of feed, underflow and overflow at the same meshes (100 at the top
+  mesh); % solids (by mass) of each stream; feed solids t/h; ore density; cyclone
+  dimensions, feed head and number of cyclones, as for cyclone_plitt.
+  1. class fractions f, u, o of the three streams (fractions_from_passing)
+  2. s = U/F and the adjusted fractions f', u', o' with method B (components = size
+     classes, one standard deviation per stream, default 1)
+  3. actual partition to underflow c_i = s u'_i / f'_i
+  4. fit c = alpha + (1 - alpha)(1 - exp(-0.693 (d/d50c)^lam)) at the representative
+     sizes d of the classes with f'_i >= 0.005 only. Unknowns alpha (0 to 0.99),
+     ln(d50c) and lam (0.1 to 10); scipy.optimize.least_squares on the unweighted
+     residuals; start with alpha = the smallest c used, d50c from log interpolation of
+     the corrected curve (c - alpha)/(1 - alpha) at 0.5, lam = 1. Points outside
+     0 <= c <= 1 are drawn hollow and flagged. Sharpness SI = exp(-1.572/lam).
+  5. water: w = (100 - x)/x tonnes of water per tonne of solids for each stream; close
+     w_F = s w_U + (1 - s) w_O with the method B adjustment (equal weights); water
+     split to underflow Rf = s w'_U / w'_F
+  6. measured volumetric split S = s (1/rho_s + w'_U) / ((1 - s)(1/rho_s + w'_O)),
+     rho_s in t/m3, water 1 t/m3
+  7. calibration with cyclone_plitt on the reconciled feed (feed solids t/h with
+     fractions f', water = feed solids x w'_F):
+     kS = S(measured) / S(model with kS = 1); then, with that kS, kD = d50c(fit) /
+     d50c(model with kD = 1) and kL = lam(fit) / lam(model with kL = 1). This is exact
+     because S, d50c and lam are proportional to kS, kD and kL in King Eq. 4.161, 4.168
+     and 4.169.
+  8. predict with the calibrated factors and compare with the reconciled data: RMS of
+     the % passing differences of underflow and overflow at every mesh but the top one
+     (28 values for 15 meshes)
+  calibrate_plitt(...) returns every number above and the predicted products.
+
+DATA: data/survey_demo_cyclone.csv. First comment line: "Synthetic survey for
+demonstration: feed = King Fig. 10.8; underflow and overflow made with the Example
+10.2 model (ore 3500 kg/m3 assumed) plus small invented sampling errors. Not plant
+data." Second comment line: "% solids: feed 66.9, underflow 83.6, overflow 50.4; feed
+417.96 t/h of solids; 3 cyclones as in King Example 10.2 (Prompt 5)."
+Columns mesh_um, feed, underflow, overflow (% passing); records separated by two
+spaces:
+ 6717,100,100,100  4750,99.98,100.0,100.0  3350,99.70,99.3,100.0  2360,99.00,98.8,100.0
+ 1700,97.50,95.5,99.8  1180,94.10,91.4,99.2  850,89.20,83.3,98.5  600,81.70,73.9,94.7
+ 425,73.00,61.9,90.4  300,60.30,48.4,79.7  212,48.10,35.2,69.1  150,37.00,25.8,55.5
+ 106,28.30,17.8,45.2  75,21.50,13.4,34.8  53,17.10,10.0,28.7
+
+PAGE app_pages/mass_balance.py (section Plant, icon balance). Selector: Flow
+reconciliation | Node with assays | Cyclone survey and calibration.
+- Flow reconciliation: choose a template or builder flowsheet, or the single-node
+  example; an editable table of measured flows and sigma (default 2 % of each value).
+  Cards: J against the 95 % value (green pass or red gross error), largest
+  adjustment. Table: measured, reconciled, adjustment, standardised adjustment. Bar
+  chart of standardised adjustments; the flowsheet diagram labelled with the
+  reconciled flows.
+- Node with assays: the two-product formula (f, c, t) and the several-component balance
+  (an editable table of components). Cards: split, recovery. Table: measured,
+  adjusted, residuals. Recovery bars.
+- Cyclone survey: "Load demo survey", or enter or paste data. Cards: U/F, d50c, lam
+  with SI, bypass alpha, water split Rf, kS, kD, kL, RMS. Charts: (1) measured (markers)
+  and reconciled (lines) size curves of the three streams; (2) the actual partition
+  curve: points (flagged ones hollow), fitted curve and corrected curve; (3) predicted
+  against reconciled size curves after calibration. Button "Use calibrated cyclone"
+  stores kS, kD and kL in the session; the Hydrocyclone page and the grinding-circuit
+  template then offer a "Calibrated from survey" choice.
+- every mode has page_actions (Add to report, Save case, Download Excel)
+
+TESTS (tests/test_massbal.py, tests/test_calibrate.py)
+- single node: x 100, 61, 41 t/h with sigma 2, 1, 1 -> 101.333, 60.667, 40.667; J 0.6667;
+  95 % value 3.8415; passes
+- grinding circuit (streams fresh feed, mill discharge, cyclone feed, underflow,
+  overflow; nodes sump, cyclone, mill) measured 160.0, 395.0, 560.0, 380.0, 166.0 t/h,
+  sigma 2 % of each: reconciled 163.217, 389.057, 552.274, 389.057, 163.217 (0.01 %);
+  J 4.175; 95 % value 7.8147; passes. With the overflow measured as 140.0: J 27.63,
+  gross error reported.
+- incidence_from_flowsheet on the solved grinding template: A times the solved solids
+  flows is zero within 1e-9 relative
+- two-product formula with f 1.039, c 11.28, t 0.1144 % Cu (the Prompt 10 bank): C/F
+  0.082808, recovery 89.90 %, enrichment ratio 10.857 (consistent with the 8.280 t/h
+  concentrate and 89.90 % recovery of Prompt 10)
+- three components, synthetic: feed 6.7, 14.6, 47.9; first product 19.6, 30.5, 10.2;
+  second product 2.1, 9.8, 59.5 -> s 0.237499; residuals 0.44376, -0.11624, 0.10872;
+  adjusted feed 6.4291, 14.6710, 47.8336; recoveries 72.643, 49.347, 5.072 %; the
+  adjusted values close within 1e-12
+- noise-free survey made with cyclone_plitt (King Example 10.2 on the 15-mesh grid of
+  Prompt 5, kS 2.0, kD 1.0, kL 0.362): calibration returns kS 2.0, kD 1.0 and kL 0.362
+  within 1e-6, alpha = Rf = 0.2532, d50c 243.7 um, RMS below 1e-9
+- demo survey (the CSV): s 0.61336 (underflow 256.36 t/h); largest adjustment 0.428
+  % points; 12 classes used in the fit; alpha 0.2593; d50c 250.6 um; lam 0.7655; SI
+  0.1283; Rf 0.2383; S 0.5997; kS 1.903; kD 1.043; kL 0.3566 (each within 0.5 %); RMS
+  0.354 % points (within 0.01)
+Register checks MB-1 (grinding circuit reconciliation, fresh feed 163.217 t/h,
+Reference), MB-2 (two-product recovery 89.90 %, Reference, note: same as the Prompt 10
+bank) and CAL-1 (the noise-free calibration returns kS, kD and kL, Reference).
+Finish with the DONE checklist (commit as P15).

@@ -1,0 +1,235 @@
+PROMPT 01 - PROJECT RULES, DESIGN SYSTEM AND APP SHELL
+
+You are helping me build BeneSim (Mineral Processing Simulation Suite), a steady-state
+simulator for my final-year CEP, based on R.P. King, Modeling and Simulation of Mineral
+Processing Systems, 2nd ed., SME, 2012. It must be technically exact AND look like
+professional commercial simulation software: a calm dark navigation bar, a white work
+area, settings on the left, result cards with units, consistent charts, clean tables
+and one-click exports. I am a final-year mining engineering student, not an experienced
+programmer: explain what you do in simple language. I work on Windows. This folder
+holds .venv and the kit files (prompts/, kit_assets/, AUTOPILOT.md, SETUP.md,
+ORDER.txt, README_FIRST.txt, run_all.ps1): keep them and never edit them. Plan first.
+
+Check the installed version: .venv/Scripts/python.exe -m streamlit version. Use the
+current Streamlit API and no deprecated calls. Before using st.logo, st.badge,
+st.metric(border=...), st.container(border=..., horizontal=...), st.popover,
+st.dialog, st.segmented_control, st.page_link or theme options, check with help() that
+the installed version has them; if one is missing, use the plain alternative and tell
+me.
+
+STEP 1 - PROJECT FILES
+- requirements.txt: streamlit, plotly, numpy, scipy, pandas, openpyxl, networkx,
+  python-docx, matplotlib, pytest, each pinned to the installed version (pip freeze)
+- pytest.ini: [pytest] with testpaths = tests and pythonpath = .
+- .gitignore: .venv/ __pycache__/ .pytest_cache/ logs/ *.pyc
+- README.md: what BeneSim is in three sentences, and how to install and run it
+- run_app.bat: cd /d "%~dp0", call .venv\Scripts\activate.bat, then
+  python -m streamlit run app.py
+- folders models/, reports/, ui/, app_pages/, data/, tests/, docs/, assets/ (models/,
+  reports/ and ui/ get an __init__.py)
+- ui/about.py: APP_NAME "BeneSim", APP_TAGLINE "Mineral Processing Simulation Suite",
+  APP_VERSION "1.0", AUTHOR "Zohaib", REG_NO "2023-MIN-06", DEPARTMENT "Department of
+  Mining Engineering, UET Lahore", COURSE "Mineral Processing", SUPERVISOR
+  "[Supervisor name]" (I will fill this in), REFERENCE = the full King (2012) citation
+
+STEP 2 - CLAUDE.md in the project root (under 150 lines) with these rules:
+
+  PROJECT: BeneSim simulates mineral processing unit operations with the models in
+  King (2012), with the look and workflow of professional simulators. The owner is a
+  student: explain simply, build one module per prompt, keep the code short, readable
+  and typed, with a docstring on every public function.
+  COMMANDS (use forward slashes; they work in PowerShell and Git Bash):
+    tests = .venv/Scripts/python.exe -m pytest -q
+    app   = .venv/Scripts/python.exe -m streamlit run app.py
+    install a package = .venv/Scripts/python.exe -m pip install <name>, then pin it
+  LAYOUT: models/ = engineering only (numpy, scipy, pandas, networkx; never streamlit
+  or plotly); reports/ = Word and Excel report building (python-docx, matplotlib,
+  openpyxl; never streamlit); ui/ = shared page parts and the design system;
+  app_pages/ = one file per page; data/ = book tables as CSV; assets/ = logo files;
+  tests/ = one test file per model file.
+  MODEL RULES
+  1. Never invent an equation, a constant or an expected value. Formulas come from my
+     prompt, which quotes King's equation numbers. If something is missing or looks
+     wrong, stop and ask me.
+  2. Our PDF of the book has lost minus signs and decimal points. Never copy numbers
+     from a PDF. Use only the numbers given in my prompts.
+  3. Every function that implements a book equation cites it in its docstring, for
+     example "King (2012) Eq. 4.43", and gives the unit of every argument.
+  4. Units: flows in t/h, stream sizes in um, densities in t/m3, unless a docstring
+     says kg/m3 or SI. Convert only at inputs and outputs.
+  5. Size classes run from coarse to fine. Class i lies between mesh i and mesh i+1;
+     the last class is everything finer than the smallest mesh.
+  6. A Stream carries solids by size class AND particle type. A unit that acts on size
+     only (screen, crusher, mill) applies the same split or size change to every
+     particle type.
+  7. Bad input raises ValueError with a message a student understands, naming the
+     input and its allowed range.
+  8. Never rename or remove an existing public function. Never change a test's expected
+     value to make it pass: if a book check fails, show me both numbers and stop.
+  PAGE RULES
+  - Every tool page is built from ui/layout.py in this order: page_header; two columns
+    (settings panel on the left, about a third of the width; results on the right);
+    kpi_row; result_tabs; page_actions; status_footer. Pages read inputs, call models
+    and show results. No formulas inside pages.
+  - Settings start with the "Load book example" button, then inputs grouped in
+    sections (Feed, Equipment, Operating conditions, Model). Every input has its unit
+    in the label, for example "Feed rate (t/h)", a help text, and sensible min, max and
+    step. Widget keys start with the page name, so one page can be reset alone.
+  - Results: 3 to 5 cards with units; tabs Charts, Table, Equations, Model notes, Book
+    check. Model notes only restate what my prompt says: the model's name and King
+    section, its assumptions and its limits. No new claims.
+  - page_actions gives every tool page "Add to report", "Save case" and "Download
+    Excel".
+  - Pages update live when a calculation takes under about half a second; slower work
+    runs on a primary "Run" button inside st.status, with results cached
+    (st.cache_data) where the inputs are hashable.
+  DESIGN RULES
+  - Colours only from ui/theme.py, never hex codes in pages. Stream colours: feed slate
+    #64748B, first product teal #0F766E, second product amber #D97706, third product
+    blue #2563EB, extra series violet #7C3AED; recycle streams amber and dashed.
+  - The interface shows units with proper symbols (the micro sign in um, superscripts
+    in m3 and m3/h, the degree sign); code keeps plain names such as um.
+  - Every number goes through ui/format.py: 4 significant figures by default, thousands
+    separators, percentages with 1 decimal.
+  - No raw HTML or CSS outside ui/style.py; no emojis; Material icons only
+    (":material/name:"). If an icon name is rejected, choose another.
+  - Every chart goes through ui/charts.py: a title, axis titles with units, legend at
+    the top, the fixed stream colours, log axes for particle sizes, and
+    st.plotly_chart(fig, theme="streamlit") so it follows light and dark mode.
+  - Messages: st.error for bad input (one plain sentence, details in a closed
+    expander), st.warning for model validity limits, st.info for notes, st.toast for
+    confirmations. Never show a traceback to the user.
+  - Every page must look right at 1366 x 768 and on a projector at 125 % zoom, and must
+    work without internet.
+  DONE CHECKLIST (at the end of every prompt)
+  1. Run the tests -> everything passes. Show me the last line.
+  2. New book checks are registered in models/checks.py.
+  3. Run the AppTest smoke test of every new page with its example loaded. When I am
+     watching (not autopilot), also start the app so I can look at the page.
+  4. docs/PROGRESS.md updated: prompt ticked, date, number of tests, open points.
+  5. Tell me in five plain sentences what you built and how I can try it.
+  6. git add -A, then git commit -m "P<two-digit number>: <what was built>"
+
+STEP 3 - THE DESIGN SYSTEM
+- .streamlit/config.toml. Read the theming docs for the installed version first.
+  [browser] gatherUsageStats = false. [client] toolbarMode = "viewer".
+  Light theme (the default): primaryColor #0F766E, backgroundColor #FFFFFF,
+  secondaryBackgroundColor #F1F5F9, textColor #0F172A, linkColor #0F766E, borderColor
+  #E2E8F0, showWidgetBorder true, baseRadius 0.6rem, the built-in sans-serif font (no
+  web fonts: the demo must work offline). Its sidebar is dark: backgroundColor #0B2530,
+  secondaryBackgroundColor #12343F, textColor #E2EEF0, primaryColor #2DD4BF,
+  borderColor #1E4652, linkColor #5EEAD4.
+  Dark theme: primaryColor #2DD4BF, backgroundColor #0B1220, secondaryBackgroundColor
+  #111C2E, textColor #E2E8F0, borderColor #1E293B; sidebar backgroundColor #07161D,
+  secondaryBackgroundColor #0E2630, textColor #E2EEF0.
+  Define both so the user can switch in the app's settings menu; if the installed
+  version supports only one theme table, use the light theme and tell me.
+- assets/: an ORIGINAL BeneSim mark drawn with matplotlib and saved as transparent
+  PNGs: a stylised hydrocyclone (teal cone under a short cylinder) with three small
+  amber particles beside it. benesim_icon.png = the mark alone (96 x 96 px);
+  benesim_logo.png = the mark plus the word "BeneSim" in a clean sans-serif, light
+  text for the dark sidebar (440 x 96 px). Use st.logo(logo, icon_image=icon).
+- ui/theme.py: COLORS (brand, the stream colours, status colours: pass #15803D,
+  explained #B45309, reference #1D4ED8, fail #B91C1C, muted text #64748B), font sizes.
+- ui/style.py: apply() adds at most 60 lines of CSS with st.html, using only stable
+  selectors (data-testid attributes and the st-key-<key> classes of keyed
+  containers): less empty space above the page title, a large hero title on Home, and
+  a soft shadow on containers keyed "card-...". The app must still work if this CSS
+  is removed.
+- ui/format.py: fmt(value, unit="", sig=4) and fmt_pct(fraction, decimals=1) with the
+  unit symbols of the DESIGN RULES; fmt_table(df, formats) for st.dataframe column
+  formats.
+- ui/layout.py
+    page_header(title, purpose, king_ref, group, icon): a small upper-case group label
+        in the brand colour, the title with its icon, the purpose in muted text, and
+        badges for the King reference and "Steady state"
+    settings_panel(): the left column in a bordered container titled "Settings"
+    section(title, icon): an expanded st.expander for one group of inputs
+    kpi_row(items): 3 to 5 st.metric cards with border; item = label, value, unit,
+        help, optional delta (against a base case), optional sparkline when st.metric
+        supports chart data
+    result_tabs(): Charts, Table, Equations, Model notes, Book check
+    book_badge(name, rel_diff, tol): green "Matches King <name> within x %" when
+        inside the tolerance, amber with the difference otherwise
+    example_button(key, values, label="Load book example"): writes the values into
+        st.session_state and reruns
+    page_actions(page, title, king_ref, inputs, results, tables, charts, check_ids,
+        equations, sheets): one horizontal row with "Add to report" (primary), "Save
+        case" (a popover asking for the case name) and "Download Excel"
+    status_footer(model, king_ref, seconds, extra=""): one caption line, for example
+        "Model: Karra (1979) - King Eq. 4.30-4.48 - computed in 0.04 s"
+    empty_state(icon, title, text): a centred bordered box for pages with no data yet
+    show_error(exc): st.error with the plain message; details in a closed expander
+- ui/charts.py: base_layout() (13 px labels, 15 px titles, legend at the top, light
+  grid, unified hover on line charts) and PLOT_CONFIG (no Plotly logo, a trimmed mode
+  bar, PNG download at scale 3 named after the chart). size_curve_chart(curves,
+  log_x=True): cumulative % passing against size; line_chart(x, series, x_title,
+  y_title, log_x=False); bar_chart(labels, values, title); partition_chart(sizes,
+  curves, points). Book data as markers, model results as lines. Each function returns
+  (fig, data): data is the plain data it drew (x, series, titles, log flags) so the
+  report generator can redraw it.
+- ui/equations.py: show_equations(items); each item = label with the King equation
+  number, a LaTeX string and a dict of the values used; drawn with st.latex and a small
+  table.
+- ui/export.py: excel_download(sheets, file_name, title): one workbook with openpyxl;
+  first sheet = inputs; on every sheet a title row (BeneSim, the page, the date), a
+  bold header row on a light grey fill, frozen header, fitted column widths and number
+  formats; offered with st.download_button.
+- ui/report.py: add_to_report(item) and its button: one item = a plain dict (page,
+  title, King reference, inputs and results as name/value/unit, tables, chart data,
+  equations with their King numbers, check IDs, time) appended to
+  st.session_state["report_items"]; confirms with st.toast.
+- ui/cases.py: save_case(page, name, inputs, results, charts): a plain dict with the
+  time appended to st.session_state["cases"] (Prompt 16 builds the Case manager).
+- ui/state.py: helpers for page-prefixed keys, reset_page(prefix) and reset_all().
+
+STEP 4 - app.py AND THE FIRST PAGES
+- app.py: st.set_page_config(page_title="BeneSim", page_icon=assets/benesim_icon.png,
+  layout="wide", initial_sidebar_state="expanded"); st.logo; ui.style.apply();
+  st.navigation with the sections Start, Particles, Classification, Comminution,
+  Plant, Separation, Evidence (only pages that exist; later prompts add theirs; every
+  page has a Material icon). At the bottom of the sidebar: "Report items: n", "Saved
+  cases: n", "BeneSim 1.0", and "Reset all" with a confirmation dialog.
+- app_pages/home.py (section Start, icon home):
+  1. hero: a bordered container with the logo, "BeneSim", the tagline, the sentence
+     "Steady-state models from King (2012), checked against the book's worked
+     examples", and buttons to the main tools (only those that exist) and to Help
+  2. four metrics counted by code: tools available, book checks passed out of total,
+     chapters covered, equations implemented
+  3. "Verified against the book": a donut chart of check statuses (Pass, Differs
+     explained, Reference, Fail) with the words in the legend; "No checks registered
+     yet" while there are none
+  4. tool cards, three per row, grouped by section: icon, name, one sentence, a badge
+     with the King chapter, and st.page_link "Open"
+  5. "How to use": four numbered steps in one row (choose a tool; load the book
+     example; change one setting at a time; add results to your report)
+  6. a footer caption: "BeneSim 1.0 - based on King (2012) - Zohaib, 2023-MIN-06,
+     Department of Mining Engineering, UET Lahore"
+- app_pages/help.py (section Evidence, icon help): how a page works, naming its parts;
+  the units BeneSim uses; a glossary (P80, d50c, sharpness index, circulating load,
+  recovery, grade, percent solids, imperfection, liberation, mass balance); the limits
+  (steady state only; models show trends until calibrated against plant data, as King
+  Sec. 10.2 warns); references (King 2012 and the papers later prompts name); an
+  About box with the details from ui/about.py.
+- models/checks.py: a Check dataclass (id, title, source, page, quantity, unit,
+  book_value or None, expected, tolerance, note, compute = a function returning
+  BeneSim's value); register(check); run_all() -> DataFrame with a status per check:
+  Pass (within tolerance of expected and of the book value), Differs, explained (within
+  tolerance of expected, book value differs, note not empty), Reference (no book
+  value), Fail (anything else). No checks are registered yet.
+
+TESTS
+- tests/test_checks.py: a dummy check gives Pass; a check outside tolerance gives Fail;
+  a check with no book value gives Reference
+- tests/test_report_store.py: add_to_report stores a plain dict that survives a round
+  trip through json; so does a saved case
+- tests/test_format.py: fmt(1074.2, "um") gives "1,074" followed by the micrometre
+  unit; fmt(552.27, "t/h") gives "552.3 t/h"; fmt(0.0012346) gives "0.001235";
+  fmt_pct(0.89901) gives "89.9 %"
+- tests/test_design.py: .streamlit/config.toml parses with tomllib and holds the brand
+  colour #0F766E; both logo PNGs exist
+- tests/test_app_smoke.py (streamlit.testing.v1.AppTest): app.py runs without an
+  exception, and so does every file in app_pages (AppTest.from_file). If st.page_link
+  cannot run inside AppTest.from_file, test home.py through app.py and tell me.
+
+Finish with the DONE checklist (commit as P01) and show me how to open the app.

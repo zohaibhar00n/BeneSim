@@ -1,0 +1,52 @@
+PROMPT 17 - SENSITIVITY STUDIO: SWEEPS, MAPS, TORNADO AND GOAL SEEK
+
+Read CLAUDE.md. Plan first. New files models/sensitivity.py and
+models/sensitivity_targets.py (no streamlit), and app_pages/sensitivity.py (section
+Plant, icon tune).
+
+1) models/sensitivity.py works on any function run(params) -> results and a
+   metric(results) -> float:
+   - sweep(run, base, name, values, metrics) -> table of the parameter against each
+     metric
+   - grid(run, base, name1, values1, name2, values2, metric) -> 2-D array
+   - tornado(run, base, names, metric, rel_step=0.10) -> for each parameter the metric
+     at base x (1 - step) and base x (1 + step), sorted by the size of the swing
+   - goal_seek(run, base, name, lo, hi, metric, target, tol) -> the parameter value
+     that gives the target, with scipy.optimize.brentq. If the target is not between
+     the metric values at lo and hi, raise ValueError giving both values and suggesting
+     a wider range.
+   A run that raises ValueError (for example an overloaded thickener) is recorded as
+   "no result" and drawn as a gap, never as zero.
+2) models/sensitivity_targets.py: a registry of targets, each with its parameters
+   (name, unit, default, min, max) and metrics (name, unit):
+   (a) every unit in the unit library (models/units.py) with a chosen feed;
+   (b) every template or builder flowsheet: any unit parameter, or the fresh feed rate;
+       metrics such as circulating load, product P80, % passing a size, specific
+       energy, recovery and grade;
+   (c) the models of the tool pages: Bond energy, settling velocity, screen,
+       hydrocyclone (simple and Plitt), crushers, ball mill, dense-medium separation,
+       flotation bank, thickener and drum filter, and the later modules when present.
+3) PAGE: choose a target and metrics; mode One-way sweep | Two-way map | Tornado | Goal
+   seek (st.segmented_control).
+   - One-way: line chart with the base point marked; table
+   - Two-way: Plotly contour map with the base point marked; up to 15 x 15 points for
+     single units and 7 x 7 for flowsheets; st.progress with a time estimate after the
+     first run; results cached
+   - Tornado: horizontal bars of the low and high change in the metric around the base
+     value
+   - Goal seek: the answer in a large card with the achieved metric, and a sweep chart
+     with the target line
+   - page_actions for every result
+TESTS (tests/test_sensitivity.py)
+- f(a, b) = a^2 b at a = 2, b = 3 (value 12): tornado with 10 % gives a: 9.72 and 14.52,
+  b: 10.8 and 13.2, with a first; goal seek of f = 27 for a between 0 and 5 gives a = 3
+  (1e-9); a target outside the range raises ValueError
+- Bond: Wi 12, F80 10000 um, target 10.8 kWh/t, P80 between 50 and 500 um -> 100.0 um
+  (1e-6)
+- grinding circuit: a sweep of fresh feed 120, 163.2 and 200 t/h gives circulating
+  loads 193.7, 238.4 and 278.7 % (1 %); goal seek of a circulating load of 238.4 % with
+  fresh feed between 120 and 200 t/h gives 163.2 t/h (0.5 %)
+- a 3 x 3 grid of f(x, y) = x + y is exact; a run that raises ValueError leaves NaN in
+  the grid and a note
+- AppTest: the page runs in each mode with a single-unit target
+Finish with the DONE checklist (commit as P17). Then stop: Gate C.

@@ -1,0 +1,10 @@
+PROMPT U1 - FIX AN ERROR
+
+Read CLAUDE.md. Something is broken. Here is everything I saw, copied in full:
+<paste the full error text, the command you ran, and what you expected>
+
+Find the root cause before changing anything, and tell me what it is in plain words.
+Make the smallest change that fixes it. Do not change any test's expected value and do
+not change a model equation unless you show me it disagrees with my prompt. Run
+.venv/Scripts/python.exe -m pytest -q and show the last line. If the same fix fails twice, stop and
+explain the options instead of trying again.

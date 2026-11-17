@@ -1,0 +1,83 @@
+PROMPT 21 - BUBBLES AND FROTH
+
+Read CLAUDE.md. Plan first. New files models/bubbles.py and models/froth.py. SI units.
+Two stages: stage 1 = bubbles (A and B), stage 2 = froth (C) and the page. After stage
+1 run the tests, commit, show me the results and wait for me to say continue.
+
+A - BUBBLE RISE VELOCITY (King Sec. 9.4); rho = liquid density, mu = viscosity,
+  sigma_s = surface tension, Dbe = equivalent bubble diameter, L*Lmax = bubble load
+  per unit bubble volume (kg/m3, 0 for a clean bubble)
+  Mo = g*mu^4/(rho*sigma_s^3) (Eq. 9.54); Ta = Re*Mo^0.23 with Re = Dbe*Ub*rho/mu (9.51)
+  Dbe/Dbh = (1 + 0.60*Ta^3)/(1 + Ta^3)                                   (Eq. 9.50)
+  Phi = (4/3)*(rho - L*Lmax)*rho*g*Dbe^3/mu^2                              (Eq. 9.59)
+  CD = 0.28*{[(1 + 0.0921*Phi^0.5)^0.5 + 1]/[(1 + 0.0921*Phi^0.5)^0.5 - 1]}^2 for
+  Phi < 1.14e4, else 0.98                                                  (Eq. 9.58)
+  Ub = (Dbe/Dbh)*[4*(rho - L*Lmax)*g*Dbe/(3*CD*rho)]^0.5                   (Eq. 9.55)
+  Ub and Dbe/Dbh depend on each other: iterate, damping the ratio by half, until it
+  changes by less than 1e-10.
+B - COLLISION AND ATTACHMENT (King Sec. 9.2-9.5); Rp, Rb = particle and bubble radii,
+  rp = Rp/Rb, vT = particle settling velocity, Gv = aeration rate (m3 of air per m3
+  of pulp per second), tau_b = bubble residence time in the pulp (s)
+  Re_b = 2*Rb*Ub*rho/mu ; alpha = exp(-(4*Re_b^0.72/45)*(rp/(1 + rp)))     (Eq. 9.8)
+  Ub_star = Ub*(1.5*(1 - alpha + alpha*rp) + (0.5 - 0.75*alpha)*rp^2) (Eq. 9.25-9.26)
+  EC = 3*(1 - alpha)*rp + 1.5*alpha*rp^2                                  (Eq. 9.14)
+  theta_p = Rp/(Rb + Rp); theta_L = pi/2 + theta_p (bubble less than half loaded)
+  ts(thc) = (Rb + Rp)/(2*(Ub_star + vT))*ln{[(1 - cos theta_L)/(1 + cos theta_L)]*
+            [(1 + cos(thc + theta_p))/(1 - cos(thc + theta_p))]}, 0 when the log
+            argument is <= 1; ts_max = ts(0)                       (Eq. 9.27-9.28)
+  induction times follow a gamma distribution with beta = mean^2/variance and
+  tau = variance/mean; F(t) = scipy.special.gammainc(beta, t/tau)   (Eq. 9.36-9.40)
+  EA = integral from 0 to pi/2 of cos(thc)*F(ts(thc)) dthc                  (Eq. 9.44)
+  fraction that can never attach = 1 - F(ts_max)
+  ED = (dp/dp_max)^1.5 when dp_max is given, else 0                         (Eq. 9.65)
+  K = 1.5*(1 + rp)^2*(Ub + vT)*EC*EA*(1 - ED)*Gv*tau_b/(2*Rb)    (Eq. 9.33-9.34)
+C - FROTH TRANSMISSION (King Sec. 9.7). Froth of height H' and weir height Wh', both
+  divided by the cell depth b; x' from the back wall (0) to the weir wall (1).
+  Stream function Psi satisfies Laplace's equation (Eq. 9.66) with: Psi = x' on the
+  pulp-froth interface; Psi = 0 on the back wall; Psi = alpha*x' on the top surface
+  (Eq. 9.69); on the front wall Psi = 1 for y' <= Wh' and
+  Psi = 1 - (1 - alpha)*(y' - Wh')/(H' - Wh') above (Eq. 9.70-9.71). 1 - alpha is the
+  froth stability coefficient. Solve it numerically (finite differences, 5-point
+  stencil, scipy.sparse; the series of Eq. 9.72-9.74 is not legible in our PDF). Gas
+  velocities: u'x = -dPsi/dy', u'y = dPsi/dx' (so gas rises at 1 through the
+  interface). Trace each streamline that leaves over the weir (Psi from alpha to 1,
+  starting at x' = Psi on the interface) with scipy.integrate.solve_ivp and record its
+  normalised residence time tau' (Eq. 9.87-9.88).
+  Along a streamline: S'F = 1 - R'B*tau' (Eq. 9.89) and Gamma' = S'F^(-sigma)
+  (Eq. 9.90), with R'B = normalised film breakage rate and sigma = fraction of
+  attached particles that stay attached when a film breaks. Streamlines with
+  S'F <= 0 carry nothing.
+  Froth transmission (attached solids, first term of Eq. 9.108):
+    gamma = integral from alpha to 1 of S'F*Gamma' dPsi
+  Water carried by lamellae (first term of Eq. 9.109): Qw/G = 3*delta'*integral of
+  S'F dPsi, delta' = film thickness / bubble diameter.
+  The Plateau-border drainage terms (Eq. 9.91-9.107) are not built; the page says so.
+PAGE app_pages/froth.py (group Separation, icon bubble_chart) with tabs Bubble rise |
+Collision and attachment | Froth. Froth: a contour plot of the streamlines (King Fig.
+9.15 style), gamma against sigma for several R'B (King Fig. 9.18 style), and a "Use
+this gamma in Flotation" button that the Flotation page and the flotation unit read.
+Load book example = Examples 9.1-9.3; froth = the reference case below. Add to report.
+TESTS (tests/test_bubbles.py, tests/test_froth.py)
+- King Example 9.1, butanol solution (sigma_s 0.052 N/m, rho 999.1, mu 0.001): 0.5 mm
+  bubble: Phi 1632, CD 2.049, Ub 0.0565 m/s (book 0.056); 12 mm: 0.240 m/s (book
+  0.24); 2 mm: CD 0.98, ratio 0.760, Ub 0.124 m/s. The book stops after one step at a
+  ratio of 0.81 and prints 0.132 (measured 0.136).
+- King Example 9.2: 0.5 mm bubble carrying 5 galena cubes of 100 um (7500 kg/m3):
+  load 573.0 kg/m3, Phi 696, CD 3.14, Ub 0.0298 m/s. The book prints CD 11.21 (Eq. 9.58
+  without its factor 0.28) and Ub 0.016 m/s.
+- King Example 9.3, galena 100 um, bubble 0.5 mm, Ub 0.016 m/s (the book's value),
+  vT 0.022 m/s, Gv 0.013, tau_b 5 s, induction time mean 0.1 s and variance 0.09 s2:
+  Re_b 7.99, alpha 0.936, Ub_star 0.0059, EC 0.0946 (book 0.095), theta_p 0.167, ts_max
+  0.0285 s, EA 0.651 (book 0.636), K 0.657 1/s (book 0.642), never-attaching fraction
+  0.2827 (book 0.283)
+- froth reference (assumed): H' 0.6, Wh' 0.3, alpha 0.3, delta' 0.01. Within 1 %:
+  R'B 0, 0.2, 0.4, 0.6 -> gamma with sigma 0: 0.700, 0.6388, 0.5775, 0.5163; with
+  sigma 0.5: 0.700, 0.6685, 0.6351, 0.5991; with sigma 1: 0.700 for every R'B;
+  lamellar water Qw/G: 0.0210, 0.01916, 0.01733, 0.01549; weir streamlines have tau'
+  from 0.199 to 0.888; alpha 0.8, R'B 0.2: 0.1838, 0.1917, 0.2000
+- gamma = 1 - alpha whenever R'B = 0 or sigma = 1; gamma falls as R'B rises and as
+  sigma falls
+Register checks EX-9.1a (0.5 mm, book 0.056, Pass), EX-9.1b (2 mm, book 0.132, Differs,
+explained), EX-9.2 (book 0.016, Differs, explained), EX-9.3 (EA, book 0.636, Pass
+within 3 %, note) and RG-14.1 (froth gamma 0.6388). Finish with the DONE checklist
+(commit as P21).

@@ -1,0 +1,86 @@
+PROMPT 5 - PARTITION CURVES AND THE HYDROCYCLONE
+
+Read CLAUDE.md. Plan first. New file models/cyclone.py.
+
+c(dp) = fraction of size dp that goes to the UNDERFLOW (the coarse product).
+
+PARTITION FUNCTIONS (King Eq. 4.146-4.160), x = dp/d50c
+  actual curve:     c = alpha + (1 - alpha)*e(x)        alpha = bypass to underflow
+  Rosin-Rammler:    e = 1 - exp(-0.693*x^lam)            lam = -1.572/ln(SI)
+  logistic:         e = 1/(1 + x^(-lam))                 lam = -2.1972/ln(SI)
+  exponential sum:  e = (exp(lam*x) - 1)/(exp(lam*x) + exp(lam) - 2),
+                    SI = ln((exp(lam) + 2)/3)/ln(3*exp(lam) - 2)  (solve for lam)
+  sharpness index SI = d25/d75, between 0 and 1 (1 = a perfect cut)
+  Particle density (Eq. 4.145): d50c is proportional to (rho_s - rho_f)^(-m), with
+  m = 0.5 in the Stokes regime and up to 1.0 in turbulent flow.
+
+PLITT MODEL (King Eq. 4.161-4.172). SI units: lengths in m, Q in m3/s, densities in
+kg/m3, H = feed head in m of slurry; d50c comes out in um. The book does not print the
+units; SI turns Plitt's original constants into the book's (say so in the docstring).
+  S    = kS*3.79*(Du/Do)^3.31*(Du^2 + Do^2)^0.36*h^0.54*exp(0.54*phi)
+         /(Dc^1.11*H^0.24)                                                 (Eq. 4.161)
+  Rv   = S/(S + 1)                                                         (Eq. 4.162)
+  d50c = kD*2.69e3*Dc^0.46*Di^0.6*Do^1.21*exp(6.3*phi)
+         /(Du^0.71*h^0.38*Q^0.45*(rho_s - rho_f)^0.5)                      (Eq. 4.168)
+  lam  = kL*2.96*(Dc^2*h/Q)^0.15*exp(-1.58*Rv)                             (Eq. 4.169)
+  e_i  = 1 - exp(-0.693*(dp_i/d50c)^lam)
+  Rf   = (Rv - phi*sum(e_i*p_i))/(1 - phi*sum(e_i*p_i))                    (Eq. 4.167)
+  c_i  = Rf + (1 - Rf)*e_i
+  Dc, Di, Do, Du = cyclone, inlet, vortex-finder and spigot diameters; h = distance
+  from the bottom of the vortex finder to the spigot; phi = volume fraction of solids
+  in the feed; Q = volumetric feed rate to ONE cyclone; p_i = feed class fractions;
+  S = underflow/overflow volume ratio; Rv, Rf = fraction of slurry volume and of water
+  to the underflow; kS, kD, kL = calibration factors, default 1.0. Order: S, Rv, lam,
+  d50c, e, Rf, c, products. Nothing is iterated.
+  Do NOT use Eq. 4.170 of the book; it disagrees with Eq. 4.155 and 4.169.
+  Several particle types (Eq. 4.175-4.176): phi uses the total solids volume; each
+  type j gets its own d50c_j from Eq. 4.168 with its own density rho_j, and e_ij uses
+  d50c_j; in Rf the sum becomes the sum over i and j of e_ij*p_ij*(rho_mean/rho_j),
+  with p_ij the mass fraction of the feed solids in size i and type j.
+
+FUNCTIONS: efficiency_rr, efficiency_logistic, efficiency_expsum; lam_from_si and
+si_from_lam for each; actual_partition(e, alpha); d50c_for_density(d50c_ref, rho_ref,
+rho_new, m, rho_f=1000); cyclone_simple(feed, d50c_um, si, bypass, model);
+cyclone_plitt(feed, Dc, Di, Do, Du, h, head_m, n_cyclones, kS, kD, kL); both return
+(underflow, overflow, results). head_from_pressure(kPa, pulp density t/m3).
+ValueError if Du >= Do, or any diameter >= Dc.
+
+DATA: data/fig_10_8_cyclone_feed.csv - King Fig. 10.8 - columns mesh_um,
+percent_passing:
+ 4750,99.98  3350,99.70  2360,99.00  1700,97.50  1180,94.10  850,89.20  600,81.70
+ 425,73.00  300,60.30  212,48.10  150,37.00  106,28.30  75,21.50  53,17.10
+
+DRAWING: ui/diagrams.py cyclone_drawing(Dc, Di, Do, Du, h): a side section TO SCALE
+with Plotly shapes (cylinder, cone down to the spigot, vortex finder, inlet), each
+part labelled with its size; overflow arrow up, underflow arrow down.
+
+PAGE app_pages/hydrocyclone.py (group Classification, icon cyclone)
+Header: "Hydrocyclone", "Cut size, sharpness and water split of a hydrocyclone
+battery", "King Sec. 4.6, Eq. 4.145-4.176". Mode switch: Plitt (dimensions, head,
+number of cyclones, calibration factors) or Simple (d50c, SI, bypass, curve shape).
+Cards: d50c, lambda, water to underflow, underflow and overflow % solids. Charts:
+actual and corrected partition curves; feed, underflow and overflow size curves;
+what-if: d50c and water split against spigot diameter; the drawing. Load book example
+= Example 10.2.
+
+TESTS (tests/test_cyclone.py)
+- every corrected function gives 0.5 at x = 1, and the SI read from its curve (d25/d75)
+  equals the SI put in, within 1e-6
+- King Example 4.5, logistic: quartz (2670 kg/m3) d50c 16.5 um, SI 0.72, bypass 0.185;
+  magnetite (5010 kg/m3) with m = 0.5: d50c = 10.65 um, lam = 6.689, and 49.2 % of
+  10 um magnetite goes to the overflow
+- King Example 10.2, Plitt: 417.96 t/h of solids at 66.9 % solids; size distribution
+  from fig_10_8 on a grid of 6717 um followed by the 14 meshes of the file (100 %
+  passes 6717); 3 cyclones; Dc 0.38, Di 0.100, Do 0.152, Du 0.076, h 1.281 m; head
+  3.81 m; kS 2.0, kD 1.0, kL 0.362 (King Fig. 10.9). The book does not give the ore
+  density: use 3500 kg/m3 and say so in the note. Reference values (within 1 %):
+  phi 0.366, S 0.631, Rv 0.387, d50c 243.7 um, lam 0.763, Rf 0.253, underflow 258.5
+  t/h at 83.2 % solids, overflow 159.5 t/h at 50.8 % solids. Book (Fig. 10.7):
+  underflow 254.8 t/h at 82.9 %, overflow 163.2 t/h at 51.4 %; BeneSim must be within
+  3 % of these.
+- mass balance to 1e-9 for every class, type and water, both modes
+- two types of equal density reproduce the one-type result; in Plitt mode a type of
+  5000 kg/m3 gets a d50c smaller by ((3500 - 1000)/(5000 - 1000))^0.5 = 0.791 than a
+  type of 3500 kg/m3 in the same feed
+Register checks EX-4.5 (book 10.65 um) and EX-10.2 (book 254.8 t/h, expected 258.5,
+note on the assumed ore density). Finish with the DONE checklist (commit as P05).

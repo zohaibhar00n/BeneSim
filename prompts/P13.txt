@@ -1,0 +1,49 @@
+PROMPT 13 - FLOWSHEET BUILDER
+
+Read CLAUDE.md. Plan first. Extends models/flowsheet.py and the Flowsheet studio page.
+The results of the two existing templates must not change.
+
+1) models/units.py - a unit library. Each entry: type name, product ports, parameters
+   (name, unit, default, min, max, help text) and the function f(feed, **params) ->
+   products. Wrap only what already exists:
+   splitter; sump; screen (Karra); hydrocyclone (Plitt or simple); jaw crusher; cone
+   crusher; ball mill (Herbst-Fuerstenau); dense-medium separator (the Table 7.1
+   partition applied to each particle type's density -> floats, sinks); flotation
+   bank (each type's props carry rate_classes and assays -> concentrate, tailing;
+   concentrate % solids set); thickener (all solids to the underflow at a set %
+   solids, the remaining water to the overflow); separator by type (a recovery for
+   each particle type, for anything not modelled yet). Prompts 19 to 21 add their units.
+2) BUILDER TAB on the Flowsheet studio page
+   - feeds table: name, receiving unit, and a stream (example feed, the stored feed,
+     or the feed editor)
+   - units table: name and unit type; selecting a row shows a form with that unit's
+     parameters, units and help texts
+   - connections table: from unit, port, to unit or "product: <name>"
+   - "Check" lists problems in plain words (unconnected port, unknown name, a unit
+     without feed); "Solve" runs the engine and shows the same results as the
+     Templates tab (cards, diagram, stream table, convergence chart, Excel, report)
+   - automatic layout: units left to right in calculation order, recycle arrows
+     routed underneath
+   - save and open a flowsheet as a JSON file; "Start from template" copies a template
+     into the builder
+3) Two more templates: (a) King Fig. 10.1 structure with splitters, as in the Prompt 8
+   test; (b) rougher-scavenger-cleaner flotation: feed + cleaner tailing + scavenger
+   concentrate -> rougher bank (4 cells); rougher concentrate -> cleaner bank (3 cells);
+   rougher tailing -> scavenger bank (4 cells); products = cleaner concentrate and
+   scavenger tailing. Feed, minerals and rate classes as in the Prompt 10 reference
+   case; cells of 20 m3; concentrates at 35 % solids; residence time from the tailing
+   flow. The page notes that without entrainment in the model, cleaning cannot reject
+   non-floating gangue, so the cleaner raises recovery but not grade.
+
+TESTS (tests/test_builder.py)
+- every library unit closes its mass balance to 1e-9 on a two-type stream
+- the grinding template rebuilt through the builder's JSON gives identical results;
+  save then open returns the same flowsheet
+- the Fig. 10.1 template gives the Prompt 8 flows
+- flotation circuit reference (within 0.2 %): settles in about 11 passes; final
+  concentrate 8.429 t/h at 11.09 % Cu; Cu recovery 89.98 % (rougher bank alone on the
+  fresh feed: 89.38 % at 11.89 % Cu); final tailing 0.1137 % Cu; recycle 0.706 t/h;
+  balance below 1e-9
+- a builder flowsheet with an unconnected port is refused with a plain message
+Register check RG-7.3 (flotation circuit recovery 89.98 %, note: rate constants
+illustrative). Finish with the DONE checklist (commit as P13).

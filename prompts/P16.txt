@@ -1,0 +1,59 @@
+PROMPT 16 - PROJECT FILES, LIBRARY AND CASE MANAGER
+
+Read CLAUDE.md. Plan first. New files models/project.py (no streamlit), ui/project.py,
+app_pages/library.py, app_pages/cases.py, tests/make_demo_project.py and
+data/demo_project.benesim.
+
+1) PROJECT FILES (like the project files of commercial simulators)
+- models/stream.py gains Stream.to_dict() and Stream.from_dict() (grid meshes, type
+  names, densities and props, solids matrix, water). Add only; change nothing else.
+- models/project.py: a project is one JSON document
+    {"benesim_project": 1,
+     "meta": {"name", "author", "created", "modified", "app_version"},
+     "settings": {...}, "feeds": {...}, "flowsheets": {...},
+     "report_items": [...], "cases": [...], "calibrations": {...}}
+  to_json(state) -> text and from_json(text) -> plain dicts. Only JSON-safe values are
+  saved (numbers, strings, booleans, lists, dicts; Streams through to_dict). A file
+  with a higher "benesim_project" number than this app opens with a clear warning;
+  unknown keys are ignored; a broken file raises a plain ValueError.
+- ui/project.py: a "Project" popover at the top of the sidebar: project name
+  (editable), New (with a confirmation dialog), Open (.benesim upload), Save (download
+  <name>.benesim) and Load demo project. Saving collects every session-state value
+  whose key starts with a page prefix, plus feeds, flowsheets, report items, cases and
+  calibrations; opening restores them and reruns.
+- tests/make_demo_project.py builds data/demo_project.benesim from book data only: the
+  Table 2.1 and Fig. 10.8 feeds, the grinding and crushing templates, the Example 10.2
+  cyclone settings, and three saved cases of the grinding circuit solved at fresh feed
+  120, 163.2 and 200 t/h; no report items. The Home page gets a "Load demo project"
+  button.
+2) LIBRARY PAGE (section Start, icon library_books) with the tabs Feeds | Minerals
+- Feeds: every feed available (the book feeds in data/ and the feeds stored by pages):
+  name, source, solids t/h, % solids, D50, D80, number of particle types; a preview
+  size chart; rename and delete (stored feeds only); export to CSV; import from CSV
+  (columns mesh_um, percent_passing, with the same checks as the feed editor). The
+  feed editor and the flowsheet builder list these feeds.
+- Minerals: a table of the particle data already used in the prompts, each with its
+  source: quartz 2670 kg/m3 (King Ex. 4.5); magnetite 5010 kg/m3 (King Ex. 4.5); glass
+  2820 kg/m3 (King Ex. 4.1); galena 7500 kg/m3 (King Ex. 9.2); chalcopyrite 4200 kg/m3
+  with 34.63 % Cu (BeneSim reference case, Prompt 10); gangue 2650 kg/m3 (BeneSim
+  reference case); ore 3500 kg/m3 (assumed for Example 10.2). Users can add their own
+  minerals (name, density, assays, magnetic susceptibility, flotation rate classes,
+  source); entries without a source are marked "user". Do not add any other value.
+3) CASE MANAGER PAGE (section Evidence, icon compare)
+- a table of the saved cases (name, tool, time, three key results); select two to four
+  cases of the same tool to compare
+- comparison: inputs side by side with changed values highlighted; results side by
+  side with the difference to the first (base) case in units and in %; overlay charts
+  where the cases stored chart data of the same kind (for example size curves);
+  rename and delete
+- Excel download of the comparison; "Add comparison to report"
+TESTS (tests/test_project.py, tests/test_cases.py)
+- a project with two feeds, the grinding template, one report item and one case
+  survives to_json -> from_json unchanged (Streams equal within 1e-12)
+- a file with "benesim_project": 99 gives the warning; a broken file raises ValueError
+- the demo project opens and its three cases show circulating loads of 193.7, 238.4
+  and 278.7 % (1 %)
+- comparing the 163.2 t/h case with the 120 t/h case as base gives +44.7 points and
+  +23.1 % for the circulating load
+- AppTest: the Library and Case manager pages run, empty and with the demo project
+Finish with the DONE checklist (commit as P16).

@@ -1,0 +1,78 @@
+PROMPT 3 - SETTLING VELOCITY
+
+Read CLAUDE.md. Plan first. New file models/settling.py. Every function in it works in
+SI units (m, kg/m3, s, Pa s) and says so in its docstring.
+
+MODELS (King Sec. 4.5)
+  Rep = dp*v*rho_f/mu ;  Phi1 = CD*Rep^2 ;  Phi2 = Rep/CD
+  Abraham (Eq. 4.89):            CD = 0.28*(1 + 9.06/Rep^0.5)^2         (Rep < 3e3)
+  Turton-Levenspiel (Eq. 4.90):  CD = (24/Rep)*(1 + 0.173*Rep^0.657)
+                                      + 0.413/(1 + 16300*Rep^-1.09)     (Rep < 2e5)
+  Karamanev (Eq. 4.93):          CD = (432/Ar)*(1 + 0.0470*Ar^(2/3))
+                                      + 0.517/(1 + 154*Ar^(-1/3))
+     IMPORTANT: Ar is the Archimedes number, Ar = 0.75*Phi1. The book prints this
+     equation with Phi1 in place of Ar. As printed it does not reduce to Stokes' law
+     (CD*Rep tends to 20.8, not 24) and gives velocities up to 15 % too high. Use
+     Ar = 0.75*Phi1 by default, and give the function an option as_printed=True that
+     uses Phi1, only so that Example 4.1 can be reproduced.
+  Eq. 4.94:                      CD = (4.90/Phi2^0.5)*(1 + 0.243*Phi2^(1/3))
+                                      + 0.416/(1 + 3.91e4/Phi2)
+  Dimensionless size and velocity (Eq. 4.100, 4.101), g = 9.81 m/s2:
+     dp* = [(4/3)*(rho_s - rho_f)*rho_f*g/mu^2]^(1/3) * dp
+     VT* = [(3/4)*rho_f^2/((rho_s - rho_f)*mu*g)]^(1/3) * vT
+     at terminal velocity: Phi1 = dp*^3, Phi2 = VT*^3, Rep = dp*VT*, CD = dp*/VT*^2
+  Route 1, size known: Phi1 = dp*^3 -> CD from Karamanev -> Rep = sqrt(Phi1/CD)
+     -> vT = Rep*mu/(dp*rho_f)
+  Route 2, velocity known: Phi2 = VT*^3 -> CD from Eq. 4.94 -> Rep = CD*Phi2
+     -> dp = Rep*mu/(vT*rho_f)
+  Concha-Almendra (Eq. 4.108, 4.109):
+     VT* = (20.52/dp*)*[(1 + 0.0921*dp*^1.5)^0.5 - 1]^2
+     dp* = 0.070*[(1 + 68.49/VT*^1.5)^0.5 + 1]^2 * VT*^2
+  Stokes (Eq. 4.113), valid for Rep < 1:  vT = (rho_s - rho_f)*g*dp^2/(18*mu)
+  Non-spherical particles, Concha-Barrientos (Eq. 4.114-4.134):
+     de = (6*vp/pi)^(1/3) ; psi = pi*de^2/ap ; lam = rho_s/rho_f
+     (vp = particle volume, ap = particle surface area, psi = sphericity)
+     fA = (5.42 - 4.75*psi)/0.67 ; fB = [0.843*fA*log10(psi/0.065)]^-0.5
+     fC = lam^-0.0145 ; fD = lam^0.00725
+     alpha = fB^2 ; beta = 1/(fA^0.5*fB^2) ; gamma = fD^2 ; eta = 1/(fC^0.5*fD^2)
+     deM* = de* * beta^(2/3) * eta^(2/3)     (de* = the dp* formula applied to de)
+     VM* = (20.52/deM*)*[(1 + 0.0921*deM*^1.5)^0.5 - 1]^2
+     VT* = VM* * alpha*gamma*beta^(2/3)*eta^(2/3), then vT from the VT* definition
+
+FUNCTIONS: drag_coefficient(rep, model); terminal_velocity(dp, rho_s, rho_f, mu,
+method) with methods karamanev, concha_almendra, stokes; size_for_velocity(vT, rho_s,
+rho_f, mu, method) with methods eq494, concha_almendra; terminal_velocity_nonspherical
+(de, psi, rho_s, rho_f, mu). Each returns a small dict: vT (or dp), Rep, CD, dp*, VT*.
+Stokes with Rep > 1 adds a warning to the dict. rho_s <= rho_f raises ValueError.
+
+PAGE app_pages/settling.py (group Particles, icon south)
+Header: "Settling velocity", "How fast a particle settles in a fluid", "King Sec. 4.5,
+Eq. 4.89-4.134". Settings: calculate velocity from size, or size from velocity; size
+in um or velocity in mm/s; solid and fluid density (kg/m3); viscosity (mPa s);
+sphericity (1 = sphere); method. Cards: vT in mm/s (or size in um), Rep, CD, flow
+regime (Stokes, intermediate, Newton). Charts: (1) drag coefficient against Reynolds
+number, log-log, Abraham and Turton-Levenspiel curves with the particle marked;
+(2) terminal velocity against size from 1 um to 10 mm for the current solid and for
+quartz (2650) and galena (7500); (3) every method for the current particle as bars,
+including Karamanev as printed, with one line explaining the difference. Equations:
+the route taken with its numbers. Load book example = Example 4.1.
+
+TESTS (tests/test_settling.py). Fluid 982 kg/m3, viscosity 0.0013 Pa s; glass 2820 kg/m3.
+- King Example 4.1, sphere 0.1 mm, route 1, as_printed=True: Phi1 = 13.97, CD =
+  39.36, Rep = 0.596, vT = 7.89e-3 m/s (the book's numbers)
+- same sphere, default form: CD = 50.52, Rep = 0.526, vT = 6.96e-3 m/s; Concha-Almendra:
+  dp* = 2.408, VT* = 0.217, vT = 6.90e-3 m/s (book 6.91e-3). Tolerance 0.5 %.
+- default form: route 1 CD within 3 % of the Turton-Levenspiel CD at the same Rep for
+  10 um, 50 um, 0.1 mm, 0.5 mm, 1 mm and 5 mm; a 10 um sphere within 1 % of Stokes
+- King Example 4.2, 7.4e-3 m/s: route 2 gives dp = 1.035e-4 m (book 1.04e-4);
+  Concha-Almendra gives 1.040e-4 m
+- King Example 4.3, Stokes, 0.1 mm sphere: 7.71e-3 m/s, Rep = 0.582
+- King Example 4.4, glass cube of side 0.1 mm (vp = 1e-12 m3, ap = 6e-8 m2): de =
+  1.241e-4 m, psi = 0.806, fA = 2.375, fB = 0.676, VT* = 0.272, vT = 8.69e-3 m/s. The
+  book prints 8.57e-3, which does not follow from its own VT* of 0.273 (that gives
+  8.70e-3).
+- route 1 (default) followed by route 2 returns the starting size within 3 %
+- velocity rises with size and with solid density
+Register checks EX-4.1 (as printed, book 7.89e-3), EX-4.1b (default form, 6.96e-3,
+note on the Archimedes number), EX-4.2, EX-4.3 and EX-4.4 (note on the book's slip).
+Finish with the DONE checklist (commit as P03).

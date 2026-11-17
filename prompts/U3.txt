@@ -1,0 +1,6 @@
+PROMPT U3 - WHERE ARE WE?
+
+Read CLAUDE.md and docs/PROGRESS.md, then run git status, git log --oneline -10 and
+.venv/Scripts/python.exe -m pytest -q. Tell me in plain words: which prompts are done, whether the last
+one was finished and committed, whether any test fails, and what the next step is.
+Do not change anything until I say which prompt to continue.

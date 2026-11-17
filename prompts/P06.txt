@@ -1,0 +1,85 @@
+PROMPT 6 - CRUSHERS AND THE BREAKAGE FUNCTION
+
+Read CLAUDE.md. Plan first. New files models/breakage.py and models/crusher.py.
+Crusher settings are entered in mm; the stream grid is in um. Convert at the input.
+
+1) models/breakage.py (King Sec. 5.3)
+  B(x; y) = fraction of the progeny finer than x when a parent of size y breaks.
+  Power-law mixture (Eq. 5.11):  B(x; y) = K*(x/y)^n1 + (1 - K)*(x/y)^n2 for x < y,
+  and B = 1 for x >= y.
+  Breakage matrix on a SizeGrid (Eq. 5.52-5.53); j = parent class, i = progeny class:
+     b_ij = B(upper_i; rep_j) - B(lower_i; rep_j)    for i > j (B at size 0 is 0)
+     b_jj = 1 - B(lower_j; rep_j)                    (b_jj = 1 for the last class)
+     b_ij = 0 for i < j. Every column sums to 1.
+  FUNCTIONS: breakage_power(x, y, K, n1, n2); breakage_matrix(grid, K, n1, n2).
+  K outside 0 to 1, or n1 or n2 <= 0, raises ValueError.
+
+2) models/crusher.py
+A - JAW AND GYRATORY CRUSHERS (King Eq. 5.35-5.40). The product depends only on the
+open-side setting OSS and the product type PT (fraction of product passing the OSS,
+Table 5.3).
+  r  = D/OSS
+  KU = [ln(1/(1 - PT))]^(-0.67)
+  Pb = 1 - exp(-(0.5/KU)^1.5)
+  KL = 0.5*[ln(1/(1 - Pb))]^(-1.18)
+  P(D) = 1 - exp(-(r/KU)^1.5)    for r > 0.5
+  P(D) = 1 - exp(-(r/KL)^0.85)   for r <= 0.5
+  Simple alternative (Eq. 5.40):  P(D) = (r/1.25)^0.843 for r <= 1.25, 1 above
+  The book says to use these only when the median size of the feed is larger than the
+  OSS: give a warning, not an error, when it is not. Product = same solids rate, size
+  distribution P(D) at the grid meshes; anything above the top mesh goes into the top
+  class. Water passes through.
+B - CONE CRUSHER, classification-and-breakage model (King Eq. 5.46-5.53)
+  c_i = fraction of class i that is caught and broken again:
+     c_i = 0                                  for rep_i <= d1
+     c_i = 1 - ((rep_i - d2)/(d1 - d2))^n     for d1 < rep_i < d2
+     c_i = 1                                  for rep_i >= d2
+     d1 = alpha1*CSS ; d2 = alpha2*CSS + d_star
+     (the book prints "<= d2" on the last line; it must be ">= d2")
+     typical: alpha1 0.5 to 0.95, alpha2 1.7 to 3.5, n about 2 (1 to 3), d_star 0
+  solve once, from the coarsest class to the finest (m_i = hold-up per unit feed):
+     m_i  = (pF_i + sum over j < i of c_j*m_j*b_ij)/(1 - c_i*b_ii)          (Eq. 5.46)
+     pP_i = (1 - c_i)*m_i                                                   (Eq. 5.47)
+  b = breakage_matrix with typical n1 about 0.5, n2 about 2.5 (short head) or 4.5
+  (standard). Water passes through.
+  King's capacity Tables 5.4-5.7 are not typed in: take a rated capacity as an
+  optional input and warn when the feed rate exceeds it. Do not invent capacities.
+FUNCTIONS: jaw_passing(D, oss, pt, model="king"|"simple"); crusher_jaw(feed, oss_mm,
+pt, model) -> (product, results); classification_function(rep_mm, css, alpha1, alpha2,
+n, d_star); crusher_cone(feed, css_mm, alpha1, alpha2, n, K, n1, n2, d_star) ->
+(product, results with c, m, F80, P80, reduction ratio).
+
+DATA: data/table_5_3_product_type.csv - King Table 5.3 - columns ore_type, pt:
+ soft,0.90  soft spongy,0.85  average,0.90  average spongy,0.85  hard brittle,0.90
+ hard tough,0.82  hard slabby,0.75
+
+PAGE app_pages/crushers.py (group Comminution, icon hardware)
+Header: "Crushers", "Product size from a jaw, gyratory or cone crusher", "King Sec.
+5.5-5.6, Eq. 5.11 and 5.35-5.53". Settings: crusher type; feed (shared feed or the
+example); jaw: OSS and ore type (sets PT from Table 5.3); cone: CSS, alpha1, alpha2, n,
+K, n1, n2. Cards: F80, P80, reduction ratio, % passing the setting. Charts: feed and
+product size curves; for the cone, the classification function against size with d1
+and d2 marked; the breakage function B against x/y; what-if: P80 against the setting.
+Load example: jaw with OSS 100 mm and PT 0.90; cone with the reference case below.
+
+TESTS (tests/test_breakage.py, tests/test_crusher.py)
+- King Example 5.2: K 0.3, n1 0.45, n2 3.2; parent class 13.4 to 9.5 mm (rep =
+  sqrt(13.4*9.5)); progeny class 7.5 to 5.6 mm: b = B(7.5) - B(5.6) = 0.1458 (book
+  0.1459)
+- breakage_matrix: every column sums to 1 within 1e-12; no negative entry; nothing
+  above the diagonal
+- jaw, PT 0.90: KU 0.5719, Pb 0.5585, KL 0.6342; with OSS 100 mm, % passing at 200,
+  150, 100, 75, 50, 25 and 12.5 mm = 99.86, 98.57, 90.10, 77.73, 55.82, 36.44, 22.23
+  (reference values, tolerance 0.02); P at the OSS within 0.002 of PT for PT = 0.75,
+  0.82, 0.85, 0.90; the two branches agree within 0.001 at r = 0.5; Eq. 5.40 gives
+  0.8285 at r = 1 and 1.0 at r = 1.25
+- cone reference case: meshes (mm) 64, 45.25, 32, 22.63, 16, 11.31, 8, 5.657, 4,
+  2.828; feed % passing at those meshes 100, 82, 58, 38, 24, 15, 10, 6.5, 4.2, 2.7;
+  CSS 12 mm, alpha1 0.6, alpha2 2.0, n 2, d_star 0, K 0.3, n1 0.5, n2 2.5. Expected:
+  c = 1, 1, 1, 0.9124, 0.6058, 0.2563, 0, 0, 0, 0; product class fractions = 0, 0, 0,
+  0.0440, 0.1653, 0.2091, 0.1716, 0.1031, 0.0678, 0.2391 (tolerance 0.0005); F80 43.8
+  mm, P80 11.5 mm, reduction ratio 3.81 (within 1 %)
+- a cone with CSS far above the top size returns the feed unchanged; mass balance to
+  1e-9; PT outside 0 to 1, a setting <= 0, or alpha2 <= alpha1 raises ValueError
+Register checks EX-5.2 (book 0.1459), RG-5.1 (jaw, 90.10 % at the OSS) and RG-5.2
+(cone P80 11.5 mm). Finish with the DONE checklist (commit as P06).

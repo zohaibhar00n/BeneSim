@@ -1,0 +1,101 @@
+PROMPT 7 - GRINDING MILL: POWER, BALL-MILL PRODUCT AND BOND ENERGY
+
+Read CLAUDE.md. Plan first. New file models/mill.py. Work in two stages: stage 1 =
+power and Bond (parts A and C), stage 2 = ball-mill product (part B) and the page.
+After stage 1 run the tests, commit, show me the results and wait for me to say
+continue.
+
+A - MILL SPEED AND POWER (King Sec. 5.7). Lengths in m, densities in kg/m3, phi_c =
+speed as a fraction of critical speed.
+  Critical speed (Eq. 5.61):   Nc = 42.3/sqrt(Dm)   rev/min
+  Simple power (Eq. 5.65):     P = 2.00*phi_c*Dm^2.5*L*Kl   kW, Kl from
+     data/fig_5_24_loading_factor.csv by linear interpolation (ValueError outside)
+  Morrell model (Eq. 5.66-5.75): gross power = no-load power + net power
+     net    = K*Dm^2.5*Le*rho_c*alpha*delta   W (rho_c in kg/m3); K = 7.98 overflow,
+              9.10 grate discharge
+     no-load = 1.68*Dm^2.05*(phi_c*(0.667*Ld + L))^0.82   kW
+     Ld = mean length of the conical ends = (Lc - L)/2; Lc = centre-line length,
+          L = belly length; flat ends: Lc = L
+     mill volume, from the geometry of two cone frusta (Dt = trunnion diameter):
+        Vm = (pi/4)*Dm^2*L*(1 + ((Lc - L)/(3*L))*(1 - (Dt/Dm)^3)/(1 - Dt/Dm))
+        (the book's Eq. 5.69 prints a factor 2 where the geometry gives 1/3: use this
+        form and say so in the docstring)
+     VB = Jb*(1 - E)*Vm ; VS = Jt*U*E*Vm ; VMed = (Jt - Jb)*(1 - E)*Vm      (Eq. 5.70)
+        Jt = fraction of mill volume filled by the whole charge; Jb = by balls;
+        E = charge voidage (default 0.4); U = fraction of voids filled with slurry (1.0)
+     rho_c = (VB*rho_b + VMed*rho_m + VS*(1 - phi_v)*1000 + VS*phi_v*rho_S)/(Jt*Vm)
+        rho_b = ball density, rho_m = rock media density, rho_S = ore density,
+        phi_v = volume fraction of solids in the slurry                      (Eq. 5.71)
+     Le = L*(1 + 2.28*Jt*(1 - Jt)*Ld/L)                                      (Eq. 5.72)
+     alpha = Jt*(omega - Jt)/omega^2 , omega = 2*(2.986*phi_c - 2.213*phi_c^2 - 0.4927)
+     delta = phi_c*(1 - (1 - phi_max)*exp(-19.42*(phi_max - phi_c))),
+        phi_max = 0.954 - 0.135*Jt                                     (Eq. 5.74-5.75)
+  Do NOT implement Eq. 5.73; one of its exponents is unreadable in our PDF.
+  ValueError if Jb > Jt, Jt outside 0.05 to 0.5, or phi_c outside 0.4 to 1.0.
+
+B - BALL-MILL PRODUCT. IMPORTANT: King's pages 202-252 are missing from our PDF. These
+equations are a mass balance plus a published rate model; every function here carries
+the docstring line "UNCONFIRMED - not in our PDF" and the page shows the same note.
+  Perfectly mixed mill at steady state, per size class i, solved coarse to fine:
+     pP_i = (pF_i + sum over j < i of b_ij*kt_j*pP_j)/(1 + kt_i*(1 - b_ii))
+     kt_i = k_i*tau; b = breakage_matrix from Prompt 6; the last class has k = 0
+  n mixers in series: apply the step n times, each with kt/n. Water passes through.
+  Herbst-Fuerstenau rates (the model of King's Example 10.3):
+     kt_i = SE_i*P/W   P = net power (kW), W = solids feed (t/h)
+     SE_i = S1E*exp(zeta1*ln(rep_i/d1) + zeta2*(ln(rep_i/d1))^2)  t/kWh, d1 = 1 mm
+  King Fig. 10.12 gives for the Geco mill: S1E 0.6 t/kWh, zeta1 0.8, zeta2 -0.312, net
+  power 616 kW; breakage function K 0.72, n1 0.748, n2 3.7.
+
+C - ENERGY LAWS (King Eq. 5.29-5.34) AND BOND
+  Kick: E = K*ln(d_in/d_out); Bond: E = 2*K*(1/sqrt(d_out) - 1/sqrt(d_in));
+  Rittinger: E = K*(1/d_out - 1/d_in)
+  Bond: W = 10*Wi*(1/sqrt(P80) - 1/sqrt(F80)) kWh/t, sizes in um; power = W*tonnage.
+  Wi must be on the same tonne basis as the tonnage (a work index per short ton x 1.102
+  for metric tonnes). One optional efficiency multiplier, default 1.0; Bond's separate
+  factors are on the missing pages, so add none. operating_work_index(power_kw, tph,
+  f80, p80) gives Wi back. P80 >= F80 raises ValueError.
+
+DATA: data/fig_5_24_loading_factor.csv - read off King Fig. 5.24 by eye (+/- 0.05) -
+columns mill_type, load_pct, kl:
+ dry grate: 20,4.30  26,5.07  32,5.71  38,6.16  44,6.41  50,6.50
+ wet grate: 20,3.87  24,4.32  28,4.77  32,5.13  36,5.45  40,5.65  44,5.77  48,5.84
+ wet overflow: 20,3.44  26,4.06  32,4.57  38,4.93  44,5.13  50,5.20
+
+PAGE app_pages/grinding.py (group Comminution, icon settings)
+Header: "Grinding mill", "Mill power, ball-mill product and Bond energy", "King Sec.
+5.7 and Example 10.3". A selector at the top: Mill power | Ball-mill product | Bond
+energy; each uses the standard layout. Mill power: cards critical speed, net, no-load
+and gross power, simple estimate; charts power against speed (50-95 % of critical)
+and against filling (15-50 %), both models; a schematic mill section with the charge
+as a circular segment of area fraction Jt (labelled schematic). Ball-mill product:
+feed (shared feed or Fig. 10.8), net power (button: take it from Mill power), rate
+parameters, breakage function, mixers; cards specific energy, F80, P80, reduction
+ratio; charts feed and product curves, SE against size, what-if P80 against power.
+Bond: F80, P80, Wi, tonnage -> kWh/t and kW; chart of the three energy laws scaled to
+meet at the current point. Load book example = the mill of Table 10.3 and Fig. 10.12.
+
+TESTS (tests/test_mill.py)
+- power reference case: Dm 3.51, L 4.11, flat ends, Jt = Jb = 0.35, phi_c 0.70, E 0.4,
+  U 1, phi_v 0.45, rho_S 3500, rho_b 7800, overflow. Within 0.5 %: Nc 22.58 rev/min;
+  Vm 39.77 m3; rho_c 5530 kg/m3; omega 1.0263; alpha 0.2247; phi_max 0.9067; delta
+  0.6988; net 657.5 kW; no-load 52.4 kW; gross 709.9 kW; grate discharge net 749.7 kW;
+  simple model Kl 4.75 (wet overflow, 35 %), 630.9 kW
+- conical ends Lc 5.11, Dt 1.0: Vm 44.18 m3, Ld 0.5, Le 4.369 m, no-load 55.9 kW, net
+  699.0 kW
+- net at phi_c 0.60, 0.70, 0.80 = 570.1, 657.5, 766.9 kW, and lower at 0.95 than at
+  0.90; net at Jt = Jb = 0.20, 0.30, 0.40, 0.50 = 459.4, 605.4, 695.6, 729.9 kW
+- ball-mill reference case: grid meshes (um) 6717, 4750, 3350, 2360, 1700, 1180, 850,
+  600, 425, 300, 212, 150, 106, 75, 53; feed = fig_10_8 (100 % passes 6717); 254.8
+  t/h, 616 kW, the Fig. 10.12 values, one mixer: specific energy 2.418 kWh/t; SE by
+  class 0.9408, 0.9988, 0.9829, 0.8997, 0.7633, 0.6007, 0.4424, 0.3003, 0.1891,
+  0.1103, 0.0597, 0.0300, 0.0140, 0.0061, 0; b[0,0] 0.2200, b[1,0] 0.2524; F80 557.7
+  um; P80 386.7 um (1 %); % passing 300, 150, 75, 53 um = 71.30, 46.19, 27.34, 21.62
+  (0.1 point); three mixers: P80 373.3 um, 27.66 % passing 75 um
+- zero power returns the feed; more power gives a finer product; mass balance 1e-9
+- Bond: Wi 12, F80 10000, P80 100 -> 10.8 kWh/t and 1080 kW at 100 t/h;
+  operating_work_index gives 12 back; Kick, Bond, Rittinger with K = 1, 10000 -> 100:
+  4.605, 0.18, 0.0099
+Register checks T-10.3 (book 616 kW, expected 657.5 kW, note: King Table 10.3 gives
+560 kW and Fig. 10.12 gives 616 kW net, but the book does not give the mill speed or
+slurry values, so these are assumed), RG-6.1 (P80 386.7 um, note: model from the
+missing pages) and RG-6.2 (10.8 kWh/t). Finish with the DONE checklist (commit P07).

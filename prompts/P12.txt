@@ -1,0 +1,78 @@
+PROMPT 12 - REPORT GENERATOR IN THE UET CEP FORMAT
+
+Read CLAUDE.md. Plan first. New files reports/figures.py, reports/uet_builder.py,
+reports/word_report.py, reports/excel_report.py and app_pages/report.py. Nothing in
+reports/ imports streamlit.
+
+The Word report must follow the house style of our department's CEP reports (UET
+Lahore, Department of Mining Engineering): underlined Times New Roman cover with the
+university and department logos, double-line page borders, Acknowledgement and
+Abstract pages, table of contents with lists of figures and tables, numbered headings
+1), 1.1, 1.1.1, justified 12 pt text, numbered captions (tables above, figures below),
+Word equations, and a footer with a black page-number box. kit_assets/uet_builder.py
+already produces exactly this from a JSON-like spec, using only the standard library.
+
+0) Check that every tool page has page_actions with "Add to report" and stores: inputs
+   (name, value, unit), results (name, value, unit), tables, chart data, equations as
+   LaTeX with their King numbers, the King reference and its check IDs. Add what is
+   missing.
+1) reports/figures.py: redraw each stored chart with matplotlib (Agg backend) as a PNG
+   6 in wide at 200 dpi, Times New Roman if installed (it is on Windows) else serif,
+   with the same stream colours, log axes and axis titles with units as the app.
+2) reports/uet_builder.py: copy kit_assets/uet_builder.py unchanged and add one comment
+   line at the top saying where it came from. Do not change its logic. If it needs a
+   change, stop and tell me why.
+3) reports/word_report.py: build_report(items, meta, check_table, workdir) -> bytes of
+   a .docx. Build a spec for uet_builder and call it the way its main() does:
+   omml = latex_to_omml(equations); pages = paginate(spec, base, omml) (it returns None
+   when LibreOffice is not installed, which is normal on Windows); write_docx(spec,
+   base, out, omml, pages=pages or {}).
+   - cover: course_name meta (default "Mineral Processing"), course_code (default
+     "[Course code]"), category "COMPLEX ENGINEERING PROBLEM", title (default "BeneSim:
+     Mineral Processing Simulation Suite"), submitted_to [supervisor] (default from
+     ui/about.py), submitted_by [[name, registration number], ...] (default
+     [["Zohaib", "2023-MIN-06"]]), date as DD-Month-YYYY; logo_left and logo_right
+     from meta, or logos_from_docx when the user uploaded an earlier report
+   - acknowledgement: from meta (default "[Write your acknowledgement here.]")
+   - abstract: from meta; the default is generated from facts only: how many tools were
+     used, which ones, and how many book checks passed out of how many
+   - body: h1 "Introduction" (meta text, default: two sentences on what BeneSim is and
+     that it follows King 2012); then for each item in the chosen order: h1 = item
+     title; h2 "Purpose" (one paragraph); h2 "Input Data" (table, caption "Input data
+     for <title>"); h2 "Model Equations" (for each equation a paragraph "King Eq. x.y"
+     then an equation block); h2 "Results" (table with caption, then each figure with
+     its caption); h2 "Comparison with the Book" (the item's checks and badge text);
+     then h1 "Book Checks" with the table of every registered check (ID, quantity,
+     book value, BeneSim value, status); h1 "References" unnumbered (King 2012 and the
+     papers on the Help page); equation_numbers true
+   - text fields escape characters that the builder treats as markup only where it
+     would change the meaning (for example a literal "*")
+4) reports/excel_report.py: one workbook, a sheet per item (inputs, results, tables)
+   plus a Checks sheet, with the same styling as ui/export.py
+5) app_pages/report.py (section Evidence, icon description):
+   - the stored items as a list: include tick box, move up, move down, remove
+   - "Cover details" form: course name, course code, title, supervisor, a students
+     table (name, registration number), date; logos: upload the UET logo and the
+     department logo as images, OR upload an earlier report in this format (.docx)
+     and use its logos; if assets/uet_logo.png and assets/dept_logo.png exist, use
+     them by default
+   - text areas for Introduction, Acknowledgement and Abstract (prefilled as above)
+   - buttons "Build Word report" and "Build Excel workbook" with st.download_button
+     (BeneSim_CEP_Report.docx, BeneSim_results.xlsx), inside st.status
+   - the planned outline (section titles) as a preview
+   - a note: "When Word asks whether to update the fields in this document, click Yes:
+     that fills the table of contents and the lists of figures and tables."
+   - builder warnings (no logos, equations as plain text because pandoc is not
+     installed) shown with st.warning, not hidden
+   - when nothing is stored, an empty state that explains how to add items
+TESTS (tests/test_reports.py)
+- build_report with two dummy items (one figure each) returns a .docx that
+  python-docx can open; its document.xml contains "University of Engineering",
+  "COMPLEX ENGINEERING PROBLEM", "Zohaib", "2023-MIN-06", two "SEQ Figure" fields, and
+  the book-checks table has one row per registered check plus the header
+- it works without logos and without pandoc (equations become plain text) and reports
+  both as warnings
+- every stored chart type draws to PNG bytes
+- the Excel workbook has one sheet per item plus Checks
+- the Report page runs with AppTest, empty and with two items
+Finish with the DONE checklist (commit as P12).

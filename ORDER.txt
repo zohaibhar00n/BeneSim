@@ -1,0 +1,38 @@
+# BeneSim build order: one prompt ID per line; lines starting with # are skipped.
+# Delete or comment out a line to skip that prompt, but keep P22 and P23 last.
+
+# Core tools (Gate A after P08, Gate B after P11)
+P01
+P02
+P03
+P04
+P05
+P06
+P07
+P08
+P09
+P10
+P11
+
+# Report in the UET CEP format, and the flowsheet builder
+P12
+P13
+
+# Professional layer (Gate C after P17)
+P14
+P15
+P16
+P17
+
+# Advanced King modules
+P18
+P19
+P20
+P21
+
+# Optional extra: remove the # to build the dewatering-screen tab
+# E1
+
+# Always last
+P22
+P23

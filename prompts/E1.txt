@@ -1,0 +1,28 @@
+PROMPT E1 - DEWATERING SCREEN TAB (EXTRA)
+
+Read CLAUDE.md. Plan first. Add to models/dewatering.py and a third choice on the
+Thickening and filtration page.
+
+MODEL (King Sec. 6.2.1, Eq. 6.30-6.42); omega = 2*pi*rpm/60; Ax, Ay = amplitudes along
+and normal to the deck (m); theta = deck slope (rad); L = deck length (m)
+  Gy = g*cos(theta)/(omega^2*Ay)          X = a*exp(-b*Gy), a = 1.87 (coal)
+  b = 1.44 - 2.32*theta (Eq. 6.33). Example 6.1 is worked with 2.52 instead of 2.32:
+  offer that as an option named "as in Example 6.1".
+  travel velocity u = X*omega*Ax ; residence time t = L/u
+  discharge moisture S = S_inf + p*t^(-q), p = 0.234, q = 0.33 + 0.081*(h - 1.0),
+  h = mesh size in mm (Eq. 6.39-6.40)
+  capacity per metre width W/b = (Winf/b)*(1 - exp(-4*h)), Winf/b = 20 + 2.5*d80F
+  for d80F < 12 mm, 50 + 0.3*d80F above (t/h per m, d80F in mm) (Eq. 6.41-6.42)
+  Undersize solids leave with the drained water in proportion: with coarse solids
+  Sc, fine solids Sf and feed water Wf, the fraction w of water (and fines) kept on
+  the deck gives moisture S: w = (S/(1 - S))*Sc/(Wf - (S/(1 - S))*Sf).
+TESTS
+- King Example 6.1: mesh 0.6 mm, L 3.66 m, 15 degrees, amplitude 2 cm at 45 degrees
+  (Ax = Ay = 0.01414 m), 300 rpm, S_inf 0.0735: omega 31.42, Gy 0.679; with 2.32:
+  b 0.833, u 0.472 m/s, t 7.75 s, q 0.298, S 0.2007; with 2.52: b 0.780, u 0.489 m/s,
+  t 7.48 s, S 0.202 (book 0.202)
+- capacity: h 0.6, d80F 5 mm -> 29.55 t/h per m
+- split reference: Sc 27, Sf 3, Wf 30 t/h, S 0.2007: product 27.695 t/h of solids with
+  6.954 t/h of water; drained 2.305 t/h of solids with 23.046 t/h of water
+Register EX-6.1 (book 0.202 with the 2.52 option; note on 2.32 against 2.52).
+Finish with the DONE checklist (commit as PE1).

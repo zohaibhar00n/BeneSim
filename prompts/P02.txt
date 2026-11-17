@@ -1,0 +1,99 @@
+PROMPT 2 - SIZE GRID, STREAM AND THE SIZE ANALYSIS TOOL
+
+Read CLAUDE.md. Plan first.
+
+1) models/sizes.py
+- SizeGrid(meshes_um): meshes must be positive and strictly decreasing (ValueError
+  otherwise). n meshes define n classes: class i lies between meshes[i] (upper) and
+  meshes[i+1] (lower); the last class lies below meshes[n-1]. Properties: upper,
+  lower (0 for the last class) and rep = sqrt(upper*lower) (King Eq. 2.45), with rep
+  of the last class = meshes[n-1]/sqrt(2).
+- SizeGrid.root2(top_um, n): meshes top, top/sqrt(2), top/2, ... (King Sec. 2.2)
+- fractions_from_passing(passing_pct): % passing at each mesh (100 at the top mesh)
+  -> class mass fractions p_i = P_i - P_(i+1), last class = P_(n-1). ValueError if
+  passing rises as size falls or lies outside 0 to 100.
+- passing_from_fractions(p): the reverse
+- size_at(meshes, passing, fraction): the size at a given fraction passing, by
+  monotone PCHIP interpolation of passing against ln(size)
+  (scipy.interpolate.PchipInterpolator). BeneSim uses this for every D50 and D80.
+
+  Distribution models (King Ch. 2); D = size, P = fraction passing:
+    Rosin-Rammler (Eq. 2.2):           P = 1 - exp(-(D/D632)^lam)
+    Log-normal (Eq. 2.3-2.5):          P = G(ln(D/D50)/sigma), G = standard normal
+                                       distribution function (scipy.special.ndtr)
+    Logistic (Eq. 2.6):                P = 1/(1 + (D/D50)^(-lam))
+    Gates-Gaudin-Schuhmann (Eq. 2.13): P = (D/Dmax)^lam for D <= Dmax, 1 above
+- fit_model(sizes, passing, model): first a straight-line fit in the model's linear
+  coordinates as a starting guess (Rosin-Rammler: ln(-ln(1 - P)) against ln D;
+  log-normal: Ginv(P) against ln D; logistic: ln(P/(1 - P)) against ln D; GGS: ln P
+  against ln D), then scipy.optimize.least_squares on P with positive bounds. Return
+  the parameters, the sum of squared errors (SSE) and the largest absolute error.
+- fit_all(sizes, passing): all four models ranked by SSE. Fewer than 3 points ->
+  ValueError.
+
+2) models/stream.py
+- ParticleType(name, density_t_m3, props): props is a dict of assays and properties,
+  for example {"Cu_pct": 34.63}, {"ash_pct": 12.1}, {"grade": 0.45}, {"chi": 1e-6}
+  or {"rate_classes": [(0.7, 1.5), (0.3, 0.0)]}
+- Stream(grid, types, solids, water_tph): solids = array [n_size, n_type] in t/h
+- Stream.from_passing(grid, passing_pct, solids_tph, percent_solids, density_t_m3,
+  name="ore"): one particle type
+- Stream.from_types(grid, types, size_fractions, type_fractions, solids_tph,
+  percent_solids): the same type mix in every size class; type_fractions may instead
+  be a full matrix [n_size, n_type]
+- properties: solids_tph, water_tph, class_tph (summed over types), type_tph,
+  fractions (size distribution of all solids), passing (% at each mesh), d50, d80 (with
+  size_at), percent_solids (by mass), mean_density_t_m3 (total mass / total volume),
+  pulp_density_t_m3 = 1/(x/rho_s + (1 - x)/1.0) where x is the mass fraction of
+  solids, volume_flow_m3_h = solids volume + water/1.0, assay(prop) = mass-weighted
+  mean of a property (types without it count as 0)
+- mix(streams): same grid and same type names required (ValueError otherwise)
+- split(c, water_to_first): c is a number, a vector over size classes (same for every
+  type) or a matrix [n_size, n_type] = fraction going to the first product; returns
+  (first, second). Also scaled(factor) and with_percent_solids(target) (adds water
+  only).
+- to_table(): DataFrames by size (mesh, t/h, % retained, % passing) and by type
+
+3) data/table_2_1_sieve.csv - King Table 2.1. First line: a comment naming the source.
+   Columns mesh_mm, percent_passing. Records below are separated by two spaces:
+   6.80,99.5  4.75,97.5  3.40,93.3  2.36,86.4  1.70,76.8  1.18,65.8  0.850,55.0
+   0.600,45.1  0.425,36.7  0.300,29.6  0.212,23.5  0.150,18.3  0.106,13.9
+   0.075,10.0  0.053,7.1  0.038,5.0
+
+4) ui/inputs.py - feed_editor(key, default)
+   An editable table (st.data_editor) of mesh size and % passing, with a switch to
+   enter mass retained instead; a "paste from Excel" box that accepts two columns;
+   solids t/h, % solids and solid density. It validates the data, shows plain
+   messages, and returns a Stream. A selectbox offers the book feeds that exist and
+   any feed stored by another page.
+
+5) app_pages/size_analysis.py (group Particles, icon bar_chart)
+   Header: "Size analysis", "Fit a sieve analysis and find D50 and D80", "King Ch. 2,
+   Eq. 2.1-2.21". Settings: the feed editor. Cards: D50 and D80 from the data, the
+   best model and its largest error. Charts: (1) % passing against size on a log axis,
+   data as markers and the four fitted curves; (2) a straight-line view with a choice
+   of Rosin-Rammler, log-probability, logistic or log-log axes, where the right model
+   gives a straight line; (3) residual bars for each model. Table: the classes with %
+   retained and % passing, and the ranked fits. Equations: the four models with the
+   fitted numbers. A button "Use as feed in other tools" stores the Stream in
+   st.session_state["feed"] and confirms it. Add to report. Load book example = Table
+   2.1, with 100 t/h, 60 % solids and 2.65 t/m3 as stated defaults (the book gives
+   only the sizes).
+
+TESTS (tests/test_sizes.py, tests/test_stream.py)
+- reference values for Table 2.1, computed for this project: Rosin-Rammler D632 =
+  1.074 mm and lam = 0.840 (within 0.5 %), largest error 1.02 points; log-normal D50 =
+  0.617 mm, sigma = 1.399; logistic D50 = 0.623 mm, lam = 1.204; GGS Dmax = 2.769 mm,
+  lam = 0.560 (each within 1 %); Rosin-Rammler ranks first
+- D50 and D80 from the data: 0.718 mm and 1.886 mm (within 0.5 %)
+- data made from each model is fitted back to its own parameters within 1e-6
+- fractions_from_passing then passing_from_fractions returns the input; fractions sum
+  to 1 within 1e-12
+- 418.0 t/h of solids at 66.9 % solids carries 206.8 t/h of water (King Fig. 10.7)
+- two types of 2.65 and 5.0 t/m3, equal masses: mean density 3.464 t/m3; an assay
+  carried by one type only halves in the mixture
+- mixing and splitting (number, vector and matrix forms) conserve solids by size and
+  type, and water, to 1e-12; mixing streams with different grids or types raises
+  ValueError
+Register check T-2.1 (Rosin-Rammler D632 = 1.074 mm, no book value, note: the book
+prints the data only). Finish with the DONE checklist (commit as P02).

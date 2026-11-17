@@ -1,0 +1,45 @@
+PROMPT 20 - JIG STRATIFICATION
+
+Read CLAUDE.md. Plan first. New file models/jig.py. h = relative height in the bed
+(0 = bottom, 1 = top); C_i = volume fraction of density component i; alpha =
+stratification constant (m3/kg; about 0.001 poor to 0.5 very sharp).
+
+MODELS (King Sec. 7.3)
+  Two components (Eq. 7.32-7.34), a = alpha*(rho1 - rho2), rho1 = the heavy one:
+    C1(h) = R*exp(-a*h)/(1 + R*exp(-a*h)), R = exp(a)*(1 - exp(-a*Cf1))
+                                               /(exp(a*Cf2) - 1)
+  Many components (Eq. 7.24-7.27, 7.41-7.42), by iteration:
+    rho_bar(h) = sum of C_i*rho_i; C_i(h) is proportional to
+    Cf_i*exp(-alpha*rho_i*h + alpha*integral from 0 to h of rho_bar du), each component
+    scaled so that its integral over h equals Cf_i, then the C_i normalised to sum to 1
+    at every h. Start from the perfectly stratified bed (heaviest at the bottom), damp
+    rho_bar by half each pass, stop when it changes by less than 1e-10.
+  Continuous jig (Eq. 7.43-7.48): weight the integrals by v(h) = kappa*h +
+    (1 - kappa)*h^2, so that the flow-weighted mean of C_i equals Cf_i.
+  Split at height hs with a mixed zone of half-width delta (Eq. 7.49-7.51):
+    light-product yield Y = [0.5*int(hs-delta..hs+delta) rho_bar*v dh
+      + int(hs+delta..1) rho_bar*v dh]/int(0..1) rho_bar*v dh, and the same with C_i
+    for each component's recovery R_i to the light product.
+  Use 2001 points on h and Simpson's rule.
+FLOWSHEET UNIT: "jig" in models/units.py with products light and heavy; each particle
+type is a density component, with Cf from the volume of each type in the whole feed.
+King's model is for one particle size; the page and the unit say that size effects
+are not modelled.
+PAGE app_pages/jig.py (group Separation, icon stacks): a components table (density
+and feed fraction, with a mass-to-volume switch), alpha, kappa, cut height, delta;
+charts of C_i against h (King Fig. 7.7-7.8 style) and of the recoveries; what-if:
+yield and recoveries against cut height. Load book example = Fig. 7.7 values. Add to
+report.
+TESTS (tests/test_jig.py)
+- binary, 3300 and 2670 kg/m3, heavy Cf 0.8, alpha 0.02 (King Fig. 7.7 values): R =
+  25948, C1(0) 0.99996, C1(0.5) 0.9794, C1(1) 0.0805; the many-component iteration
+  gives the same profile within 1e-6; cut at 0.8 with no velocity profile: light
+  yield 0.1785 (by mass), heavy recovery to light 0.0647, light recovery to light
+  0.7412
+- four components 1400, 1600, 2000, 2600 kg/m3, Cf 0.4, 0.2, 0.2, 0.2 by volume,
+  alpha 0.03 (assumed): top C = 0.9393, 0.0606, 0.0001, 0; cut at 0.5: yield 0.4069,
+  recoveries 0.9119, 0.6097, 0.0664, 0.0001; with kappa 0.5: yield 0.7219,
+  recoveries 0.9992, 0.9926, 0.8546, 0.1545
+- the jig unit closes its mass balance to 1e-9
+Register check RG-13.1 (binary C1(1) = 0.0805). Finish with the DONE checklist
+(commit as P20).

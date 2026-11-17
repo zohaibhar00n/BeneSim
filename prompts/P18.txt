@@ -1,0 +1,77 @@
+PROMPT 18 - LIBERATION
+
+Read CLAUDE.md. Plan first. New file models/liberation.py. A grade g is the volume
+fraction of the valuable mineral in a particle (0 = gangue, 1 = mineral).
+
+A - BETA LIBERATION DISTRIBUTION (King Sec. 3.1)
+  p(g) = (1 - L0 - L1)*g^(a-1)*(1 - g)^(b-1)/B(a, b) for 0 < g < 1, plus L0 at g = 0
+  (liberated gangue) and L1 at g = 1 (liberated mineral)                   (Eq. 3.1)
+  interior mean gM = a/(a + b); a = gM*gam, b = (1 - gM)*gam,
+  gam = (gM - gM^2 - var)/var, with var < gM*(1 - gM)           (Eq. 3.3, 3.5-3.8)
+  cumulative P(g) = L0 + (1 - L0 - L1)*I_g(a, b), I = regularised incomplete beta
+  function (scipy.special.betainc)                                         (Eq. 3.9)
+  overall mean gbar = L1 + (1 - L0 - L1)*gM; fractional liberation of the mineral =
+  L1/gbar, of the gangue = L0/(1 - gbar)                                  (Eq. 3.11)
+  12 grade classes: 1 = liberated gangue (g = 0); 2 to 11 = 0-0.1, ..., 0.9-1.0;
+  12 = liberated mineral (g = 1). Mean grade of a 12-class histogram from the class
+  midpoints (Eq. 3.12), or by Simpson's rule on the cumulative distribution at
+  g = 0, 0.1, ..., 1.0 (Eq. 3.13).
+B - ANDREWS-MIKA DIAGRAM, one parent of size dp1 and grade g1, progeny size dp
+  (King Sec. 3.4); Dlib = liberation size
+  delta = min(delta0*(Dlib/dp1)^x, 3) (Eq. 3.32); asymmetry s: delta_u = delta*sqrt(s),
+  delta_l = delta/sqrt(s) (Eq. 3.33); defaults delta0 2, x 0.5, s 1
+  boundaries:
+   dp1 < Dlib:        gu = g1*(dp1/dp)^delta_u ; 1 - gl = (1 - g1)*(dp1/dp)^delta_l
+   Dlib < dp <= dp1:  gu = g1*(dp1/dp)^0.2 ; 1 - gl = (1 - g1)*(dp1/dp)^0.2 (Eq. 3.34)
+   dp <= Dlib < dp1:  gu = max(g1*(dp1/dp)^0.2, g1*(Dlib/dp)^delta_u)
+                      1 - gl = max((1 - g1)*(dp1/dp)^0.2, (1 - g1)*(Dlib/dp)^delta_l)
+                                                                     (Eq. 3.35-3.36)
+  internal structure: chi = (g - gl)/(gu - gl) has a beta distribution (Eq. 3.37);
+   f(dp) = 1/(1 + (dp/Dlib)^lam), gam = (dp/Dlib)^lam (Eq. 3.38-3.40), lam default 1;
+   a = chi1*gam, b = (1 - chi1)*gam with chi1 = (g1 - gl)/(gu - gl), so that the mean
+   progeny grade equals the parent grade, as the book's text requires (Eq. 3.41).
+   Option as_in_example=True uses a = g1*gam, b = (1 - g1)*gam, as Example 3.2 does;
+   the two agree when g1 = 0.5.
+  if gu > 1 or gl < 0: L0 = I(chi(0); a, b), L1 = 1 - I(chi(1); a, b); interior mean
+   gM = (g1 - L1)/(1 - L0 - L1) (Eq. 3.41); the interior is a beta on g with
+   aM = gM*gam, bM = (1 - gM)*gam. If gM falls outside 0 to 1, raise ValueError.
+  progeny_classes(...) returns the 12-class distribution at size dp.
+C - FEED COMPOSITION: grade_class_types(rho_M, rho_G, mineral) -> 12 ParticleTypes
+  (grades 0, 0.05, 0.15, ..., 0.95, 1), density g*rho_M + (1 - g)*rho_G, props
+  {"grade": g, "<mineral>_pct": 100*g*rho_M/density}; liberated_feed(...) -> a Stream
+  with the same grade distribution in every size class (Stream.from_types).
+
+DATA: data/table_3_1_liberation.csv - King Table 3.1 - columns grade_low, grade_high,
+fraction:
+ 0,0,0.2000  0,0.1,0.3478  0.1,0.2,0.0737  0.2,0.3,0.0512  0.3,0.4,0.0410
+ 0.4,0.5,0.0351  0.5,0.6,0.0315  0.6,0.7,0.0292  0.7,0.8,0.0280  0.8,0.9,0.0282
+ 0.9,1.0,0.0343  1,1,0.1000
+
+PAGE app_pages/liberation.py (group Particles, icon grain). Selector: Liberation
+spectrum | Andrews-Mika diagram. Spectrum: L0, L1, interior mean and standard
+deviation, or Table 3.1; cards mean grade, liberation of mineral and of gangue; chart
+the 12-class histogram and the cumulative curve; "Use as feed" (with mineral and
+gangue densities) stores a grade-class Stream for other pages and the flowsheet.
+Andrews-Mika: dp1, g1, Dlib, delta0, x, asymmetry, lam, progeny size; chart gu and gl
+against progeny size on a log axis (the attainable region) and the progeny grade
+distribution at the chosen size. Load book example = Table 3.1 and Example 3.2. Add to
+report. Add "liberated feed" to the feed choices of the flowsheet builder.
+
+TESTS (tests/test_liberation.py)
+- Example 3.1, Table 3.1: fractions sum to 1.0000; mean 0.285 by Eq. 3.12 and 0.281 by
+  Simpson (the book's values; the true value is 0.275); fractional liberation with the
+  true mean 0.275: mineral 0.364, gangue 0.276
+- beta parameters for gM 0.25 and standard deviation 0.1, 0.2, 0.3: (4.4375, 13.3125),
+  (0.9219, 2.7656), (0.2708, 0.8125); var >= gM*(1 - gM) raises ValueError
+- Example 3.2 with as_in_example=True: dp1 3394 um, g1 0.504, Dlib 200 um, delta0 2.0,
+  x 0.5, s 1, lam 1. Progeny 212 um: gu 0.878, gl 0.136, f 0.485, gam 1.061, a 0.535,
+  b 0.526. Progeny 53 um: gu 1.158, gl -0.140, f 0.791, gam 0.265, L0 0.382, L1 0.397,
+  gM 0.484, aM 0.128, bM 0.137 (the book's values, tolerance 0.002)
+- the book prints delta = 0.243 although delta0 = 2.0 and (200/3394)^0.5 give 0.485;
+  show that gu and gl in Example 3.2 are the same with either value
+- default form, same example: 212 um: a 0.5258, b 0.5342, exact mean grade 0.504;
+  53 um: L0 0.3896, L1 0.3887, gM 0.5202; every 12-class distribution sums to 1
+- the grade-class Stream has the mean grade of its distribution, and densities rho_G
+  and rho_M at g = 0 and 1
+Register checks EX-3.1 (mean 0.285, Pass) and EX-3.2 (gu 1.158 at 53 um, Pass, note on
+delta and on the a, b form). Finish with the DONE checklist (commit as P18).

@@ -1,0 +1,74 @@
+PROMPT 14 - PLANT DASHBOARD: STREAM INSPECTOR, SANKEY, KPIs AND WATER BALANCE
+
+Read CLAUDE.md. Plan first. New file models/plant.py (no streamlit); this prompt
+extends the Flowsheet studio results and ui/diagrams.py. The numbers of the existing
+templates must not change.
+
+1) models/plant.py
+- stream_summary(stream) -> dict: solids t/h, water t/h, pulp t/h, % solids, pulp
+  density t/m3, volumetric flow m3/h, D50 and D80 (um), and every assay (assay(prop))
+- unit_power(result) -> {unit name: net power kW} for units that report power. The ball
+  mill unit must report its net power in its results; add that if it is missing,
+  without changing its products.
+- plant_kpis(flowsheet, result, assay=None, product=None) -> fresh feed t/h; t/h of
+  each product; circulating load of each recycle = solids in the tear stream / fresh
+  feed solids x 100; water added by sumps (t/h); total net power (kW) and specific
+  energy = power / fresh feed (kWh/t); when an assay and a product are given: product
+  grade = assay of that product, recovery = product solids x product assay / (feed
+  solids x feed assay) x 100; and the plant balance error from the engine
+- water_balance(result) -> table: water in (each feed, each sump addition), water out
+  (each product), the totals and the difference
+- sankey_data(flowsheet, result, basis) with basis "solids", "water" or "assay:<prop>"
+  (solids x assay / 100 = t/h of that component): nodes = feeds, units and products,
+  plus one node "Water added" for the water basis; links = streams with their value in
+  t/h, a kind (feed, internal, recycle = tear stream, product) and the stream name
+2) FLOWSHEET STUDIO RESULTS. The Templates and Builder tabs share one results area with
+   the tabs Overview | Diagram | Sankey | Streams | Water balance | Convergence.
+   - Overview: kpi_row (product t/h, circulating load, specific energy when a mill is
+     present, recovery and grade when an assay exists, balance error); a products
+     table; the existing what-if chart; solve time and passes in the status footer
+   - Diagram: unit symbols drawn with Plotly shapes - sump: trapezoid; hydrocyclone:
+     inverted triangle under a short rectangle; mill: circle with an axis line;
+     screen: slanted parallelogram; crusher: inverted trapezoid with a V; flotation
+     bank: a row of small squares; anything else: rounded rectangle. Unit names under
+     the symbols; streams as arrows labelled with t/h; recycles amber; tear streams
+     dashed. Put an invisible marker at the middle of every stream and at every unit
+     and use st.plotly_chart selections (on_select="rerun", points) so that clicking a
+     stream or a unit opens it in the inspector; a selectbox of all streams does the
+     same.
+   - Stream inspector (beside the diagram on wide screens, below it on narrow ones):
+     the stream summary as cards, its size distribution chart, its particle-type and
+     assay table, and the buttons "Use as feed in other tools" and "Add stream to
+     report"
+   - Sankey: go.Sankey with a basis selector (Solids, Water, and every assay present);
+     node colours by kind (feeds slate, units teal, products blue, water added light
+     blue), links coloured by kind, hover with t/h and stream name
+   - Streams: a table of every stream (rows) with its summary values (columns) using
+     st.column_config units and formats; Excel download
+   - Water balance: the table and a bar chart of water in against water out
+   - Convergence: the change against pass number (log axis), passes and tear streams
+3) OPTIONAL DRAG-AND-DROP CANVAS (try it once; keep it only if it works)
+   Install streamlit-flow-component into .venv and read its installed API with help()
+   first (the API changed between versions). If it imports, add a "Canvas" view to the
+   Builder tab: units as nodes at their stored positions (label = name and type),
+   connections as edges; moving a node stores its new position; drawing an edge
+   between two units adds a connection (ask for the port in st.dialog when the unit has
+   more than one product); deleting an edge removes the connection. The builder tables
+   stay the single source of truth; the canvas only edits them. If the package does not
+   install or import, or the canvas cannot round-trip a flowsheet after two honest
+   attempts, remove it, leave it out of requirements.txt and write the reason in
+   docs/QUESTIONS.md. Pin it in requirements.txt only if it is kept.
+TESTS (tests/test_plant.py)
+- grinding circuit template: specific energy 3.775 kWh/t (616 kW / 163.2 t/h, within
+  0.1 %); circulating load 238.4 % (1 %); water in = fresh-feed water 40.8 t/h + water
+  added 176.8 t/h = 217.6 t/h (0.5 %), equal to the water out with the product (relative
+  difference below 1e-6)
+- every template: in the solids Sankey the links into each unit node add up to the
+  links out of it within 1e-9 relative; the water Sankey balances the same way once
+  the "Water added" node is included
+- flotation circuit template (Prompt 13): Cu recovery to the final concentrate 89.98 %
+  and grade 11.09 % Cu (0.2 %)
+- stream_summary of 418.0 t/h of solids at 66.9 % solids gives 206.8 t/h of water
+  (as in Prompt 2)
+- the Flowsheet studio page runs with AppTest for every template and every results tab
+Finish with the DONE checklist (commit as P14).

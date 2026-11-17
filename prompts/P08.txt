@@ -1,0 +1,94 @@
+PROMPT 8 - FLOWSHEET ENGINE AND THE FLOWSHEET STUDIO WITH TWO CLOSED CIRCUITS
+
+Read CLAUDE.md. Plan first. Work in TWO STAGES. After stage 1, run the tests, commit,
+show me the results and wait until I say continue. Use the unit functions that already
+exist (cyclone_plitt, the ball mill, screen_karra, crusher_cone); do not copy their
+equations.
+
+METHOD (King Sec. 10.3, Eq. 10.1-10.20). A plant is a set of units joined by streams.
+Every unit model has ONE feed and one to three products; where several streams enter a
+unit, the engine mixes them first. Recycles are solved by the sequential modular
+method: tear a few streams, guess them, calculate the units in order, and repeat until
+the guessed and calculated values agree (Eq. 10.19, direct substitution).
+
+STAGE 1 - ENGINE (models/flowsheet.py)
+- Flowsheet with add_feed(name, stream, to_unit); add_unit(name, function, params,
+  ports), where function(feed, **params) returns the product Streams in the order of
+  ports; connect(from_unit, port, to_unit); add_product(name, from_unit, port)
+- structure with networkx: a directed graph of units; its loops (simple cycles); the
+  SMALLEST set of streams that cuts every loop, found by trying sets of 1, 2, 3 ...
+  streams that lie on loops; a calculation order by topological sort once those tear
+  streams are cut
+- solve(tol=1e-10, max_passes=500, damping=1.0): tear streams start empty unless a
+  start is given; after each pass new = damping*calculated + (1 - damping)*old; the
+  change of a pass = the largest relative change of any class-and-type flow or water
+  flow in any tear stream (ignore flows below 1e-12 t/h); stop when it is below tol
+- result: every stream by name, tear streams, calculation order, passes, the change at
+  each pass, a converged flag, and the plant balance error (feeds minus products, by
+  size, type and water)
+- not converged: raise FlowsheetError (a ValueError) saying how many passes ran, the
+  last change, which tear stream is still changing, and a suggestion (lower the feed
+  rate, or set damping to 0.5)
+- validate before solving: every unit has a feed, every port is connected or declared a
+  product, names are unique; otherwise ValueError naming the problem
+- units provided here: splitter(feed, fraction) and sump(feed, target_percent_solids),
+  which adds water to reach the target and none if the pulp is already wetter
+
+STAGE 1 TESTS (tests/test_flowsheet.py)
+- King Fig. 10.1 structure with simple units: mill (identity), classifier, rougher,
+  scavenger, cleaner, regrind (identity). Fresh feed and classifier coarse -> mill;
+  mill -> classifier; classifier fine, scavenger concentrate and regrind product ->
+  rougher; rougher tailing -> scavenger; rougher concentrate -> cleaner; cleaner
+  tailing -> regrind; scavenger tailing = final tailing; cleaner concentrate = final
+  concentrate. Splitters: classifier 60 % to coarse, rougher 30 % to concentrate,
+  scavenger 20 %, cleaner 70 %. The engine finds exactly TWO tear streams, one of them
+  the rougher feed (King tears streams 3 and 5). With 100 t/h of fresh feed: mill
+  product 250, classifier coarse 150, rougher feed 129.870, final tailing 72.727,
+  final concentrate 27.273 t/h (1e-6)
+- a flowsheet with no recycle equals calling the units by hand; the result does not
+  depend on the starting guess (1e-6); plant balance below 1e-9; a splitter that
+  returns all of its feed to itself raises FlowsheetError; an unconnected port raises
+  ValueError
+
+STAGE 2 - TEMPLATES (models/templates.py) AND THE PAGE
+Each template is a function returning a Flowsheet plus drawing positions for its units.
+ 1. grinding_circuit (the Geco circuit, King Ex. 10.2-10.4): fresh feed + mill
+    discharge -> sump (water to 66.9 % solids) -> 3 Plitt cyclones (Example 10.2
+    values, ore 3500 kg/m3) ; underflow -> ball mill (Fig. 10.12 values, 616 kW, one
+    mixer) -> sump ; overflow = product. Circulating load = underflow / fresh feed.
+    Fresh feed: 163.2 t/h at 80 % solids on the 15-mesh grid of Prompt 7 with % passing
+    100, 99, 96, 91, 84, 75, 65, 55, 45, 36, 28.5, 22, 17, 13, 10. This feed is an
+    ASSUMPTION, not from the book: the page says so.
+ 2. crushing_circuit: fresh feed + crusher product -> Karra screen (woven wire, 16 mm
+    aperture, 4 mm wire, 15 degrees, 2.4 m x 6.0 m, bulk density 1600, top deck, dry);
+    oversize -> cone crusher (Prompt 6 values) -> screen; undersize = product. Fresh
+    feed 150 t/h dry with the cone test feed of Prompt 6.
+
+ui/diagrams.py flowsheet_diagram(flowsheet, result): Plotly boxes for units at their
+positions and arrows for streams, each labelled with t/h, % solids and P80; tear
+streams dashed, recycles in the accent colour.
+
+PAGE app_pages/flowsheet.py (group Plant, icon account_tree)
+Header: "Flowsheet studio", "Solve whole circuits with recycle streams", "King Sec.
+10.3". A Templates tab for now (Prompt 13 adds a Builder tab): choose a template,
+edit each unit in an expander, then the standard layout. Cards: product t/h,
+circulating load, product P80, passes, balance error. Charts: the diagram; size curves
+of fresh feed, recycle and product; the change against pass number (log axis);
+what-if: circulating load and P80 against fresh feed rate (five points, 60 % to 125 %).
+Table: every stream with solids t/h, water t/h, % solids, P80; Excel download. Add to
+report.
+
+STAGE 2 TESTS (tests/test_templates.py)
+- grinding circuit, within 1 %: cyclone feed 552.3 t/h; underflow 389.05 t/h at 87.5 %
+  solids (circulating load 238.4 %); overflow 163.2 t/h at 42.9 % solids, P80 400.5 um,
+  27.06 % passing 75 um; d50c 215.0 um; water added 176.8 t/h; fewer than 150 passes
+  from an empty start; fresh feed 120 and 200 t/h: circulating load 193.7 % and
+  278.7 %; three mixers: underflow 369.4 t/h
+- crushing circuit, within 1 %: screen feed 284.1 t/h, oversize 134.1 t/h,
+  circulating load 89.4 %, screen d50 14.86 mm, AUF 0.557, product P80 11.04 mm; fresh
+  feed 100 and 200 t/h: 84.3 % and 93.2 %; aperture 12 mm: 144.5 %
+- both: balance below 1e-9 relative
+Register checks FIG-10.1 (two tear streams), RG-7.1 (238.4 %, note: King Example 10.4
+reports about 160 t/h of overflow and 294.5 t/h of underflow for the real plant,
+which also has a rod mill and an untabulated feed) and RG-7.2 (89.4 %).
+Finish with the DONE checklist (commit as P08). Then stop: Gate A.

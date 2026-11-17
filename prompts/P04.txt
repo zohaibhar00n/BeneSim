@@ -1,0 +1,68 @@
+PROMPT 4 - VIBRATING SCREEN (KARRA MODEL)
+
+Read CLAUDE.md. Plan first. New file models/screen.py.
+
+c(dp) = fraction of the feed of size dp that goes to OVERSIZE. h = aperture in mm.
+P(x) = fraction of the feed passing size x, interpolated linearly against ln(size)
+from the feed's % passing at the meshes. Capacities in t/h per m2.
+
+MODEL (King Eq. 4.30-4.48); h, hT and dw in mm
+  hT = (h + dw)*cos(theta) - dw   dw = wire diameter, theta = deck angle    (Eq. 4.31)
+  A = 12.13*hT^0.32 - 10.3 for hT < 51 mm ;  A = 0.34*hT + 14.41 for hT >= 51 mm
+  standard open area % = 21.5*log10(h) + 37 ; multiply A by (actual open area %) /
+  (standard open area %); for woven wire, actual open area % = 100*(h/(h + dw))^2
+  B: Q = fraction of feed coarser than hT: B = 1.6 - 1.2*Q for Q <= 0.87,
+     B = 4.275 - 4.25*Q for Q > 0.87
+  C: X = fraction of feed finer than 0.5*hT: C = 0.7 + 1.2*X for X <= 0.3;
+     C = 2.053*X^0.564 for 0.3 < X <= 0.55; C = 3.35*X^1.37 for 0.55 < X <= 0.8;
+     C = 5.0*X - 1.5 for X > 0.8
+  D = 1.1 - 0.1*S   S = deck position, 1 = top deck
+  E = 1.0 dry. Wet, with T = 1.26*hT: T < 1: 1.0; 1-2: T; 2-4: 1.5 + 0.25*T; 4-6: 2.5;
+      6-10: 3.25 - 0.125*T; 10-12: 4.5 - 0.25*T; 12-16: 2.1 - 0.05*T;
+      16-24: 1.5 - 0.0125*T; 24-32: 1.35 - 0.00625*T; above 32: 1.15
+  F = bulk density/1600   (bulk density in kg/m3)
+  Gc = 0.975*(1 - N)^0.511, N = P(1.25*hT) - P(0.75*hT) = near-size fraction (Eq. 4.40)
+  K = (feed rate*P(hT)/area)/(A*B*C*D*E*F)                                  (Eq. 4.42)
+  d50 = hT*Gc/K^0.148                                                       (Eq. 4.43)
+  c(dp) = 1 - exp(-0.693*(dp/d50)^5.9), dp = representative size of each class (4.41)
+  Th = A*B*C*D*E*F*Gc*area ; efficiency = undersize rate/(feed rate*P(h)) ;
+  AUF = feed rate*P(h)*efficiency/Th. AUF above 1 means the screen is overloaded.
+
+FUNCTION: screen_karra(feed, aperture_mm, wire_mm, angle_deg, length_m, width_m,
+bulk_density, deck, wet, water_to_undersize) -> (oversize, undersize, results), where
+results holds hT, A, B, C, D, E, F, Gc, K, d50, efficiency, AUF and c for each class.
+Solids split by class with c; water: the given fraction goes to undersize (default 1.0
+wet, 0.0 dry).
+
+DATA: data/table_10_1_screen.csv - King Table 10.1 - columns mesh_in, feed, oversize,
+undersize (% passing):
+ 3.0,100,100,100  2.0,95.52,85.32,100  1.5,88.58,62.61,100  1.25,81.87,40.64,100
+ 1.0,72.73,13.12,98.94  0.75,61.00,0.44,87.62  0.5,44.47,0.22,63.93
+ 0.375,36.36,0.20,52.26  0.25,25.40,0.20,36.48
+
+PAGE app_pages/screen.py (group Classification, icon grid_on)
+Header: "Vibrating screen", "Undersize, oversize and efficiency of a vibrating
+screen", "King Sec. 4.2, Karra model, Eq. 4.30-4.48". Settings: feed (the shared feed
+if one is stored, else the example), aperture, wire diameter, deck angle, length,
+width, bulk density, deck, wet or dry. A switch shows inputs and results in imperial
+units (1 short ton = 0.90718474 t, 1 in = 25.4 mm, 1 ft = 0.3048 m, 1 lb/ft3 =
+16.018463 kg/m3). Cards: oversize and undersize t/h, efficiency, d50, AUF (amber above
+1). Charts: partition curve; feed, oversize and undersize size curves, with the
+measured points of Table 10.1 when the example is loaded; bars of the factors A to G;
+what-if: efficiency and AUF against screen width. Load book example = Example 10.1.
+
+TESTS (tests/test_screen.py)
+King Example 10.1: feed 99.4 short t/h, dry, size distribution from Table 10.1 on a
+grid of its nine meshes; woven wire, aperture 1.25 in, wire 0.5 in, angle 20 degrees,
+bulk density 110 lb/ft3, top deck, length 16 ft.
+- width 0.8 ft (the value on the simulator form, King Fig. 10.5): hT = 29.07 mm, d50 =
+  23.6 mm, oversize 31.2 and undersize 68.2 short t/h, AUF 1.57, all within 1 %. The
+  book's result: oversize 31.3, undersize 68.1, AUF 1.58.
+- width 0.88 ft (the value in the book's text): oversize 30.6, AUF 1.44
+- simulated oversize and undersize % passing within 4 points of the measured columns
+  of Table 10.1 at every mesh
+- the wet factor E is continuous at every step; mass balance to 1e-9; an aperture of
+  zero or less raises ValueError
+Register check EX-10.1 (book 31.3 short t/h, expected 31.2; note: Fig. 10.5 gives the
+width as 0.8 ft, the text 0.88 ft, and 0.8 reproduces the book). Finish with the DONE
+checklist (commit as P04).

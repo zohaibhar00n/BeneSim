@@ -1,0 +1,67 @@
+PROMPT 10 - FLOTATION: BATCH TESTS AND A BANK OF CELLS
+
+Read CLAUDE.md. Plan first. New file models/flotation.py. Times in minutes, rate
+constants in 1/min, flows in t/h.
+
+MODELS (King Sec. 9.8)
+  Batch test (Eq. 9.113-9.114):  R(t) = Rinf*(1 - exp(-K*t))
+  Mineral = name, mass fraction in the feed solids, density (t/m3), metal assay (%),
+  and rate classes: pairs (fraction of the mineral, k), with k = 0 for the
+  non-floating part. Fractions of one mineral add to 1.
+  Perfectly mixed cell (Eq. 9.125 with K = k): for each mineral and rate class
+     tailing = feed/(1 + gamma*k*tau)        gamma = froth transmission (default 1;
+                                             King's froth model, Sec. 9.7, is not built)
+     concentrate = feed - tailing
+  Residence time from the tailing flow (Eq. 9.122-9.124):
+     tau = V/Q_T, V = effective pulp volume of the cell (m3), Q_T = tailing pulp flow
+     (m3/min) = (sum of tailing solids/density + tailing water)/60. Q_T depends on tau,
+     so iterate (start with the feed flow) until Q_T changes by less than 1e-12.
+  Water (Eq. 9.129-9.131): concentrate % solids s is set; concentrate water =
+     concentrate solids*(100 - s)/s; tailing water = feed water - concentrate water
+     (ValueError if negative: the concentrate is set too wet).
+  Bank: n cells in series, the tailing of one feeds the next; concentrates combine.
+  Grade = sum(mineral mass*assay)/total mass.
+  Particle size (Eq. 9.126, 9.128), for the chart only:
+     Phi(dp) = 2.33*(eps/dp^2)^0.5*exp(-eps/dp^2)*(1 - (dp/dp_max)^1.5), eps =
+     0.5*dpm^2 (dpm = size of fastest flotation), Phi = 0 above dp_max
+
+FUNCTIONS: batch_recovery(t, Rinf, K); fit_batch(t, R) -> Rinf, K, fit quality
+(scipy.optimize.curve_fit, 0 < Rinf <= 1, K > 0); flotation_cell(...); flotation_bank
+(feed_tph, percent_solids, minerals, n_cells, v_cell_m3, gamma, conc_solids_pct,
+residence="tailing" or "feed") -> results per cell and overall (recovery of each
+mineral, concentrate and tailing grade, mass pull, tau per cell, cumulative
+recovery and grade along the bank); size_factor(dp_um, dpm_um, dpmax_um).
+
+PAGE app_pages/flotation.py (group Separation, icon bubble_chart)
+Header: "Flotation", "Recovery and grade from batch tests and banks of cells", "King
+Sec. 9.8, Eq. 9.113-9.131". Selector: Batch test | Bank of cells.
+Batch: a table of time (min) and recovery (%); cards Rinf, K, fit error; chart data
+and fitted curve. Bank: minerals in an editable table (name, feed %, density, assay %,
+fast fraction and k, slow fraction and k; the rest is non-floating); feed t/h and %
+solids; cells, effective volume per cell, gamma, concentrate % solids. Cards:
+recovery of the valuable metal, concentrate grade, tailing grade, mass pull, mean
+residence time. Charts: cumulative recovery and grade cell by cell; grade-recovery
+curve; what-if: recovery and grade against number of cells at the same total volume;
+Phi against size (example galena: dpm 14.97 um, dp_max 92 um). Table: flows per cell;
+Excel download. Load example = the reference case below (say on the page that its
+rate constants are illustrative, not from the book).
+
+TESTS (tests/test_flotation.py)
+- batch: data made with Rinf 0.9, K 0.8 at 0.5, 1, 2, 4, 8, 16 min (R = 0.29671,
+  0.49560, 0.71829, 0.86331, 0.89850, 0.90000) is fitted back within 1e-6
+- one cell with tau fixed: recovery = sum of f*k*tau/(1 + k*tau) exactly
+- reference bank: feed 100 t/h at 30 % solids; chalcopyrite 3 % of the solids,
+  4.2 t/m3, 34.63 % Cu, classes (0.70, 1.5), (0.20, 0.3), (0.10, 0); gangue 97 %,
+  2.65 t/m3, 0 % Cu, classes (0.06, 0.15), (0.94, 0); 6 cells of 20 m3, gamma 1,
+  concentrate 35 % solids, tau from the tailing flow. Within 0.1 %: tau of the cells
+  4.602, 4.673, 4.711, 4.732, 4.745, 4.752 min; concentrate 8.280 t/h (chalcopyrite
+  2.697, gangue 5.583) with 15.38 t/h of water; Cu recovery 89.90 %; gangue recovery
+  5.756 %; concentrate grade 11.28 % Cu; tailing 0.1144 % Cu; feed 1.039 % Cu
+- same total volume (120 m3) in 1, 2, 4, 8, 12 cells: Cu recovery 86.28, 89.13,
+  89.78, 89.94, 89.97 %, rising towards the plug-flow value of 90.0 %
+- Phi(10, 14.97, 20, 40, 60, 92 um) with dpm 14.97 and dp_max 92 = 0.7757, 0.9337,
+  0.8374, 0.4100, 0.1886, 0
+- solids and water balance to 1e-9; rate-class fractions that do not add to 1 raise
+  ValueError
+Register check RG-9.1 (89.90 % Cu recovery, 11.28 % Cu; note: rate constants
+illustrative). Finish with the DONE checklist (commit as P10).

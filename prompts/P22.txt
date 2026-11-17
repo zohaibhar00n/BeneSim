@@ -1,0 +1,69 @@
+PROMPT 22 - BOOK CHECKS PAGE, DESIGN REVIEW AND DEMO READINESS
+
+Read CLAUDE.md and docs/PROGRESS.md. Plan first. No new models in this prompt.
+
+1) app_pages/book_checks.py (section Evidence, icon verified)
+   Header: "Book checks", "Every comparison between BeneSim and King's printed
+   results", "King (2012), Examples, Tables and Figures". A "Run all checks" button
+   (inside st.status) calls checks.run_all(). Cards: total, Pass, Differs explained,
+   Reference, Fail. A table with ID, tool, source in King, quantity, unit, book value,
+   BeneSim value, difference in %, status. The status shows as a coloured label WITH its
+   word (green Pass, amber Differs explained, blue Reference, red Fail), so it also
+   reads in black and white. Filters by tool and status; choosing a row shows its note.
+   A donut chart of the statuses. Excel download with the notes. A short paragraph
+   explains the four statuses.
+2) Make sure these checks are registered, each with its note. Through Prompt 11:
+   T-2.1, EX-4.1, EX-4.1b, EX-4.2, EX-4.3, EX-4.4, EX-4.5, EX-10.1, EX-10.2, EX-5.2,
+   RG-5.1, RG-5.2, T-10.3, RG-6.1, RG-6.2, FIG-10.1, RG-7.1, RG-7.2, T-10.6, RG-8.1,
+   RG-9.1, EX-6.2a, EX-6.2b, RG-10.1. From Prompts 13 to 21, only for the prompts that
+   were built (see docs/PROGRESS.md): RG-7.3 (P13); MB-1, MB-2, CAL-1 (P15); EX-3.1,
+   EX-3.2 (P18); EX-8.1, EX-8.2, RG-12.1 (P19); RG-13.1 (P20); EX-9.1a, EX-9.1b, EX-9.2,
+   EX-9.3, RG-14.1 (P21); EX-6.1 if the extra prompt E1 was built. Tell me if any is
+   missing; do not invent values for it.
+3) Home: every figure comes from the code (tools available, checks passed of total,
+   chapters covered, equations implemented, counted from the docstrings). The hero
+   gets a "Take the tour" button: a st.dialog with five short steps (Home, a tool page,
+   the Flowsheet studio, the Book checks page, the Report page), each with a
+   st.page_link.
+4) Help: a section "Corrections to the printed book" with one line each: Karamanev
+   Eq. 4.93 uses the Archimedes number (0.75*Phi1); Example 4.4 prints 8.57 mm/s but
+   its own numbers give 8.69; Example 10.1 needs the 0.8 ft width of Fig. 10.5, not the
+   0.88 ft of the text; the cone-crusher condition prints "<= d2" for ">= d2"; Eq. 5.69
+   prints a factor 2 where the geometry gives 1/3; Eq. 6.28 is printed upside down;
+   Example 6.2 multiplies by the filter area instead of its square; and, if built,
+   Example 3.2 (delta and the a, b form), Example 9.1 (the iteration stopped early) and
+   Example 9.2 (Eq. 9.58 without its factor 0.28).
+5) DESIGN REVIEW. Check every page against this list, fix what fails, then show me a
+   table of pages against checks:
+   - page_header with group, title, purpose and King reference badge
+   - "Load book example" at the top of the settings; inputs in named sections; every
+     input has a unit in its label, a help text, and sensible min, max and step
+   - 3 to 5 result cards with units; the book badge after an example is loaded
+   - tabs in the order Charts, Table, Equations, Model notes, Book check
+   - page_actions (Add to report, Save case, Download Excel) and the status footer
+   - every chart: a title, axis titles with units, the fixed stream colours, log size
+     axes where sizes are plotted, no overlapping labels, readable in dark mode
+   - numbers through ui/format.py; plain one-sentence errors, no tracebacks
+   - colours only from ui/theme.py; no stray HTML; no emojis
+   - the page looks right at 1366 x 768 and at 125 % browser zoom
+6) DEMO READINESS (the app will be shown live)
+   - every page opens and loads its example in under 2 seconds on this laptop, and every
+     flowsheet solves in under 5 seconds; cache CSV loading with st.cache_data; slow
+     what-if charts run only on a button
+   - nothing needs the internet (no web fonts, remote images or CDN files); check the
+     code for http links that the app loads, and test with Wi-Fi off when I am watching
+   - "Reset all" and "Load demo project" work from any page
+   - docs/DEMO.md: a five-minute demo script with the exact clicks and the numbers to
+     point at (Home and the tour; Hydrocyclone with Example 10.2; the grinding circuit
+     with its Sankey and stream inspector; the cyclone survey calibration; a sensitivity
+     goal seek; the Book checks page; building the Word report), the browser zoom for a
+     projector (110 to 125 %), and the backup plan: a screen recording of the full demo
+     (the Windows Snipping Tool can record the screen) and the Word report built during
+     the rehearsal
+   - docs/QUESTIONS.md: every open question listed for me, or "none"
+TESTS
+- tests/test_checks.py: run_all() contains the IDs through Prompt 11 plus those of the
+  later prompts marked done in docs/PROGRESS.md, and none has status Fail
+- tests/test_app_smoke.py: every page runs without an exception with its book example
+  loaded (set the session state the example button sets, then run the page)
+Finish with the DONE checklist (commit as P22).

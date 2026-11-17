@@ -1,0 +1,80 @@
+PROMPT 11 - THICKENING AND FILTRATION
+
+Read CLAUDE.md. Plan first. New file models/dewatering.py. Solids concentration C in
+kg/m3, velocities in m/s, fluxes in kg/(m2 s); show t/m2 per day (x 86.4) on the page.
+
+A - THICKENER (King Sec. 6.1-6.2)
+  Settling velocity models:
+    Richardson-Zaki (Eq. 6.16):  V = vTF*(1 - rF*C)^n, n = 4.65 by default
+    extended Wilhelm-Naide (Eq. 6.19):  vT/V = 1 + a1*(C/c0)^b1 + a2*(C/c0)^b2
+                                            + a3*(C/c0)^b3
+  Batch flux psi(C) = C*V(C) (Eq. 6.1).
+  Richardson-Zaki closed forms (Eq. 6.22-6.25):
+    inflexion CI = 2/(rF*(n + 1)); fmax = (4*vTF/rF)*n*(n - 1)^(n - 1)/(n + 1)^(n + 1)
+  Any model, numerically: CI = the inflexion point above the flux maximum; the
+  maximum feed flux fmax = psi(CI) - CI*psi'(CI) (tangent through the inflexion,
+  Eq. 6.21). Use a bracketing root finder; derivatives by central differences.
+  Rating (feed flux fF = solids feed/area below fmax, Eq. 6.27-6.29): find CM > CI
+  with fF = psi(CM) - CM*psi'(CM); then q = -psi'(CM) and underflow
+  CD = fF*CM/(fF - psi(CM)). (The book prints Eq. 6.28 upside down; this is the form
+  that follows from its own construction. Say so in the docstring.) fF > fmax raises
+  ValueError: the thickener is overloaded, increase the area.
+  Design (target CD): find CM with CD = CM - psi(CM)/psi'(CM); fF = psi(CM) -
+  CM*psi'(CM); area = solids feed/fF; diameter = sqrt(4*area/pi).
+  Underflow % solids from CD and solid density rho_s (kg/m3):
+  x = CD/(CD + (1 - CD/rho_s)*1000).
+  Data sets from King Fig. 6.5 (offer them in a selectbox):
+    flocculated quartzite (gold ore), Stolz and Scott 1972: Richardson-Zaki,
+      vTF 0.778 mm/s, rF 0.973e-3 m3/kg, n 4.65
+    coal refuse 1, Wilhelm and Naide 1981: vT 10 mm/s, c0 1000, a1 40.6, b1 0.341,
+      a2 960, b2 2.73
+    coal refuse 2: vT 3 mm/s, c0 700, a1 650, b1 1.58, a2 4e4, b2 5.02, a3 1e5, b3 9.3
+
+B - FILTRATION (King Sec. 6.3)
+  Constant-pressure test (Eq. 6.55-6.57): t/Vf = (k1/(2*Ac^2))*Vf + k2/Ac, so a
+  straight line of t/Vf against Vf gives slope and intercept; k1 = 2*Ac^2*slope,
+  k2 = Ac*intercept; specific cake resistance alpha = k1*dP/(mu*Cs) (m/kg); medium
+  resistance Rm = k2*dP/mu (1/m). Ac = filter area, Cs = kg of dry cake per m3 of
+  filtrate, mu = filtrate viscosity, dP = pressure drop.
+  Rotary drum (Eq. 6.58): submergence time = omega/(2*pi*N); filtrate per m2 per turn
+  qf solves k1*qf^2 + 2*k2*qf = omega/(pi*N), with k1 = alpha*mu*Cs/dP and
+  k2 = mu*Rm/dP at the drum's pressure drop; omega = submerged angle (rad), N =
+  speed (rev/s). Filtrate per hour = qf*drum area*N*3600; dry cake = filtrate*Cs.
+
+DATA: data/example_6_2_filtration.csv - King Example 6.2 (frame 0.40 m x 0.40 m;
+12 kg of solids per m3 of water, used as Cs; viscosity 0.001 Pa s; dP 1.5e5 Pa; the book prints
+the 11th volume as 0.28, a misprint for 0.22) - columns time_s, volume_m3:
+ 357,0.02  716,0.04  1107,0.06  1504,0.08  1966,0.10  2431,0.12  2924,0.14
+ 3414,0.16  3922,0.18  4450,0.20  4994,0.22  5570,0.24
+
+PAGE app_pages/dewatering.py (group Separation, icon filter_alt)
+Header: "Thickening and filtration", "Thickener area and underflow; filter constants
+and drum filter output", "King Sec. 6.1-6.3". Selector: Thickener | Filter.
+Thickener: data set or own parameters; solids feed t/h, solid density; mode design
+(target underflow) or rating (given area). Cards: fmax (t/m2 per day), area and
+diameter or underflow concentration and % solids, CM, q. Charts: flux curve psi(C)
+with the tangent operating line and CI, CM, CD marked (King Fig. 6.4 style); settling
+velocity against C, log axes; what-if: area against target underflow. Filter: test
+data table; cards slope, intercept, alpha, Rm; chart t/V against V with the fitted
+line; drum: diameter, length, submerged angle, speed, dP -> filtrate and cake per
+hour, chart output against speed. Load book example = Fig. 6.5 gold ore and Ex. 6.2.
+
+TESTS (tests/test_dewatering.py)
+- gold ore: flux maximum at C = 181.9 kg/m3 (0.05721 kg/m2 s); CI = 363.8 kg/m3 and
+  fmax = 0.09455 kg/m2 s = 8.169 t/m2 per day, closed form and numerical method within
+  0.1 % of each other
+- rating: fF 0.05 -> CM 606.2, q 7.014e-5 m/s, CD 712.8 kg/m3; fF 0.08 -> CM 487.5,
+  q 1.250e-4, CD 640.0 (within 0.2 %)
+- design: CD 700 -> CM 586.9, fF 0.05519, area 503.3 m2 for 100 t/h, diameter 25.31 m
+- 100 t/h on 600 m2 with rho_s 2650: CD 722.2 kg/m3, underflow 49.82 % solids;
+  minimum area for 100 t/h 293.8 m2; coal refuse 1: CI 321.8 kg/m3, fmax 0.07940
+- Example 6.2 (reference fit): slope 26109 s/m6, intercept 17030 s/m3, k1 1336.8,
+  k2 2724.8, alpha 1.671e10 m/kg, Rm 4.087e11 1/m. The book reads slope 2.54e4 and
+  intercept 17160 from its graph (BeneSim within 3 %), but then computes k1 = 8.13e3
+  and alpha = 1.02e11 by multiplying by the area instead of the area squared.
+- drum reference: diameter 2 m, length 3 m, 120 degrees submerged, 1 rev/min, dP 6e4
+  Pa, alpha, Rm, mu and Cs from Example 6.2: submergence 20 s, qf 2.934e-3 m3/m2 per
+  turn, filtrate 3.318 m3/h, cake 39.8 kg/h; 0.5 and 2 rev/min: 3.316 and 3.319 m3/h
+Register checks RG-10.1 (fmax 0.09455), EX-6.2a (slope and intercept, book 2.54e4 and
+17160, Pass within 3 %) and EX-6.2b (alpha, book 1.02e11, expected 1.67e10, note on
+the slip). Finish with the DONE checklist (commit as P11). Then stop: Gate B.
