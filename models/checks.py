@@ -21,6 +21,7 @@ from models.breakage import breakage_matrix
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
+from models.mill import bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
                              terminal_velocity_nonspherical, volume_diameter)
@@ -297,4 +298,33 @@ register(Check(
     note="Reference value computed for this project: feed of 10 root-2 classes from 64 mm "
          "(F80 43.8 mm), alpha1 0.6, alpha2 2.0, n 2, K 0.3, n1 0.5, n2 2.5; reduction ratio 3.81.",
     compute=_cone_reference_p80,
+))
+
+
+# Grinding mill, King Sec. 5.7: the mill of King Table 10.3 and Fig. 10.12, and Bond's law.
+
+
+def _table_10_3_net_power() -> float:
+    """Net power in kW of the ball mill of King Table 10.3 by the Morrell model (speed and
+    slurry assumed: 70 % of critical, phi_v 0.45, ore 3,500 and balls 7,800 kg/m3)."""
+    return morrell_power(3.51, 4.11, 0.35, 0.35, 0.70, phi_v=0.45, rho_S=3500.0,
+                         rho_b=7800.0)["net_kw"]
+
+
+register(Check(
+    id="T-10.3", title="Ball mill net power, Morrell model", source="King Table 10.3", page="",
+    quantity="Net power of the ball mill (Dm 3.51 m, L 4.11 m, Jt = Jb = 35 %)", unit="kW",
+    book_value=616.0, expected=657.5, tolerance=0.005,
+    note="King Table 10.3 gives 560 kW and Fig. 10.12 gives 616 kW net, but the book does not "
+         "give the mill speed or slurry values, so these are assumed: 70 % of critical speed, "
+         "E 0.4, U 1, phi_v 0.45, ore 3,500 kg/m3, balls 7,800 kg/m3, overflow discharge.",
+    compute=_table_10_3_net_power,
+))
+register(Check(
+    id="RG-6.2", title="Bond's law", source="King Eq. 5.29-5.34", page="",
+    quantity="Specific energy, Wi 12 kWh/t, F80 10,000 um to P80 100 um", unit="kWh/t",
+    book_value=None, expected=10.8, tolerance=0.005,
+    note="Reference value computed for this project: W = 10 x 12 x (1/sqrt(100) - 1/sqrt(10000)) "
+         "= 10.8 kWh/t, 1,080 kW at 100 t/h.",
+    compute=lambda: bond_energy(12.0, 10000.0, 100.0),
 ))

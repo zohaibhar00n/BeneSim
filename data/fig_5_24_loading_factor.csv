@@ -1,0 +1,24 @@
+# King (2012) Fig. 5.24: loading factor Kl of the simple mill power model (Eq. 5.65)
+# against the mill loading (% of the mill volume filled by the charge), for three mill
+# types. Read off the figure by eye (+/- 0.05), as given in Prompt 7.
+mill_type,load_pct,kl
+dry grate,20,4.30
+dry grate,26,5.07
+dry grate,32,5.71
+dry grate,38,6.16
+dry grate,44,6.41
+dry grate,50,6.50
+wet grate,20,3.87
+wet grate,24,4.32
+wet grate,28,4.77
+wet grate,32,5.13
+wet grate,36,5.45
+wet grate,40,5.65
+wet grate,44,5.77
+wet grate,48,5.84
+wet overflow,20,3.44
+wet overflow,26,4.06
+wet overflow,32,4.57
+wet overflow,38,4.93
+wet overflow,44,5.13
+wet overflow,50,5.20
