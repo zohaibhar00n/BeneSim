@@ -21,6 +21,7 @@ from models.breakage import breakage_matrix
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
+from models.flowsheet import fig_10_1
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
@@ -347,4 +348,24 @@ register(Check(
     note="Reference value computed for this project: W = 10 x 12 x (1/sqrt(100) - 1/sqrt(10000)) "
          "= 10.8 kWh/t, 1,080 kW at 100 t/h.",
     compute=lambda: bond_energy(12.0, 10000.0, 100.0),
+))
+
+
+# Flowsheets, King Sec. 10.3: the structure of King Fig. 10.1.
+
+
+def _fig_10_1_tears() -> float:
+    """Number of tear streams the engine finds for the structure of King Fig. 10.1."""
+    feed = Stream.from_passing(SizeGrid((1000.0, 500.0)), [100.0, 50.0], 100.0, 60.0, 2.7)
+    return float(len(fig_10_1(feed).structure().tears))
+
+
+register(Check(
+    id="FIG-10.1", title="Tear streams of a plant with recycles", source="King Fig. 10.1", page="",
+    quantity="Smallest number of tear streams that cut every loop", unit="", book_value=2.0,
+    expected=2.0, tolerance=0.0,
+    note="King tears streams 3 and 5; BeneSim tears the mill product and the rougher feed (the "
+         "mixed feed of the rougher, which lies on both rougher loops). With splitters for the "
+         "units and 100 t/h of fresh feed, the rougher feed is 129.870 t/h.",
+    compute=_fig_10_1_tears,
 ))
