@@ -7,7 +7,8 @@ from streamlit.testing.v1 import AppTest
 
 from models.sizes import SizeGrid
 from models.stream import Stream
-from ui.inputs import MESH, OWN_DATA, VALUE, FeedSpec, book_feeds, parse_pasted, read_rows
+from ui.inputs import (MESH, OWN_DATA, VALUE, FeedSpec, UnitField, book_feeds, parse_pasted,
+                       read_rows)
 
 
 def test_parse_pasted_excel_columns_with_heading() -> None:
@@ -129,4 +130,93 @@ def test_editor_offers_the_stored_feed() -> None:
     label = "Stored feed (Test page)"
     assert label in at.selectbox(key="t_feed_source").options
     at.selectbox(key="t_feed_source").select(label).run()
+    assert at.session_state["result"] is stored
+
+
+def test_book_feeds_hold_table_10_1() -> None:
+    spec = book_feeds()["King Table 10.1"]
+    assert spec.meshes_um[0] == 76200.0 and spec.meshes_um[-1] == 6350.0
+    assert spec.passing_pct[:2] == (100.0, 95.52)
+    assert spec.solids_tph == pytest.approx(99.4 * 0.90718474)
+    assert spec.percent_solids == 100.0
+
+
+def test_unit_field_limits_in_both_systems() -> None:
+    field = UnitField("t_width", "Screen width", "length", 0.05, 10.0, 0.05, "Width.")
+    assert field.limits(False) == pytest.approx((0.05, 10.0, 0.05))
+    low, high, step = field.limits(True)
+    assert (low, high) == pytest.approx((0.05 / 0.3048, 10.0 / 0.3048)) and step == 0.2
+    assert field.display(0.3048, True) == pytest.approx(1.0)
+
+
+def unit_editor_app() -> None:
+    """Runs inside AppTest: a unit switch and the feed editor on Table 10.1, as on the screen page."""
+    import streamlit as st
+
+    from ui.inputs import UnitField, book_feeds, feed_editor, feed_units_changed
+
+    default = book_feeds()["King Table 10.1"]
+    width = UnitField("t_width", "Screen width", "length", 0.05, 10.0, 0.05, "Width.")
+
+    def switch() -> None:
+        width.convert(st.session_state["t_imperial"])
+        feed_units_changed("t_feed", default, st.session_state["t_imperial"])
+
+    imperial = st.toggle("Imperial units", key="t_imperial", on_change=switch)
+    st.session_state.setdefault("t_width", 10.0)
+    st.session_state["width_m"] = width.show(imperial)
+    st.session_state["result"] = feed_editor("t_feed", default, imperial=imperial, prefer_stored=True)
+
+
+def run_unit_editor(stored: Stream | None = None) -> AppTest:
+    """Run the unit editor app once, with a stored feed when one is given."""
+    at = AppTest.from_function(unit_editor_app, default_timeout=30)
+    if stored is not None:
+        at.session_state["feed"] = stored
+        at.session_state["feed_source"] = "Test page"
+    at.run()
+    assert not at.exception
+    return at
+
+
+def test_editor_in_imperial_units_gives_the_same_feed() -> None:
+    at = run_unit_editor()
+    metric = at.session_state["result"]
+    at.toggle(key="t_imperial").set_value(True).run()
+    stream = at.session_state["result"]
+    np.testing.assert_allclose(stream.grid.meshes, metric.grid.meshes)
+    np.testing.assert_allclose(stream.solids, metric.solids)
+    assert at.number_input(key="t_feed_solids").label == "Solids feed rate (short t/h)"
+    assert at.number_input(key="t_feed_solids").value == pytest.approx(99.4)
+    assert at.number_input(key="t_feed_density").label == "Solid density (lb/ft³)"
+    assert at.selectbox(key="t_feed_source").value == "King Table 10.1"
+
+
+def test_unit_switch_keeps_values_within_the_limits() -> None:
+    at = run_unit_editor()
+    at.toggle(key="t_imperial").set_value(True).run()
+    at.toggle(key="t_imperial").set_value(False).run()
+    assert at.session_state["width_m"] == 10.0  # the largest width survives the round trip
+
+
+def test_unit_switch_keeps_an_edited_table_as_own_data() -> None:
+    at = run_unit_editor()
+    at.session_state["t_feed_points"] = (np.array([76200.0, 25400.0]), np.array([100.0, 50.0]))
+    at.toggle(key="t_imperial").set_value(True).run()
+    assert at.selectbox(key="t_feed_source").value == OWN_DATA
+    np.testing.assert_allclose(at.session_state["result"].grid.meshes, [76200.0, 25400.0])
+
+
+def test_paste_in_inches() -> None:
+    at = run_unit_editor()
+    at.toggle(key="t_imperial").set_value(True).run()
+    at.text_area(key="t_feed_paste").input("1.0\t100\n0.5\t40").run()
+    at.button(key="t_feed_paste_use").click().run()
+    np.testing.assert_allclose(at.session_state["result"].grid.meshes, [25400.0, 12700.0])
+
+
+def test_editor_prefers_the_stored_feed() -> None:
+    stored = Stream.from_passing(SizeGrid((1000.0, 500.0)), [100.0, 40.0], 50.0, 50.0, 3.0)
+    at = run_unit_editor(stored)
+    assert at.selectbox(key="t_feed_source").value == "Stored feed (Test page)"
     assert at.session_state["result"] is stored

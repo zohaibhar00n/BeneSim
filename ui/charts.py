@@ -117,10 +117,12 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
 
 
 def size_curve_chart(curves: Mapping[str, SeriesSpec], log_x: bool = True,
-                     title: str = "Particle size distribution") -> tuple[go.Figure, dict[str, Any]]:
-    """Cumulative % passing against particle size; each spec gives "x" in um and "y" in %."""
+                     title: str = "Particle size distribution",
+                     x_title: str = SIZE_TITLE) -> tuple[go.Figure, dict[str, Any]]:
+    """Cumulative % passing against particle size; each spec gives "x" in the unit of
+    x_title (um by default) and "y" in %."""
     series = [_series(name, spec, i, None) for i, (name, spec) in enumerate(curves.items())]
-    data = _xy_data("line", title, SIZE_TITLE, "Cumulative passing (%)", series, log_x=log_x)
+    data = _xy_data("line", title, x_title, "Cumulative passing (%)", series, log_x=log_x)
     return figure_from_data(data), data
 
 
@@ -146,14 +148,16 @@ def bar_chart(labels: Sequence[str], values: Sequence[float] | Mapping[str, Seri
 def partition_chart(sizes: Sequence[float], curves: Mapping[str, SeriesSpec],
                     points: Mapping[str, SeriesSpec] | None = None,
                     title: str = "Partition curve",
-                    y_title: str = "Partition to underflow (%)") -> tuple[go.Figure, dict[str, Any]]:
-    """Partition curve against size (um, log axis): model curves as lines, book points as markers."""
+                    y_title: str = "Partition to underflow (%)",
+                    x_title: str = SIZE_TITLE) -> tuple[go.Figure, dict[str, Any]]:
+    """Partition curve against size (log axis, um unless x_title says otherwise): model
+    curves as lines, book points as markers."""
     lines = [_series(name, spec, i, sizes) for i, (name, spec) in enumerate(curves.items())]
     marks = []
     for j, (name, spec) in enumerate((points or {}).items()):
         options = dict(spec) if isinstance(spec, Mapping) else {"y": spec}
         marks.append(_series(name, {**options, "markers": True}, len(lines) + j, sizes))
-    data = _xy_data("line", title, SIZE_TITLE, y_title, lines + marks, log_x=True)
+    data = _xy_data("line", title, x_title, y_title, lines + marks, log_x=True)
     return figure_from_data(data), data
 
 

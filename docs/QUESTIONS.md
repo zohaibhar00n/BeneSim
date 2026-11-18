@@ -126,3 +126,39 @@ written down so you can change it.
     result adds psi, lam, fA to eta, "deM*" and "VM*". Every result has both dp and vT.
 39. **Small ui changes.** `unit_symbol` shows "m/s2" as m/s², and the Book check tab shows
     its notes with unit symbols (µm).
+
+## P04 - vibrating screen (Karra model)
+
+40. **P(x) outside the feed's meshes.** Above the top mesh P is 100 % (exact for a stream).
+    Below the smallest mesh P is held at the passing of the smallest mesh, and the page warns
+    which of 0.5·hT, 0.75·hT, hT and 1.25·hT lie below the data.
+41. **Feed without fines.** A feed with nothing finer than hT (P(hT) = 0) raises ValueError:
+    K would be 0 and d50 infinite.
+42. **Lower limits.** hT of 0 or less, or a capacity A of 0 or less (hT below about 0.6 mm),
+    raises ValueError with a plain message. The model accepts decks 1 to 10 (D stays
+    positive); the page offers 1 to 4.
+43. **Water to undersize** is not a page input: the page uses the function default (1.0 wet,
+    0.0 dry), as the prompt states.
+44. **Table 10.1 book feed.** 99.4 short t/h, 100 % solids (dry). Its solid density of
+    2.65 t/m³ is a stated default; the Karra model does not use it. The feed is offered on
+    every page that has the feed editor.
+45. **Imperial switch.** Every input (the feed editor too) and every result changes unit;
+    the stored values are converted, so the physical case stays the same. A converted value
+    is kept inside its input's limits, because Streamlit silently resets a value outside them
+    to the minimum. The Equations tab stays in the model's units (mm, t/h, m², kg/m³). An
+    edited sieve table is kept as "Own data" when the units switch.
+46. **Sizes on the screen page** are shown in mm (in when imperial), like the aperture and
+    d50; the shared feed editor keeps µm in metric mode.
+47. **Measured points of Table 10.1** are drawn whenever the feed is King Table 10.1 unchanged.
+48. **What-if chart** covers widths from 0.25 to 3 times the current width, as two stacked
+    charts (efficiency in %, AUF), so each stays readable at 1366 × 768 and 125 % zoom.
+49. **Factor bars.** A to F and G = Gc share one axis; A's bar label carries its capacity
+    unit (t/h per m², or short t/h per ft²).
+50. **Load book example** loads Example 10.1 in the units shown (width 0.8 ft, the value on
+    the simulator form, Fig. 10.5). The page starts on the example in metric units, or on
+    the stored feed when another page has stored one.
+51. **Input ranges.** Aperture 1 to 250 mm, wire 0 to 50 mm, deck angle 0 to 45°, length
+    0.5 to 20 m, width 0.05 to 10 m, bulk density 300 to 4,000 kg/m³; imperial limits are the
+    same values converted.
+52. **Amber card.** `Kpi(color="warning")` shows the value in Streamlit's orange, the
+    Markdown colour nearest to amber (`TEXT_COLORS` in ui/theme.py).

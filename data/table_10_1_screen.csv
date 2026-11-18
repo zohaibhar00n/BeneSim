@@ -1,0 +1,12 @@
+# King (2012) Table 10.1: sieve analyses of the feed, oversize and undersize of the
+# vibrating screen of Example 10.1. Mesh sizes in inches; values are % passing.
+mesh_in,feed,oversize,undersize
+3.0,100,100,100
+2.0,95.52,85.32,100
+1.5,88.58,62.61,100
+1.25,81.87,40.64,100
+1.0,72.73,13.12,98.94
+0.75,61.00,0.44,87.62
+0.5,44.47,0.22,63.93
+0.375,36.36,0.20,52.26
+0.25,25.40,0.20,36.48

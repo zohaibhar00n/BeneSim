@@ -20,10 +20,11 @@ _SUPERSCRIPTS: dict[str, str] = {"2": "²", "3": "³"}
 
 
 def unit_symbol(unit: str) -> str:
-    """Return a plain unit name with display symbols, e.g. "t/m3" -> "t/m³", "um" -> "µm"."""
+    """Return a plain unit name with display symbols, e.g. "t/m3" -> "t/m³", "um" -> "µm",
+    "lb/ft3" -> "lb/ft³"."""
     for word, symbol in _UNIT_WORDS.items():
         unit = re.sub(rf"\b{word}\b", symbol, unit)
-    return re.sub(r"(m)([23])\b", lambda m: m.group(1) + _SUPERSCRIPTS[m.group(2)], unit)
+    return re.sub(r"(m|ft)([23])\b", lambda m: m.group(1) + _SUPERSCRIPTS[m.group(2)], unit)
 
 
 def _join(number: str, unit: str) -> str:

@@ -46,6 +46,8 @@ def test_unit_symbols() -> None:
     assert unit_symbol("um") == f"{MICRO}m"
     assert unit_symbol("drum") == "drum"
     assert unit_symbol("g (m/s2)") == "g (m/s²)"
+    assert unit_symbol("lb/ft3") == "lb/ft³" and unit_symbol("short t/h per ft2") == "short t/h per ft²"
+    assert unit_symbol("Deck angle (deg)") == "Deck angle (°)"
 
 
 def test_fmt_table_formats_display_only() -> None:

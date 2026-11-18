@@ -79,3 +79,16 @@ def test_add_to_report_and_save_case() -> None:
     at.button(key="demo_save_case").click().run()
     assert not at.exception
     assert at.session_state["cases"][0]["name"] == "Base case"
+
+
+def amber_card_page() -> None:
+    """Runs inside AppTest: three cards, the last one amber."""
+    from ui.layout import Kpi, kpi_row
+
+    kpi_row([Kpi("Oversize", 31.17, "t/h"), Kpi("Efficiency", "83.8 %"),
+             Kpi("AUF", 1.569, color="warning")])
+
+
+def test_card_colour_comes_from_the_theme() -> None:
+    at = AppTest.from_function(amber_card_page, default_timeout=30).run()
+    assert [m.value for m in at.metric] == ["31.17 t/h", "83.8 %", ":orange[1.569]"]

@@ -15,6 +15,7 @@ from ui.export import excel_download
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.report import RowsInput, add_to_report_button, make_report_item, rows_frame
 from ui.state import page_key
+from ui.theme import TEXT_COLORS
 
 TAB_LABELS: tuple[str, ...] = (
     ":material/show_chart: Charts",
@@ -27,7 +28,11 @@ TAB_LABELS: tuple[str, ...] = (
 
 @dataclass
 class Kpi:
-    """One result card: the value is formatted with its unit; delta is against a base case."""
+    """One result card: the value is formatted with its unit; delta is against a base case.
+
+    color: a key of TEXT_COLORS in ui/theme.py, e.g. "warning" (amber) for a value beyond
+    its limit; empty for the normal text colour.
+    """
 
     label: str
     value: float | int | str | None
@@ -35,6 +40,7 @@ class Kpi:
     help: str = ""
     delta: float | None = None
     sparkline: Sequence[float] | None = None
+    color: str = ""
 
 
 class ResultTabs(NamedTuple):
@@ -72,8 +78,10 @@ def section(title: str, icon: str) -> DeltaGenerator:
 
 
 def _metric_value(kpi: Kpi) -> str:
-    """Card value text: strings as given, numbers through fmt with the unit."""
-    return kpi.value if isinstance(kpi.value, str) else fmt(kpi.value, kpi.unit)
+    """Card value text: strings as given, numbers through fmt with the unit, in the card's
+    colour when it has one."""
+    text = kpi.value if isinstance(kpi.value, str) else fmt(kpi.value, kpi.unit)
+    return f":{TEXT_COLORS[kpi.color]}[{text}]" if kpi.color else text
 
 
 def kpi_row(items: Sequence[Kpi | Mapping[str, Any]]) -> None:

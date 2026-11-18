@@ -104,6 +104,16 @@ def test_table_2_1_file(table_2_1: tuple[np.ndarray, np.ndarray]) -> None:
     assert passing[0] == 99.5 and passing[-1] == 5.0
 
 
+def test_read_size_csv_in_inches_and_other_columns(tmp_path) -> None:
+    path = tmp_path / "sieves.csv"
+    path.write_text("# test\nmesh_in,feed,oversize\n1.0,100,90\n0.5,40,10\n", encoding="utf-8")
+    meshes, passing = read_size_csv(path, "oversize")
+    np.testing.assert_allclose(meshes, [25400.0, 12700.0])
+    np.testing.assert_allclose(passing, [90.0, 10.0])
+    with pytest.raises(ValueError, match="column undersize"):
+        read_size_csv(path, "undersize")
+
+
 def test_d50_and_d80_from_data(table_2_1: tuple[np.ndarray, np.ndarray]) -> None:
     assert size_at(*table_2_1, 0.5) / 1000 == pytest.approx(0.718, rel=0.005)
     assert size_at(*table_2_1, 0.8) / 1000 == pytest.approx(1.886, rel=0.005)

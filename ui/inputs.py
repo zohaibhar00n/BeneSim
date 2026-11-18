@@ -1,8 +1,11 @@
-"""Shared inputs: the feed editor that turns a sieve analysis into a Stream.
+"""Shared inputs: the feed editor that turns a sieve analysis into a Stream, and number
+inputs that show metric or imperial units.
 
 A page calls feed_editor(key, default) inside its settings panel. The editor offers the
 book feeds in data/, a feed stored by another page (st.session_state["feed"]) and the
-user's own data, typed, edited or pasted from Excel.
+user's own data, typed, edited or pasted from Excel. With imperial=True it shows mesh
+sizes in inches, the solids rate in short t/h and the density in lb/ft3; the Stream it
+returns is always metric.
 """
 
 import re
@@ -17,6 +20,7 @@ import streamlit as st
 from models.sizes import (DATA_DIR, SizeGrid, add_top_mesh, check_points, passing_from_retained,
                           read_size_csv, retained_from_passing)
 from models.stream import Stream
+from models.units import SHORT_TON_T, to_display, to_metric, unit
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.layout import section, show_error
 from ui.state import page_key
@@ -42,39 +46,142 @@ class FeedSpec:
     density_t_m3: float = 2.65
 
 
-# Book feeds: name -> (file in data/, pulp settings). The book gives only the sizes of
-# Table 2.1; 100 t/h, 60 % solids and 2.65 t/m3 are stated defaults (Prompt 2).
-BOOK_FEEDS: dict[str, tuple[str, dict[str, float]]] = {
-    "King Table 2.1": ("table_2_1_sieve.csv",
+# Book feeds: name -> (file in data/, % passing column, pulp settings). The book gives
+# only the sizes of Table 2.1; 100 t/h, 60 % solids and 2.65 t/m3 are stated defaults
+# (Prompt 2). Table 10.1 is the dry feed of Example 10.1, 99.4 short t/h (Prompt 4); its
+# solid density of 2.65 t/m3 is a stated default that the Karra model does not use.
+BOOK_FEEDS: dict[str, tuple[str, str, dict[str, float]]] = {
+    "King Table 2.1": ("table_2_1_sieve.csv", "percent_passing",
                        {"solids_tph": 100.0, "percent_solids": 60.0, "density_t_m3": 2.65}),
+    "King Table 10.1": ("table_10_1_screen.csv", "feed",
+                        {"solids_tph": 99.4 * SHORT_TON_T, "percent_solids": 100.0,
+                         "density_t_m3": 2.65}),
 }
+
+
+@dataclass(frozen=True)
+class UnitField:
+    """A number input for a quantity of models/units.py, shown in metric or imperial units.
+
+    label has no unit (the unit is added); low, high and step are in metric units;
+    formats holds the st.number_input formats for metric and for imperial units.
+    """
+
+    key: str
+    label: str
+    quantity: str
+    low: float
+    high: float
+    step: float
+    help: str
+    formats: tuple[str | None, str | None] = (None, None)
+
+    def display(self, metric: float, imperial: bool) -> float:
+        """A metric value in the chosen unit system."""
+        return float(to_display(metric, self.quantity, imperial))
+
+    def limits(self, imperial: bool) -> tuple[float, float, float]:
+        """(min, max, step) in the chosen system; the step is rounded to one significant figure."""
+        low, high, step = (self.display(v, imperial) for v in (self.low, self.high, self.step))
+        return low, high, float(f"{step:.1g}")
+
+    def show(self, imperial: bool) -> float:
+        """Draw the input in the chosen system and return its value in metric units."""
+        low, high, step = self.limits(imperial)
+        value = st.number_input(unit_symbol(f"{self.label} ({unit(self.quantity, imperial)})"), low,
+                                high, step=step, format=self.formats[int(imperial)], key=self.key,
+                                help=self.help)
+        return float(to_metric(value, self.quantity, imperial))
+
+    def stored(self, imperial: bool, fallback: float) -> float:
+        """The input's value in metric units, read from the session (where it is in the
+        `imperial` system); `fallback` (metric) when it has none."""
+        value = st.session_state.get(self.key)
+        return fallback if value is None else float(to_metric(value, self.quantity, imperial))
+
+    def convert(self, imperial: bool) -> None:
+        """After a switch to `imperial` (True) or metric (False): convert the stored value
+        into the new system, kept within the limits (Streamlit resets a value outside them)."""
+        if st.session_state.get(self.key) is None:
+            return
+        low, high, _ = self.limits(imperial)
+        value = self.display(self.stored(not imperial, 0.0), imperial)
+        st.session_state[self.key] = min(max(value, low), high)
+
+
+def _pulp_fields(key: str) -> tuple[UnitField, UnitField]:
+    """The solids rate and solid density inputs of feed editor `key`."""
+    return (UnitField(page_key(key, "solids"), "Solids feed rate", "rate", 0.1, 20000.0, 10.0,
+                      "Dry solids in the feed."),
+            UnitField(page_key(key, "density"), "Solid density", "density_t_m3", 1.0, 20.0, 0.05,
+                      "Density of the solid particles (2.65 t/m3 for quartz)."))
 
 
 @st.cache_data(show_spinner=False)
 def book_feeds() -> dict[str, FeedSpec]:
     """The book feeds whose data file exists in data/, by name."""
     feeds = {}
-    for name, (file, pulp) in BOOK_FEEDS.items():
+    for name, (file, column, pulp) in BOOK_FEEDS.items():
         if (DATA_DIR / file).exists():
-            meshes, passing = read_size_csv(DATA_DIR / file)
+            meshes, passing = read_size_csv(DATA_DIR / file, column)
             feeds[name] = FeedSpec(name, tuple(meshes), tuple(passing), **pulp)
     return feeds
 
 
-def _pulp_values(key: str, spec: FeedSpec) -> dict[str, float]:
-    """Widget values for the pulp inputs of feed editor `key`."""
-    return {page_key(key, "solids"): spec.solids_tph, page_key(key, "pct_solids"): spec.percent_solids,
-            page_key(key, "density"): spec.density_t_m3}
+def _pulp_values(key: str, spec: FeedSpec, imperial: bool = False) -> dict[str, float]:
+    """Widget values for the pulp inputs of feed editor `key`, in the chosen unit system."""
+    solids, density = _pulp_fields(key)
+    return {solids.key: solids.display(spec.solids_tph, imperial),
+            page_key(key, "pct_solids"): spec.percent_solids,
+            density.key: density.display(spec.density_t_m3, imperial)}
 
 
-def feed_example_values(key: str, spec: FeedSpec) -> dict[str, Any]:
-    """Widget values that load `spec` into feed editor `key` (for layout.example_button).
+def _pulp_metric(key: str, default: FeedSpec, imperial: bool) -> dict[str, float]:
+    """The pulp inputs of feed editor `key` as FeedSpec values (metric); `default` fills gaps."""
+    solids, density = _pulp_fields(key)
+    return {"solids_tph": solids.stored(imperial, default.solids_tph),
+            "percent_solids": st.session_state.get(page_key(key, "pct_solids"), default.percent_solids),
+            "density_t_m3": density.stored(imperial, default.density_t_m3)}
+
+
+def feed_example_values(key: str, spec: FeedSpec, imperial: bool = False) -> dict[str, Any]:
+    """Widget values that load `spec` into feed editor `key` (for layout.example_button),
+    with the pulp in the chosen unit system.
 
     The table version goes up by one, so earlier edits of the table are dropped.
     """
     version = st.session_state.get(page_key(key, "version"), 0) + 1
     return {page_key(key, "source"): spec.name, page_key(key, "retained"): False,
-            **_pulp_values(key, spec), page_key(key, "version"): version}
+            **_pulp_values(key, spec, imperial), page_key(key, "version"): version}
+
+
+def _same_points(points: tuple[np.ndarray, np.ndarray], spec: FeedSpec) -> bool:
+    """True when the sieve points (um, %) are those of `spec`."""
+    meshes, passing = points
+    return (len(meshes) == len(spec.meshes_um) and bool(np.allclose(meshes, spec.meshes_um))
+            and bool(np.allclose(passing, spec.passing_pct)))
+
+
+def feed_units_changed(key: str, default: FeedSpec, imperial: bool) -> None:
+    """Call from a page's unit switch: convert the pulp inputs of feed editor `key` into the
+    new system and keep an edited sieve table as Own data, then draw a fresh table."""
+    for field in _pulp_fields(key):
+        field.convert(imperial)
+    specs = _specs(key, default)
+    source, points = st.session_state.get(page_key(key, "source")), measured_points(key)
+    if source in specs and points is not None and (source == OWN_DATA
+                                                   or not _same_points(points, specs[source])):
+        st.session_state[page_key(key, "own")] = FeedSpec(
+            OWN_DATA, tuple(points[0]), tuple(points[1]), **_pulp_metric(key, default, imperial))
+        st.session_state[page_key(key, "source")] = OWN_DATA
+    st.session_state[page_key(key, "version")] = st.session_state.get(page_key(key, "version"), 0) + 1
+
+
+def is_book_feed(key: str, name: str) -> bool:
+    """True when feed editor `key` holds book feed `name` unchanged in this run."""
+    points = measured_points(key)
+    return (st.session_state.get(page_key(key, "source")) == name and points is not None
+            and _same_points(points, book_feeds()[name]))
 
 
 def store_feed(stream: Stream, source: str) -> None:
@@ -159,19 +266,22 @@ def read_rows(table: pd.DataFrame, retained: bool) -> tuple[np.ndarray, np.ndarr
     return check_points(sieves["mesh"].to_numpy(), passing)
 
 
-def _table(spec: FeedSpec, retained: bool) -> pd.DataFrame:
-    """Starting rows of the editor: mesh and % passing, or mass retained plus a pan row."""
+def _table(spec: FeedSpec, retained: bool, imperial: bool = False) -> pd.DataFrame:
+    """Starting rows of the editor: mesh (um, or in) and % passing, or mass retained plus a
+    pan row."""
+    meshes = list(to_display(spec.meshes_um, "size_um", imperial))
     if not retained:
-        return pd.DataFrame({MESH: spec.meshes_um, VALUE: spec.passing_pct})
+        return pd.DataFrame({MESH: meshes, VALUE: spec.passing_pct})
     mass, pan = retained_from_passing(spec.passing_pct)
-    return pd.DataFrame({MESH: [*spec.meshes_um, np.nan], VALUE: [*mass, pan]})
+    return pd.DataFrame({MESH: [*meshes, np.nan], VALUE: [*mass, pan]})
 
 
-def _columns(retained: bool) -> dict[str, Any]:
+def _columns(retained: bool, imperial: bool = False) -> dict[str, Any]:
     """Column labels, help texts and limits of the editor table."""
+    size = unit("size_um", imperial)
     mesh = st.column_config.NumberColumn(
-        unit_symbol("Mesh (um)"), min_value=0.0, format="localized",
-        help=unit_symbol("Sieve opening in um." + (" Leave it empty for the pan." if retained else "")))
+        unit_symbol(f"Mesh ({size})"), min_value=0.0, format="localized",
+        help=unit_symbol(f"Sieve opening ({size})." + (" Leave it empty for the pan." if retained else "")))
     if retained:
         value = st.column_config.NumberColumn(
             "Mass retained (g)", min_value=0.0, format="localized",
@@ -197,14 +307,19 @@ def _stored_label() -> str | None:
     return f"Stored feed ({st.session_state.get(FEED_SOURCE_KEY, 'another page')})"
 
 
-def _load_pulp(key: str, specs: Mapping[str, FeedSpec]) -> None:
+def _load_pulp(key: str, specs: Mapping[str, FeedSpec], imperial: bool) -> None:
     """Selectbox callback: put the pulp settings of the chosen source into the inputs."""
     spec = specs.get(st.session_state[page_key(key, "source")])
     if spec is not None:
-        st.session_state.update(_pulp_values(key, spec))
+        st.session_state.update(_pulp_values(key, spec, imperial))
 
 
-def _use_pasted(key: str, default: FeedSpec) -> None:
+def _metric_meshes(meshes: np.ndarray, imperial: bool) -> np.ndarray:
+    """Mesh sizes as typed in the chosen system (um, or in), in um."""
+    return np.round(to_metric(meshes, "size_um", imperial), 9)
+
+
+def _use_pasted(key: str, default: FeedSpec, imperial: bool) -> None:
     """Paste button callback: the pasted rows become the "Own data" source."""
     retained = bool(st.session_state.get(page_key(key, "retained"), False))
     st.session_state[page_key(key, "paste_error")] = ""
@@ -214,106 +329,119 @@ def _use_pasted(key: str, default: FeedSpec) -> None:
     except ValueError as exc:
         st.session_state[page_key(key, "paste_error")] = unit_symbol(str(exc))
         return
-    pulp = {name: st.session_state.get(page_key(key, widget), getattr(default, name))
-            for name, widget in (("solids_tph", "solids"), ("percent_solids", "pct_solids"),
-                                 ("density_t_m3", "density"))}
-    st.session_state[page_key(key, "own")] = FeedSpec(OWN_DATA, tuple(meshes), tuple(passing), **pulp)
+    st.session_state[page_key(key, "own")] = FeedSpec(
+        OWN_DATA, tuple(_metric_meshes(meshes, imperial)), tuple(passing),
+        **_pulp_metric(key, default, imperial))
     st.session_state[page_key(key, "source")] = OWN_DATA
     st.session_state[page_key(key, "version")] = st.session_state.get(page_key(key, "version"), 0) + 1
     st.session_state[page_key(key, "paste")] = ""
     st.toast(f"Pasted {len(meshes)} sieves into Own data", icon=":material/content_paste:")
 
 
-def _paste_box(key: str, default: FeedSpec) -> None:
+def _paste_box(key: str, default: FeedSpec, imperial: bool) -> None:
     """A popover with a text box for two columns copied from Excel."""
     with st.popover("Paste from Excel", icon=":material/content_paste:", width="stretch"):
-        st.text_area(unit_symbol("Two columns: mesh size (um) and the value"), key=page_key(key, "paste"),
-                     height=160, placeholder="6800\t99.5\n4750\t97.5",
+        st.text_area(unit_symbol(f"Two columns: mesh size ({unit('size_um', imperial)}) and the value"),
+                     key=page_key(key, "paste"), height=160,
+                     placeholder="1.5\t88.58\n1.0\t72.73" if imperial else "6800\t99.5\n4750\t97.5",
                      help="Copy two columns from Excel: mesh size and % passing (or mass retained "
                           "when the switch is on). A first line of headings is skipped.")
         st.button("Use pasted data", key=page_key(key, "paste_use"), type="primary",
-                  icon=":material/check:", on_click=_use_pasted, args=(key, default))
+                  icon=":material/check:", on_click=_use_pasted, args=(key, default, imperial))
         if st.session_state.get(page_key(key, "paste_error")):
             st.error(st.session_state[page_key(key, "paste_error")], icon=":material/error:")
 
 
-def _pulp_inputs(key: str) -> tuple[float, float, float]:
-    """Solids feed rate (t/h), solids by mass (%) and solid density (t/m3)."""
-    solids = st.number_input(unit_symbol("Solids feed rate (t/h)"), min_value=0.1, max_value=20000.0,
-                             step=10.0, key=page_key(key, "solids"), help="Dry solids in the feed.")
+def _pulp_inputs(key: str, imperial: bool) -> tuple[float, float, float]:
+    """Solids feed rate (t/h), solids by mass (%) and solid density (t/m3), shown in the
+    chosen unit system and returned in metric units."""
+    solids, density = _pulp_fields(key)
+    rate = solids.show(imperial)
     percent = st.number_input("Solids by mass (%)", min_value=1.0, max_value=100.0, step=1.0,
                               key=page_key(key, "pct_solids"),
                               help="Solids as % of the pulp mass; the rest is water.")
-    density = st.number_input(unit_symbol("Solid density (t/m3)"), min_value=1.0, max_value=20.0,
-                              step=0.05, key=page_key(key, "density"),
-                              help="Density of the solid particles (2.65 t/m3 for quartz).")
-    return solids, percent, density
+    return rate, percent, density.show(imperial)
 
 
-def _stored_feed(key: str) -> Stream:
+def _stored_feed(key: str, imperial: bool) -> Stream:
     """Show the stored feed (read only) and keep its sieve points for measured_points."""
     stream: Stream = st.session_state[FEED_KEY]
     by_size, _ = stream.to_table()
+    size, rate = unit("size_um", imperial), unit("rate", imperial)
+    by_size = by_size.assign(**{"Mesh (um)": to_display(by_size["Mesh (um)"], "size_um", imperial),
+                                "Solids (t/h)": to_display(by_size["Solids (t/h)"], "rate", imperial)})
+    by_size = by_size.rename(columns={"Mesh (um)": f"Mesh ({size})", "Solids (t/h)": f"Solids ({rate})"})
     st.dataframe(fmt_table(by_size.rename(columns=unit_symbol)), hide_index=True, height=240)
-    st.caption(f"{fmt(stream.solids_tph, 't/h')} solids, {fmt(stream.percent_solids, '%')} solids "
-               f"by mass, {len(stream.types)} particle type(s). Choose another source to edit a feed.")
+    st.caption(f"{fmt(float(to_display(stream.solids_tph, 'rate', imperial)), rate)} solids, "
+               f"{fmt(stream.percent_solids, '%')} solids by mass, {len(stream.types)} particle "
+               "type(s). Choose another source to edit a feed.")
     st.session_state[page_key(key, "points")] = (stream.grid.meshes, stream.passing)
     return stream
 
 
-def _init(key: str, default: FeedSpec, options: list[str]) -> None:
-    """First run (or after a reset): start the editor on `default`."""
+def _init(key: str, default: FeedSpec, options: list[str], imperial: bool, first: str) -> None:
+    """First run (or after a reset): start the editor on source `first`, with the pulp of
+    `default` in the chosen unit system."""
     if st.session_state.get(page_key(key, "source")) not in options:
-        st.session_state[page_key(key, "source")] = default.name
-        st.session_state.update(_pulp_values(key, default))
-    for name, value in _pulp_values(key, default).items():
+        st.session_state[page_key(key, "source")] = first
+        st.session_state.update(_pulp_values(key, default, imperial))
+    for name, value in _pulp_values(key, default, imperial).items():
         st.session_state.setdefault(name, value)
     st.session_state.setdefault(page_key(key, "version"), 0)
     st.session_state.pop(page_key(key, "points"), None)
 
 
-def _build(key: str, table: pd.DataFrame, retained: bool, pulp: tuple[float, float, float]) -> Stream:
-    """Turn the edited table and the pulp inputs into a Stream; ValueError on bad data."""
-    meshes, passing = read_rows(table, retained)
+def _build(key: str, table: pd.DataFrame, retained: bool, pulp: tuple[float, float, float],
+           imperial: bool) -> Stream:
+    """Turn the edited table and the pulp inputs (metric) into a Stream; ValueError on bad data."""
+    typed, passing = read_rows(table, retained)
+    meshes = _metric_meshes(typed, imperial)
     grid_meshes, grid_passing = add_top_mesh(meshes, passing)
     stream = Stream.from_passing(SizeGrid(tuple(grid_meshes)), grid_passing, *pulp)
     st.session_state[page_key(key, "points")] = (meshes, passing)
     if grid_meshes.size > meshes.size:
-        st.info(f"A top mesh of {fmt(grid_meshes[0], 'um')} (one root-2 step above the coarsest "
+        top = fmt(float(to_display(grid_meshes[0], "size_um", imperial)), unit("size_um", imperial))
+        st.info(f"A top mesh of {top} (one root-2 step above the coarsest "
                 f"sieve) with 100 % passing was added, so the {fmt_pct(1.0 - passing[0] / 100.0)} on the "
                 "coarsest sieve forms a size class.", icon=":material/info:")
     return stream
 
 
-def feed_editor(key: str, default: FeedSpec) -> Stream | None:
+def feed_editor(key: str, default: FeedSpec, imperial: bool = False,
+                prefer_stored: bool = False) -> Stream | None:
     """The Feed section: choose a book feed, a stored feed or own data; edit the sieve
     analysis (% passing or mass retained, or paste two columns from Excel) and the pulp.
 
-    Returns the feed Stream, or None after a plain message when the data are not valid.
-    The sieve points as entered are kept for measured_points(key).
+    imperial=True shows mesh sizes in inches, the solids rate in short t/h and the density
+    in lb/ft3 (the page calls feed_units_changed when its unit switch changes).
+    prefer_stored=True starts on the feed stored by another page when there is one.
+    Returns the feed Stream (metric), or None after a plain message when the data are not
+    valid. The sieve points as entered (um, %) are kept for measured_points(key).
     """
     specs = _specs(key, default)
     stored = _stored_label()
     options = list(specs) + ([stored] if stored else [])
-    _init(key, default, options)
+    _init(key, default, options, imperial, stored if prefer_stored and stored else default.name)
     error: ValueError | None = None
     stream = None
     with section("Feed", ":material/input:"):
         source = st.selectbox("Feed source", options, key=page_key(key, "source"),
-                              on_change=_load_pulp, args=(key, specs),
+                              on_change=_load_pulp, args=(key, specs, imperial),
                               help="A feed from the book, a feed stored by another page, or your own data.")
         if source == stored:
-            return _stored_feed(key)
+            return _stored_feed(key, imperial)
         retained = st.toggle("Enter mass retained instead of % passing", key=page_key(key, "retained"),
                              help="Type the mass on each sieve and in the pan; BeneSim works out % passing.")
         version = st.session_state[page_key(key, "version")]
-        table = st.data_editor(_table(specs[source], retained), num_rows="dynamic", hide_index=True,
-                               column_config=_columns(retained), width="stretch",
-                               key=page_key(key, f"table_{options.index(source)}_{retained:d}_{version}"))
-        _paste_box(key, default)
-        pulp = _pulp_inputs(key)
+        table = st.data_editor(_table(specs[source], retained, imperial), num_rows="dynamic",
+                               hide_index=True, column_config=_columns(retained, imperial),
+                               width="stretch",
+                               key=page_key(key, f"table_{options.index(source)}_{retained:d}_"
+                                                 f"{imperial:d}_{version}"))
+        _paste_box(key, default, imperial)
+        pulp = _pulp_inputs(key, imperial)
         try:
-            stream = _build(key, table, retained, pulp)
+            stream = _build(key, table, retained, pulp, imperial)
         except ValueError as exc:
             error = exc
     if error is not None:

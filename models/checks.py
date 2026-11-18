@@ -16,9 +16,12 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
                              terminal_velocity_nonspherical, volume_diameter)
-from models.sizes import TABLE_2_1, fit_model, read_size_csv
+from models.sizes import TABLE_2_1, SizeGrid, fit_model, read_size_csv
+from models.stream import Stream
+from models.units import FOOT_M, INCH_MM, LB_FT3_KG_M3, SHORT_TON_T
 
 PASS = "Pass"
 EXPLAINED = "Differs, explained"
@@ -192,4 +195,27 @@ register(Check(
     note="The book prints 8.57e-3 m/s, which does not follow from its own VT* of 0.273 "
          "(that gives 8.70e-3 m/s). BeneSim gets VT* = 0.272 and 8.69e-3 m/s.",
     compute=_example_4_4,
+))
+
+
+# Vibrating screen, King Sec. 4.2 (Karra model): King Example 10.1.
+
+
+def _example_10_1_oversize() -> float:
+    """Oversize of the screen of King Example 10.1 (simulator width 0.8 ft), in short t/h."""
+    meshes, passing = read_size_csv(TABLE_10_1, "feed")
+    feed = Stream.from_passing(SizeGrid(tuple(meshes)), passing, 99.4 * SHORT_TON_T, 100.0, 2.65)
+    oversize, _, _ = screen_karra(feed, 1.25 * INCH_MM, 0.5 * INCH_MM, 20.0, 16 * FOOT_M,
+                                  0.8 * FOOT_M, 110 * LB_FT3_KG_M3)
+    return oversize.solids_tph / SHORT_TON_T
+
+
+register(Check(
+    id="EX-10.1", title="Vibrating screen, Karra model", source="King Example 10.1", page="",
+    quantity="Oversize of a dry woven-wire screen fed 99.4 short t/h", unit="short t/h",
+    book_value=31.3, expected=31.2, tolerance=0.01,
+    note="Fig. 10.5 (the simulator form) gives the width as 0.8 ft, the text 0.88 ft; 0.8 ft "
+         "reproduces the book (oversize 31.3, undersize 68.1 short t/h, AUF 1.58). With "
+         "0.88 ft the oversize is 30.6 short t/h and the AUF 1.44.",
+    compute=_example_10_1_oversize,
 ))

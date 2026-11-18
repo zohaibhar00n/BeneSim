@@ -49,6 +49,9 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/settling.py", "Settling velocity", ":material/south:", "Particles",
              summary="How fast a particle settles in a fluid, by size or from its velocity.",
              chapter=4),
+    PageInfo("app_pages/screen.py", "Vibrating screen", ":material/grid_on:", "Classification",
+             summary="Undersize, oversize and efficiency of a vibrating screen (Karra model).",
+             chapter=4),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

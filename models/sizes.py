@@ -16,6 +16,8 @@ from scipy.interpolate import PchipInterpolator
 from scipy.optimize import brentq, least_squares
 from scipy.special import ndtr, ndtri
 
+from models.units import INCH_MM
+
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 TABLE_2_1 = DATA_DIR / "table_2_1_sieve.csv"
 ROOT2 = math.sqrt(2.0)
@@ -365,18 +367,19 @@ def add_top_mesh(meshes_um: ArrayLike, passing_pct: ArrayLike) -> tuple[np.ndarr
     return np.insert(meshes, 0, meshes[0] * ROOT2), np.insert(passing, 0, 100.0)
 
 
-def read_size_csv(path: str | Path) -> tuple[np.ndarray, np.ndarray]:
+MESH_COLUMNS: dict[str, float] = {"mesh_um": 1.0, "mesh_mm": 1000.0, "mesh_in": INCH_MM * 1000.0}
+
+
+def read_size_csv(path: str | Path, column: str = "percent_passing") -> tuple[np.ndarray, np.ndarray]:
     """Read a sieve analysis from a CSV in data/: lines starting with # are comments;
-    columns mesh_um or mesh_mm, and percent_passing. Returns (meshes in um, % passing),
-    coarse to fine.
+    a column mesh_um, mesh_mm or mesh_in (1 in = 25.4 mm), and the % passing in `column`.
+    Returns (meshes in um, % passing), coarse to fine.
     """
     table = pd.read_csv(path, comment="#")
-    if "mesh_um" in table:
-        meshes = table["mesh_um"].to_numpy(dtype=float)
-    elif "mesh_mm" in table:
-        meshes = np.round(table["mesh_mm"].to_numpy(dtype=float) * 1000.0, 9)
-    else:
-        raise ValueError(f"{Path(path).name} needs a column mesh_um or mesh_mm.")
-    if "percent_passing" not in table:
-        raise ValueError(f"{Path(path).name} needs a column percent_passing.")
-    return check_points(meshes, table["percent_passing"].to_numpy(dtype=float))
+    mesh = next((name for name in MESH_COLUMNS if name in table), None)
+    if mesh is None:
+        raise ValueError(f"{Path(path).name} needs a column mesh_um, mesh_mm or mesh_in.")
+    meshes = np.round(table[mesh].to_numpy(dtype=float) * MESH_COLUMNS[mesh], 9)
+    if column not in table:
+        raise ValueError(f"{Path(path).name} needs a column {column}.")
+    return check_points(meshes, table[column].to_numpy(dtype=float))

@@ -47,3 +47,11 @@ def test_png_download_named_after_chart() -> None:
     assert config["toImageButtonOptions"] == {"format": "png", "scale": 3,
                                               "filename": "partition_curve"}
     assert config["displaylogo"] is False
+
+
+def test_size_axes_can_carry_another_unit() -> None:
+    _, sizes = size_curve_chart({"Feed": {"x": [3.0, 2.0], "y": [100, 95]}}, x_title="Particle size (in)")
+    _, part = partition_chart([2.0, 1.0], {"Model": [90, 40]}, x_title="Particle size (mm)",
+                              y_title="Partition to oversize (%)")
+    assert sizes["x_title"] == "Particle size (in)" and part["x_title"] == "Particle size (mm)"
+    assert part["y_title"] == "Partition to oversize (%)" and part["log_x"]
