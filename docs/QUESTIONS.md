@@ -218,3 +218,44 @@ written down so you can change it.
     particle types each type gets its own colour.
 66. **Mode switch.** The inputs of the hidden mode are kept, so switching back restores
     them. Load book example loads Example 10.2 in Plitt mode.
+
+## P06 - crushers and the breakage function
+
+67. **Jaw example feed.** The prompt gives no feed for the jaw example, and King's model needs
+    a feed whose median is above the OSS. The page offers "Jaw example feed (GGS, 400 mm)":
+    a Gates-Gaudin-Schuhmann feed with Dmax 400 mm and slope 1 at meshes 400, 300, 200, 150,
+    100, 75, 50, 25 and 12.5 mm (median 200 mm). It is a demo chosen for this project, not a
+    King feed; its meshes hold the reference sizes, so the Table tab shows the reference
+    % passing (99.86 ... 22.23). Please confirm or give a feed you prefer.
+68. **Example feed pulp.** Both example feeds are 100 t/h of dry solids (100 % solids) at
+    2.65 t/m³, the feed editor's stated defaults. A crusher's product size does not depend
+    on them.
+69. **Load book example** loads the inputs of both crusher types and the example feed of the
+    type chosen; the crusher type stays as it is. Switching the type swaps an example feed
+    for the other type's example feed; a book feed, own data or a stored feed stays.
+70. **PT limits.** PT must lie strictly between 0 and 1 (PT = 0 or 1 makes KU infinite or 0).
+    The simple model (Eq. 5.40) does not use PT, but PT is still checked. The page's PT
+    input runs from 0.50 to 0.99; it follows the ore type (Table 5.3) and can be typed only
+    with "Own PT value".
+71. **Median check.** The jaw warning compares the feed's d50 (PCHIP against ln size, as for
+    D80) with the OSS. When the d50 lies below the smallest mesh the condition cannot be
+    confirmed, so the page warns too.
+72. **"% passing the setting".** Jaw: the model's P(OSS). Cone: the product's % passing at
+    the CSS, read with the same PCHIP interpolation as P80 (new function
+    models/sizes.py passing_at); "–" when the CSS lies below the smallest mesh.
+73. **d* must be 0 mm or more**, so that alpha2 > alpha1 keeps d2 above d1.
+74. **Finest class caught.** The last class has b = 1: when the cone catches all of it
+    (c = 1, a CSS far below the feed's smallest mesh) nothing could leave, so the model raises
+    a plain ValueError asking for a wider CSS or finer meshes.
+75. **Rated capacity** is optional on both crusher types (empty = not checked); it is an extra
+    keyword (capacity_tph) of crusher_jaw and crusher_cone. No capacities are typed in.
+76. **Typical ranges.** alpha1, alpha2 or n outside King's typical ranges (0.5-0.95, 1.7-3.5,
+    1-3) give an info note, not an error. Input ranges: OSS 1-1,000 mm, CSS 1-500 mm,
+    alpha1 0.1-1.5, alpha2 0.5-6, n 0.5-5, d* 0-100 mm, K 0-1, n1 0.05-5, n2 0.1-10, rated
+    capacity 0.1-100,000 t/h.
+77. **Charts.** The breakage function chart is drawn for the cone only (the jaw model has no
+    breakage function); the jaw gets a chart of P against D/OSS for both jaw models instead.
+    The what-if runs from 0.5 to 2 times the current setting (31 points); a setting without
+    an answer is left empty.
+78. **Check statuses.** EX-5.2 (tolerance 0.5 %) passes at 0.14583 (book 0.1459). RG-5.1
+    (tolerance 0.1 %) and RG-5.2 (1 %) have no book value, so they show "Reference".

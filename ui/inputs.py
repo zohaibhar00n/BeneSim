@@ -9,7 +9,7 @@ returns is always metric.
 """
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -297,9 +297,10 @@ def _columns(retained: bool, imperial: bool = False) -> dict[str, Any]:
     return {MESH: mesh, VALUE: value}
 
 
-def _specs(key: str, default: FeedSpec) -> dict[str, FeedSpec]:
-    """Editable sources by name: the default, the other book feeds, then own data."""
-    specs = {default.name: default, **book_feeds()}
+def _specs(key: str, default: FeedSpec, extra: Sequence[FeedSpec] = ()) -> dict[str, FeedSpec]:
+    """Editable sources by name: the default, the page's other example feeds (`extra`), the
+    book feeds, then own data."""
+    specs = {default.name: default, **{spec.name: spec for spec in extra}, **book_feeds()}
     specs[OWN_DATA] = st.session_state.get(page_key(key, "own")) or replace(default, name=OWN_DATA)
     return specs
 
@@ -412,17 +413,18 @@ def _build(key: str, table: pd.DataFrame, retained: bool, pulp: tuple[float, flo
 
 
 def feed_editor(key: str, default: FeedSpec, imperial: bool = False,
-                prefer_stored: bool = False) -> Stream | None:
+                prefer_stored: bool = False, extra: Sequence[FeedSpec] = ()) -> Stream | None:
     """The Feed section: choose a book feed, a stored feed or own data; edit the sieve
     analysis (% passing or mass retained, or paste two columns from Excel) and the pulp.
 
     imperial=True shows mesh sizes in inches, the solids rate in short t/h and the density
     in lb/ft3 (the page calls feed_units_changed when its unit switch changes).
     prefer_stored=True starts on the feed stored by another page when there is one.
+    extra: more example feeds of the page, listed after the default.
     Returns the feed Stream (metric), or None after a plain message when the data are not
     valid. The sieve points as entered (um, %) are kept for measured_points(key).
     """
-    specs = _specs(key, default)
+    specs = _specs(key, default, extra)
     stored = _stored_label()
     options = list(specs) + ([stored] if stored else [])
     _init(key, default, options, imperial, stored if prefer_stored and stored else default.name)

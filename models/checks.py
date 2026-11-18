@@ -17,6 +17,9 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from models.breakage import breakage_matrix
+from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
+                            crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
@@ -250,4 +253,48 @@ register(Check(
          "solids volume fraction (0.366) and through it S, d50c and the water split. The book "
          "(Fig. 10.7) gives 254.8 t/h at 82.9 % solids; BeneSim 258.5 t/h at 83.2 %, within 3 %.",
     compute=_example_10_2_underflow,
+))
+
+
+# Crushers and the breakage function, King Sec. 5.3 and 5.5-5.6: King Example 5.2 and the
+# reference cases of Prompt 6.
+
+
+def _example_5_2() -> float:
+    """b of progeny class 7.5 to 5.6 mm from parent class 13.4 to 9.5 mm (King Example 5.2)."""
+    grid = SizeGrid((13400.0, 9500.0, 7500.0, 5600.0))
+    return float(breakage_matrix(grid, 0.3, 0.45, 3.2)[2, 0])
+
+
+def _cone_reference_p80() -> float:
+    """P80 in mm of the cone crusher reference case (Prompt 6)."""
+    grid = SizeGrid(tuple(1000.0 * m for m in CONE_REFERENCE_MESHES_MM))
+    feed = Stream.from_passing(grid, CONE_REFERENCE_PASSING, 100.0, 100.0, 2.65)
+    _, results = crusher_cone(feed, **CONE_REFERENCE_SETTINGS)
+    return results["P80"]
+
+
+register(Check(
+    id="EX-5.2", title="Breakage matrix, power-law breakage function", source="King Example 5.2",
+    page="", quantity="b of progeny 7.5 to 5.6 mm from parent 13.4 to 9.5 mm", unit="",
+    book_value=0.1459, expected=0.1458, tolerance=0.005,
+    note="Eq. 5.11 with K = 0.3, n1 = 0.45, n2 = 3.2 and the parent at the representative size "
+         "sqrt(13.4 x 9.5) mm: b = B(7.5) - B(5.6) = 0.14583.",
+    compute=_example_5_2,
+))
+register(Check(
+    id="RG-5.1", title="Jaw crusher product, King model", source="King Eq. 5.35-5.39", page="",
+    quantity="Product passing the OSS of 100 mm, PT = 0.90", unit="%", book_value=None,
+    expected=90.10, tolerance=0.001,
+    note="Reference value computed for this project: KU = 0.5719, so P(OSS) = 1 - "
+         "exp(-(1/KU)^1.5) = 90.10 %, close to PT as King intends.",
+    compute=lambda: 100.0 * float(jaw_passing(100.0, 100.0, 0.90)),
+))
+register(Check(
+    id="RG-5.2", title="Cone crusher, classification-and-breakage model",
+    source="King Eq. 5.46-5.53", page="", quantity="P80 of the cone reference case (CSS 12 mm)",
+    unit="mm", book_value=None, expected=11.5, tolerance=0.01,
+    note="Reference value computed for this project: feed of 10 root-2 classes from 64 mm "
+         "(F80 43.8 mm), alpha1 0.6, alpha2 2.0, n 2, K 0.3, n1 0.5, n2 2.5; reduction ratio 3.81.",
+    compute=_cone_reference_p80,
 ))

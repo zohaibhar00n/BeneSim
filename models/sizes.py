@@ -184,6 +184,23 @@ def size_at(meshes: ArrayLike, passing: ArrayLike, fraction: float) -> float:
     return float(np.exp(brentq(lambda z: float(curve(z)) - target, x[k - 1], x[k], xtol=1e-14)))
 
 
+def passing_at(meshes: ArrayLike, passing: ArrayLike, size: float) -> float:
+    """% passing at `size`, the inverse of size_at.
+
+    meshes: sizes in um (size in the same unit); passing: % passing at each size. Monotone
+    PCHIP interpolation of passing against ln(size), as in size_at. There is no
+    extrapolation: the size must lie within the range of the meshes.
+    """
+    sizes, pct = check_points(meshes, passing)
+    if sizes.size < 2:
+        raise ValueError("At least two sieve points are needed to find the passing at a size.")
+    if not sizes[-1] <= size <= sizes[0]:
+        raise ValueError(f"The data run from {sizes[-1]:g} to {sizes[0]:g} um, so the passing at "
+                         f"{size:g} um cannot be found without extrapolating.")
+    curve = PchipInterpolator(np.log(sizes[::-1]), pct[::-1])
+    return float(np.clip(curve(math.log(size)), 0.0, 100.0))
+
+
 def rosin_rammler(size: ArrayLike, d632: float, lam: float) -> np.ndarray:
     """Rosin-Rammler fraction passing, King (2012) Eq. 2.2: P = 1 - exp(-(D/D632)^lam).
 

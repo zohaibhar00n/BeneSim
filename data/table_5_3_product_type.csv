@@ -1,0 +1,10 @@
+# King (2012) Table 5.3: product type PT of jaw and gyratory crushers, the fraction of the
+# product that passes the open-side setting (OSS), for each ore type.
+ore_type,pt
+soft,0.90
+soft spongy,0.85
+average,0.90
+average spongy,0.85
+hard brittle,0.90
+hard tough,0.82
+hard slabby,0.75

@@ -55,6 +55,9 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/hydrocyclone.py", "Hydrocyclone", ":material/cyclone:", "Classification",
              summary="Cut size, sharpness and water split of a hydrocyclone battery (Plitt model).",
              chapter=4),
+    PageInfo("app_pages/crushers.py", "Crushers", ":material/hardware:", "Comminution",
+             summary="Product size from a jaw, gyratory or cone crusher, with the breakage function.",
+             chapter=5),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

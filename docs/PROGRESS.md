@@ -8,8 +8,9 @@
 | P03 | done | 2026-11-18 | 166 passed | Settling velocity models (models/settling.py: drag curves, Karamanev, Eq. 4.94, Concha-Almendra, Stokes, Concha-Barrientos), Settling velocity page, checks EX-4.1, EX-4.1b, EX-4.2, EX-4.3, EX-4.4 |
 | P04 | done | 2026-11-18 | 225 passed | Karra vibrating screen model (models/screen.py), metric/imperial units (models/units.py), King Table 10.1 data and book feed, Vibrating screen page with imperial switch, check EX-10.1 |
 | P05 | done | 2026-11-18 | 287 passed | Partition curves and the Plitt hydrocyclone (models/cyclone.py), King Fig. 10.8 data and book feed, cyclone drawing to scale (ui/diagrams.py), Hydrocyclone page (Plitt and simple modes), checks EX-4.5 and EX-10.2 |
+| P06 | done | 2026-11-18 | 365 passed | Breakage function and matrix (models/breakage.py), jaw/gyratory and cone crusher models (models/crusher.py), King Table 5.3 data, passing_at in models/sizes.py, example feeds in the feed editor, Crushers page, checks EX-5.2, RG-5.1 and RG-5.2 |
 
-Last test run (P05): `287 passed in 34.79s`
+Last test run (P06): `365 passed in 44.44s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -49,6 +50,13 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   bypass; the simple mode starts on the curve Plitt gives for Example 10.2. The drawing's
   cylinder and vortex-finder lengths are drawing choices (docs/QUESTIONS.md, items 53-66).
 
+- P06: the jaw example uses a feed chosen for this project (Gates-Gaudin-Schuhmann, 400 mm top
+  size, slope 1, median 200 mm), as the prompt gives no jaw feed (docs/QUESTIONS.md, item 67).
+  Please confirm or give a feed you prefer.
+- P06: King's capacity Tables 5.4-5.7 are not typed in; the page takes an optional rated
+  capacity and warns when the feed rate exceeds it.
+- P06: Home now counts 6 of 12 checks passed (plus 3 explained and 3 reference: T-2.1, RG-5.1,
+  RG-5.2). The other unattended choices are in docs/QUESTIONS.md, items 67-78.
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
 **Load book example** at any time to get it back. Edit the table, switch to mass retained,
@@ -83,3 +91,13 @@ the to-scale drawing follow, switch the feed head to a pressure in kPa, or switc
 **Simple (given curve)** to try the Rosin-Rammler, logistic and exponential-sum curves with
 your own d50c, sharpness index and bypass. The Book check tab shows EX-4.5 (magnetite d50c
 10.65 µm) and EX-10.2.
+
+## P06 - how to try the Crushers tool
+Open the app and choose **Comminution > Crushers**. Press **Load book example**: the jaw
+crusher with OSS 100 mm and PT 0.90 (ore type "average") crushes the jaw example feed, and the
+cards show F80 320.2 mm, P80 78.62 mm, a reduction ratio of 4.073 and 90.1 % passing the OSS.
+Pick another ore type (for example "hard slabby", PT 0.75) or the simple model (Eq. 5.40), then
+switch **Crusher type** to **Cone**: the cone reference case gives F80 43.81 mm, P80 11.51 mm and
+a reduction ratio of 3.807, with charts of the classification function (d1 and d2 marked), the
+breakage function B against x/y and P80 against the CSS. The Table tab shows the breakage
+matrix; the Book check tab shows EX-5.2, RG-5.1 and RG-5.2.
