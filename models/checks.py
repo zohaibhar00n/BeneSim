@@ -16,6 +16,8 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from models.settling import (size_for_velocity, sphericity, terminal_velocity,
+                             terminal_velocity_nonspherical, volume_diameter)
 from models.sizes import TABLE_2_1, fit_model, read_size_csv
 
 PASS = "Pass"
@@ -123,4 +125,71 @@ register(Check(
     quantity="Rosin-Rammler D632", unit="mm", book_value=None, expected=1.074, tolerance=0.005,
     note="The book prints the data only; the expected value was computed for this project.",
     compute=_rosin_rammler_d632_table_2_1,
+))
+
+
+# Settling velocity, King Sec. 4.5: glass (2820 kg/m3) in a fluid of 982 kg/m3 and
+# 0.0013 Pa s. The models work in SI; the checks show mm/s and um.
+_GLASS, _RHO_F, _MU = 2820.0, 982.0, 0.0013
+
+
+def _example_4_1(method: str, as_printed: bool = False) -> float:
+    """Terminal velocity of the 0.1 mm glass sphere of King Example 4.1, in mm/s."""
+    return terminal_velocity(1e-4, _GLASS, _RHO_F, _MU, method, as_printed)["vT"] * 1e3
+
+
+def _example_4_2() -> float:
+    """Size of the glass sphere that settles at 7.4 mm/s (King Example 4.2), in um."""
+    return size_for_velocity(7.4e-3, _GLASS, _RHO_F, _MU, "eq494")["dp"] * 1e6
+
+
+def _example_4_4() -> float:
+    """Terminal velocity of the 0.1 mm glass cube of King Example 4.4, in mm/s."""
+    vp, ap = 1e-12, 6e-8
+    de, psi = volume_diameter(vp), sphericity(vp, ap)
+    return terminal_velocity_nonspherical(de, psi, _GLASS, _RHO_F, _MU)["vT"] * 1e3
+
+
+_ARCHIMEDES_NOTE = (
+    "BeneSim uses the Archimedes number Ar = 0.75*Phi1 in Karamanev's Eq. 4.93. The book "
+    "prints Phi1 in its place; as printed the equation does not reduce to Stokes' law "
+    "(CD*Rep tends to 20.8, not 24) and gives velocities up to 15 % too high, so the "
+    "book's 7.89 mm/s is higher.")
+
+register(Check(
+    id="EX-4.1", title="Terminal velocity, Karamanev as printed", source="King Example 4.1",
+    page="", quantity="Terminal velocity of a 0.1 mm glass sphere", unit="mm/s",
+    book_value=7.89, expected=7.89, tolerance=0.005,
+    note="Uses Eq. 4.93 as the book prints it (Phi1 in place of Ar), only to reproduce the "
+         "book; BeneSim's default form is check EX-4.1b.",
+    compute=lambda: _example_4_1("karamanev", as_printed=True),
+))
+register(Check(
+    id="EX-4.1b", title="Terminal velocity, Karamanev with the Archimedes number",
+    source="King Example 4.1", page="", quantity="Terminal velocity of a 0.1 mm glass sphere",
+    unit="mm/s", book_value=7.89, expected=6.96, tolerance=0.005, note=_ARCHIMEDES_NOTE,
+    compute=lambda: _example_4_1("karamanev"),
+))
+register(Check(
+    id="EX-4.2", title="Size from terminal velocity (route 2)", source="King Example 4.2",
+    page="", quantity="Size of a glass sphere settling at 7.4 mm/s", unit="um",
+    book_value=104.0, expected=103.5, tolerance=0.005,
+    note="Route 2: Phi2 = VT*^3, CD from Eq. 4.94, Rep = CD*Phi2. Concha-Almendra "
+         "(Eq. 4.109) gives 104.0 um.",
+    compute=_example_4_2,
+))
+register(Check(
+    id="EX-4.3", title="Terminal velocity, Stokes' law", source="King Example 4.3", page="",
+    quantity="Terminal velocity of a 0.1 mm glass sphere", unit="mm/s", book_value=7.71,
+    expected=7.71, tolerance=0.005,
+    note="Stokes' law, Eq. 4.113; Rep = 0.582 is below 1, so the law applies.",
+    compute=lambda: _example_4_1("stokes"),
+))
+register(Check(
+    id="EX-4.4", title="Terminal velocity of a cube, Concha-Barrientos", source="King Example 4.4",
+    page="", quantity="Terminal velocity of a glass cube of side 0.1 mm", unit="mm/s",
+    book_value=8.57, expected=8.69, tolerance=0.005,
+    note="The book prints 8.57e-3 m/s, which does not follow from its own VT* of 0.273 "
+         "(that gives 8.70e-3 m/s). BeneSim gets VT* = 0.272 and 8.69e-3 m/s.",
+    compute=_example_4_4,
 ))

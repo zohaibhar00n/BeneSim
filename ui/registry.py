@@ -46,6 +46,9 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/size_analysis.py", "Size analysis", ":material/bar_chart:", "Particles",
              summary="Fit a sieve analysis with four models and find D50 and D80.", chapter=2,
              main=True),
+    PageInfo("app_pages/settling.py", "Settling velocity", ":material/south:", "Particles",
+             summary="How fast a particle settles in a fluid, by size or from its velocity.",
+             chapter=4),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

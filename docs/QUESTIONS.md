@@ -84,3 +84,45 @@ written down so you can change it.
     (step 1), solid density 1 to 20 t/m³ (step 0.05).
 28. **Size analysis on Home.** It is the first tool, so it gets a link in the Home hero
     (`main=True` in ui/registry.py).
+
+## P03 - settling velocity
+
+29. **Newton boundary - please confirm.** The prompt asks for a flow-regime card (Stokes,
+    intermediate, Newton) but gives only the Stokes limit (Rep < 1, Eq. 4.113). BeneSim
+    calls Rep above 1,000 "Newton", a common textbook value that is **not** from the prompt
+    or the book (`NEWTON_LIMIT` in models/settling.py, marked there and in the card's help).
+    Tell me King's value if it differs. It changes only the label, never a number.
+30. **Book example.** "Load book example" loads Example 4.1 with the default method
+    (Karamanev with Ar = 0.75 Phi1): 6.961 mm/s. The bar chart shows the book's
+    as-printed 7.886 mm/s next to it; choose "Karamanev as printed" to see it on the card.
+    The example also sets 7.4 mm/s for size from velocity, so switching mode gives
+    Example 4.2 (103.5 µm).
+31. **Non-spherical particles.** A sphericity below 1 uses Concha-Barrientos (the only
+    non-spherical method) and the size is the equivalent volume diameter; the method box is
+    then disabled. Size from velocity treats the particle as a sphere, because the prompt
+    gives no non-spherical route 2, so the sphericity input is disabled in that mode.
+32. **Chart 2 method.** The curves use the chosen method; in size-from-velocity mode they
+    use the matching route-1 method (Eq. 4.94 -> Karamanev, Concha-Almendra ->
+    Concha-Almendra). A solid that is not denser than the fluid (for example quartz in a
+    fluid of 3,000 kg/m³) is left out of the chart.
+33. **Chart 3** shows the velocity of the current particle (the computed size in
+    size-from-velocity mode) by every route-1 method, plus Concha-Barrientos when the
+    sphericity is below 1.
+34. **Check units and statuses.** The checks show mm/s and µm (the prompt's m/s and m
+    values times 1,000 and 1,000,000). EX-4.1b has the book's 7.89 mm/s as its book value,
+    so it shows "Differs, explained" with the note on the Archimedes number. EX-4.2
+    (103.5 against the book's 104 µm) is within 0.5 % and passes. The prompt gives no page
+    numbers, so the page fields are empty.
+35. **Drag-curve ranges.** `drag_coefficient` raises ValueError outside the prompt's ranges
+    (Abraham Rep < 3,000; Turton-Levenspiel Rep < 2 × 10⁵); the chart draws each curve over
+    its own range.
+36. **Input ranges.** Size 1 to 10,000 µm (the chart range), velocity 0.001 to 10,000 mm/s,
+    solid density 100 to 25,000 kg/m³, fluid density 0.5 to 20,000 kg/m³, viscosity 0.001 to
+    100,000 mPa s, sphericity 0.1 to 1 (the model needs more than 0.065).
+37. **Settings sections** are "Particle", "Fluid" and "Model": this page has no feed stream
+    or equipment.
+38. **Result dicts** use the prompt's names as keys ("vT", "dp", "Rep", "CD", "dp*", "VT*")
+    and also carry "Phi1", "Phi2", the method name, and "Ar" for Karamanev; the non-spherical
+    result adds psi, lam, fA to eta, "deM*" and "VM*". Every result has both dp and vT.
+39. **Small ui changes.** `unit_symbol` shows "m/s2" as m/s², and the Book check tab shows
+    its notes with unit symbols (µm).

@@ -45,6 +45,7 @@ def test_unit_symbols() -> None:
     assert unit_symbol("degC") == "°C"
     assert unit_symbol("um") == f"{MICRO}m"
     assert unit_symbol("drum") == "drum"
+    assert unit_symbol("g (m/s2)") == "g (m/s²)"
 
 
 def test_fmt_table_formats_display_only() -> None:

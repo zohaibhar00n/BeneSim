@@ -199,4 +199,4 @@ def check_panel(check_ids: Sequence[str]) -> None:
     })
     st.dataframe(fmt_table(table, {"Book": "sig", "Difference": "pct"}), hide_index=True, width="stretch")
     for row in results.itertuples():
-        st.caption(f"{row.id}: {row.note}" + (f" Error: {row.error}" if row.error else ""))
+        st.caption(f"{row.id}: {unit_symbol(row.note)}" + (f" Error: {row.error}" if row.error else ""))
