@@ -1,0 +1,17 @@
+# King (2012) Fig. 10.8: size distribution of the hydrocyclone feed of Example 10.2.
+# Mesh sizes in um; values are % passing.
+mesh_um,percent_passing
+4750,99.98
+3350,99.70
+2360,99.00
+1700,97.50
+1180,94.10
+850,89.20
+600,81.70
+425,73.00
+300,60.30
+212,48.10
+150,37.00
+106,28.30
+75,21.50
+53,17.10

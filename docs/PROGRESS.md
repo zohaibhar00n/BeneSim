@@ -7,8 +7,9 @@
 | P02 | done | 2026-11-18 | 122 passed | Size grid and distribution fits (models/sizes.py), Stream (models/stream.py), King Table 2.1 data, feed editor (ui/inputs.py), Size analysis page, check T-2.1 |
 | P03 | done | 2026-11-18 | 166 passed | Settling velocity models (models/settling.py: drag curves, Karamanev, Eq. 4.94, Concha-Almendra, Stokes, Concha-Barrientos), Settling velocity page, checks EX-4.1, EX-4.1b, EX-4.2, EX-4.3, EX-4.4 |
 | P04 | done | 2026-11-18 | 225 passed | Karra vibrating screen model (models/screen.py), metric/imperial units (models/units.py), King Table 10.1 data and book feed, Vibrating screen page with imperial switch, check EX-10.1 |
+| P05 | done | 2026-11-18 | 287 passed | Partition curves and the Plitt hydrocyclone (models/cyclone.py), King Fig. 10.8 data and book feed, cyclone drawing to scale (ui/diagrams.py), Hydrocyclone page (Plitt and simple modes), checks EX-4.5 and EX-10.2 |
 
-Last test run (P04): `225 passed in 25.01s`
+Last test run (P05): `287 passed in 34.79s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -37,7 +38,16 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   0.88 ft gives 30.61 short t/h and AUF 1.438.
 - P04: the input ranges of the screen page and the other unattended choices are in
   docs/QUESTIONS.md, items 40-52. Please check the ranges suit your cases.
-- P02/P04: Home now counts 4 of 7 checks passed (plus 2 explained and 1 reference).
+- P02/P05: Home now counts 5 of 9 checks passed (plus 3 explained and 1 reference).
+- P05: the book shortens three constants of the partition curves (0.693 = ln 2,
+  1.572 = 1.5725, 2.1972 = 2 ln 3); BeneSim uses the full values, which the prompt's tests
+  need (docs/QUESTIONS.md, item 53). Please confirm.
+- P05: Example 10.2 assumes an ore density of 3,500 kg/m³ (the book gives none). BeneSim's
+  underflow is 258.5 t/h at 83.2 % solids against the book's 254.8 t/h at 82.9 % (1.4 %),
+  so check EX-10.2 shows "Differs, explained".
+- P05: in simple mode every particle type splits alike and the water splits like the
+  bypass; the simple mode starts on the curve Plitt gives for Example 10.2. The drawing's
+  cylinder and vortex-finder lengths are drawing choices (docs/QUESTIONS.md, items 53-66).
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -63,3 +73,13 @@ Change the width to 0.88 ft to get the book's text value (30.61 short t/h, AUF 1
 switch to wet screening to see the wet factor E. The Charts tab shows the partition curve,
 the size curves with the measured points of Table 10.1, the factors A to G and what-if
 curves of efficiency and AUF against width; the Book check tab shows EX-10.1.
+
+## P05 - how to try the Hydrocyclone tool
+Open the app and choose **Classification > Hydrocyclone**: King Example 10.2 is loaded (three
+Plitt cyclones fed 417.96 t/h of the Fig. 10.8 feed at 66.9 % solids). The cards show d50c
+243.7 µm, λ 0.7631, 25.3 % of the water to the underflow, and 83.2 % and 50.8 % solids in the
+underflow and overflow. Make the spigot Du larger or smaller and watch the what-if charts and
+the to-scale drawing follow, switch the feed head to a pressure in kPa, or switch to
+**Simple (given curve)** to try the Rosin-Rammler, logistic and exponential-sum curves with
+your own d50c, sharpness index and bypass. The Book check tab shows EX-4.5 (magnetite d50c
+10.65 µm) and EX-10.2.

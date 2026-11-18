@@ -50,12 +50,16 @@ class FeedSpec:
 # only the sizes of Table 2.1; 100 t/h, 60 % solids and 2.65 t/m3 are stated defaults
 # (Prompt 2). Table 10.1 is the dry feed of Example 10.1, 99.4 short t/h (Prompt 4); its
 # solid density of 2.65 t/m3 is a stated default that the Karra model does not use.
+# Fig. 10.8 is the cyclone feed of Example 10.2, 417.96 t/h at 66.9 % solids (Prompt 5);
+# the book does not give the ore density, so 3.5 t/m3 is assumed.
 BOOK_FEEDS: dict[str, tuple[str, str, dict[str, float]]] = {
     "King Table 2.1": ("table_2_1_sieve.csv", "percent_passing",
                        {"solids_tph": 100.0, "percent_solids": 60.0, "density_t_m3": 2.65}),
     "King Table 10.1": ("table_10_1_screen.csv", "feed",
                         {"solids_tph": 99.4 * SHORT_TON_T, "percent_solids": 100.0,
                          "density_t_m3": 2.65}),
+    "King Fig. 10.8": ("fig_10_8_cyclone_feed.csv", "percent_passing",
+                       {"solids_tph": 417.96, "percent_solids": 66.9, "density_t_m3": 3.5}),
 }
 
 

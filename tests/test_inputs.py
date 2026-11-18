@@ -141,6 +141,13 @@ def test_book_feeds_hold_table_10_1() -> None:
     assert spec.percent_solids == 100.0
 
 
+def test_book_feeds_hold_fig_10_8() -> None:
+    spec = book_feeds()["King Fig. 10.8"]
+    assert len(spec.meshes_um) == 14 and spec.meshes_um[0] == 4750.0 and spec.meshes_um[-1] == 53.0
+    assert spec.passing_pct[0] == 99.98 and spec.passing_pct[-1] == 17.10
+    assert (spec.solids_tph, spec.percent_solids, spec.density_t_m3) == (417.96, 66.9, 3.5)
+
+
 def test_unit_field_limits_in_both_systems() -> None:
     field = UnitField("t_width", "Screen width", "length", 0.05, 10.0, 0.05, "Width.")
     assert field.limits(False) == pytest.approx((0.05, 10.0, 0.05))

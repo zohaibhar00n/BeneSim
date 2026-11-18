@@ -52,6 +52,9 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/screen.py", "Vibrating screen", ":material/grid_on:", "Classification",
              summary="Undersize, oversize and efficiency of a vibrating screen (Karra model).",
              chapter=4),
+    PageInfo("app_pages/hydrocyclone.py", "Hydrocyclone", ":material/cyclone:", "Classification",
+             summary="Cut size, sharpness and water split of a hydrocyclone battery (Plitt model).",
+             chapter=4),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

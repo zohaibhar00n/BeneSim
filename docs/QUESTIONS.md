@@ -162,3 +162,59 @@ written down so you can change it.
     same values converted.
 52. **Amber card.** `Kpi(color="warning")` shows the value in Streamlit's orange, the
     Markdown colour nearest to amber (`TEXT_COLORS` in ui/theme.py).
+
+## P05 - partition curves and the hydrocyclone
+
+53. **Full constants in the partition functions.** The book's 0.693 is ln 2, its 1.572 is
+    ln(ln 4/ln(4/3)) = 1.5725 (cut to three decimals) and its 2.1972 is 2·ln 3. The prompt's
+    tests (e = 0.5 at x = 1; the SI read from the curve equals the SI put in within 1e-6)
+    hold only with the full values, so BeneSim uses them. The results change in the fourth
+    significant figure at most (Example 4.5: lam 6.6886 either way; Example 10.2 unchanged
+    to four figures). Please confirm.
+54. **Simple mode.** The given curve applies to every particle type alike (no density
+    correction; d50c_for_density does that when you need it), and the water splits like
+    the bypass: a fraction alpha of the water goes to the underflow, as Rf does in Plitt's
+    c = Rf + (1 - Rf)·e.
+55. **Cut size with several particle types.** results["d50c"] is the cut size of the first
+    particle type; results["d50c_types"] holds one per type. The card shows the first type
+    and names it ("Cut size d50c, quartz"); the Table tab lists every type.
+56. **Rf outside 0 to 1** (for example a spigot far too small for the solids) raises
+    ValueError with a plain message. The what-if chart leaves those spigots empty.
+57. **Book feed "King Fig. 10.8"** in the feed editor: 417.96 t/h at 66.9 % solids with an
+    assumed ore density of 3.5 t/m³ (the book gives none). The editor adds the top mesh one
+    root-2 step above 4,750 µm (6,717.5 µm); the model test and check EX-10.2 use 6,717 µm
+    as the prompt says. The difference does not show in four figures.
+58. **Check statuses.** EX-4.5 (tolerance 0.5 %) passes at 10.648 µm. EX-10.2 uses the
+    prompt's 1 % reference tolerance: BeneSim's 258.5 t/h is 1.4 % above the book's
+    254.8 t/h, so it shows "Differs, explained" with the note on the assumed ore density
+    (the prompt's 3 % book limit is tested in tests/test_cyclone.py).
+59. **Feed head input.** The head is given in m of slurry or as a feed pressure in kPa;
+    head_from_pressure turns the pressure into a head with the feed's pulp density and
+    g = 9.81 m/s² (the value of the settling module). The pressure input starts at 70 kPa,
+    a round default (Example 10.2's 3.81 m is about 71.6 kPa with the assumed ore density).
+60. **Simple-mode start values.** The simple mode starts on the curve that the Plitt model
+    gives for Example 10.2, to four figures (Rosin-Rammler, d50c 243.7 µm, SI 0.1274,
+    bypass 25.32 %), so both modes give the same products (lambda 0.7632 against 0.7631
+    from the rounding). Example 4.5's quartz curve (logistic, 16.5 µm, 0.72, 18.5 %) sends
+    almost all of the coarse Fig. 10.8 feed to the underflow (0.1 % solids in the overflow),
+    so it is not the start; it is checked in EX-4.5 and tests/test_cyclone.py.
+61. **What-if range.** Spigot diameters from 0.1 to 0.98 times Do (45 points); the d50c is
+    that of the first particle type.
+62. **Drawing proportions.** The prompt gives Dc, Di, Do, Du and h only. The drawing shows
+    the cylinder one Dc long (at most half the height), the vortex finder reaching Di below
+    the roof (level with the bottom of the inlet), and the overflow and inlet pipes a
+    quarter and a half of Dc long. The page says so under the drawing. The drawing is stored
+    for the report as kind "drawing" (polygons, lines, arrows and labels in metres), so the
+    Word report (P12) can redraw it.
+63. **Input ranges.** Dc 0.01 to 3 m; Di and Do 0.005 to 1.5 m; Du 0.005 to 1 m; h 0.05 to
+    10 m; 1 to 200 cyclones; head 0.5 to 100 m; pressure 5 to 1,000 kPa; kS, kD and kL 0.01
+    to 10; d50c 1 to 10,000 µm; SI 0.05 to 0.99 (the exponential sum needs more than 1/9 and
+    shows an error below); bypass 0 to 95 %. The model also checks Du < Do and Di, Do,
+    Du < Dc, and m from 0.5 to 1.0 in d50c_for_density.
+64. **Units.** The page is metric only; the prompt asks for no imperial switch.
+65. **Partition chart.** Sizes from the smaller of the finest representative size and
+    d50c/10 to the larger of the top mesh and 10·d50c. The actual curve is solid and the
+    corrected curve dashed in the same colour; the d50c point is violet. With several
+    particle types each type gets its own colour.
+66. **Mode switch.** The inputs of the hidden mode are kept, so switching back restores
+    them. Load book example loads Example 10.2 in Plitt mode.

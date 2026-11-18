@@ -14,8 +14,10 @@ Tolerances are relative (0.005 = 0.5 %).
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
+from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
                              terminal_velocity_nonspherical, volume_diameter)
@@ -218,4 +220,34 @@ register(Check(
          "reproduces the book (oversize 31.3, undersize 68.1 short t/h, AUF 1.58). With "
          "0.88 ft the oversize is 30.6 short t/h and the AUF 1.44.",
     compute=_example_10_1_oversize,
+))
+
+
+# Hydrocyclone, King Sec. 4.6: King Examples 4.5 and 10.2.
+
+
+def _example_10_2_underflow() -> float:
+    """Underflow solids of the three Plitt cyclones of King Example 10.2, in t/h (ore
+    density 3,500 kg/m3 assumed)."""
+    meshes, passing = read_size_csv(FIG_10_8)
+    feed = Stream.from_passing(SizeGrid((6717.0, *meshes)), np.r_[100.0, passing], 417.96, 66.9, 3.5)
+    underflow, _, _ = cyclone_plitt(feed, 0.38, 0.100, 0.152, 0.076, 1.281, 3.81, 3, 2.0, 1.0, 0.362)
+    return underflow.solids_tph
+
+
+register(Check(
+    id="EX-4.5", title="Cut size for another particle density", source="King Example 4.5",
+    page="", quantity="d50c of magnetite (5,010 kg/m3) from quartz (2,670 kg/m3, 16.5 um)",
+    unit="um", book_value=10.65, expected=10.65, tolerance=0.005,
+    note="Eq. 4.145 with m = 0.5 (Stokes regime): d50c = 16.5*(1670/4010)^0.5.",
+    compute=lambda: d50c_for_density(16.5, 2670.0, 5010.0, 0.5),
+))
+register(Check(
+    id="EX-10.2", title="Hydrocyclone battery, Plitt model", source="King Example 10.2", page="",
+    quantity="Underflow solids of three cyclones fed 417.96 t/h", unit="t/h",
+    book_value=254.8, expected=258.5, tolerance=0.01,
+    note="The book does not give the ore density; BeneSim assumes 3,500 kg/m3, which sets the "
+         "solids volume fraction (0.366) and through it S, d50c and the water split. The book "
+         "(Fig. 10.7) gives 254.8 t/h at 82.9 % solids; BeneSim 258.5 t/h at 83.2 %, within 3 %.",
+    compute=_example_10_2_underflow,
 ))

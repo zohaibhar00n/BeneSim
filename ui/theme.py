@@ -29,6 +29,8 @@ COLORS: dict[str, str] = {
     "muted": "#64748B",
     # Chart grid (slate, mostly transparent so it suits light and dark mode)
     "grid": "rgba(100, 116, 139, 0.22)",
+    # Fill of equipment drawings (slate, mostly transparent)
+    "equipment": "rgba(100, 116, 139, 0.15)",
 }
 
 # Streamlit Markdown colour names for text, as in ":orange[1.57]"; orange is Streamlit's
