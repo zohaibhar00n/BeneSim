@@ -58,6 +58,8 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/crushers.py", "Crushers", ":material/hardware:", "Comminution",
              summary="Product size from a jaw, gyratory or cone crusher, with the breakage function.",
              chapter=5),
+    PageInfo("app_pages/grinding.py", "Grinding mill", ":material/settings:", "Comminution",
+             summary="Mill power, ball-mill product and Bond energy.", chapter=5),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

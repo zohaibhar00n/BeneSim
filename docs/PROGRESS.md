@@ -9,8 +9,9 @@
 | P04 | done | 2026-11-18 | 225 passed | Karra vibrating screen model (models/screen.py), metric/imperial units (models/units.py), King Table 10.1 data and book feed, Vibrating screen page with imperial switch, check EX-10.1 |
 | P05 | done | 2026-11-18 | 287 passed | Partition curves and the Plitt hydrocyclone (models/cyclone.py), King Fig. 10.8 data and book feed, cyclone drawing to scale (ui/diagrams.py), Hydrocyclone page (Plitt and simple modes), checks EX-4.5 and EX-10.2 |
 | P06 | done | 2026-11-18 | 365 passed | Breakage function and matrix (models/breakage.py), jaw/gyratory and cone crusher models (models/crusher.py), King Table 5.3 data, passing_at in models/sizes.py, example feeds in the feed editor, Crushers page, checks EX-5.2, RG-5.1 and RG-5.2 |
+| P07 | done | 2026-11-18 | 448 passed | Mill power: critical speed, simple model (Eq. 5.65, King Fig. 5.24 data) and Morrell model (models/mill.py), energy laws and Bond's law, ball-mill product (perfectly mixed mills, Herbst-Fuerstenau rates, unconfirmed), schematic mill section (ui/diagrams.py), Grinding mill page with three tools, checks T-10.3, RG-6.1 and RG-6.2 |
 
-Last test run (P06): `365 passed in 44.44s`
+Last test run (P07): `448 passed in 68.11s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -57,6 +58,16 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   capacity and warns when the feed rate exceeds it.
 - P06: Home now counts 6 of 12 checks passed (plus 3 explained and 3 reference: T-2.1, RG-5.1,
   RG-5.2). The other unattended choices are in docs/QUESTIONS.md, items 67-78.
+- P07: the ball-mill product model is UNCONFIRMED: King's pages 202-252 are missing from our
+  PDF, so it rests on the prompt's mass balance and the Herbst-Fuerstenau rates (RG-6.1,
+  P80 386.7 µm, is a reference value). Please check it against the book when you can.
+- P07: check T-10.3 shows "Differs, explained": the Morrell model gives 657.5 kW net for the
+  Table 10.3 mill with an assumed speed (70 % of critical) and slurry (φv 0.45, ore 3,500
+  kg/m³); the book gives 616 kW (Fig. 10.12) and 560 kW (Table 10.3).
+- P07: the Bond tool's example is the prompt's test case (Wi 12 kWh/t), because the book's mill
+  has no work index; a work index per short ton is converted with 1.1023. The other unattended
+  choices are in docs/QUESTIONS.md, items 79-96. Home now counts 6 of 15 checks passed (plus 4
+  explained and 5 reference).
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
 **Load book example** at any time to get it back. Edit the table, switch to mass retained,
@@ -101,3 +112,15 @@ switch **Crusher type** to **Cone**: the cone reference case gives F80 43.81 mm,
 a reduction ratio of 3.807, with charts of the classification function (d1 and d2 marked), the
 breakage function B against x/y and P80 against the CSS. The Table tab shows the breakage
 matrix; the Book check tab shows EX-5.2, RG-5.1 and RG-5.2.
+
+## P07 - how to try the Grinding mill tool
+Open the app and choose **Comminution > Grinding mill**, then press **Load book example**. On
+**Mill power** the mill of King Table 10.3 (3.51 m by 4.11 m, 35 % filling, 70 % of critical)
+gives a critical speed of 22.58 rev/min, a net power of 657.5 kW, 52.42 kW no-load, 709.9 kW
+gross and 630.9 kW by the simple model; switch on **Conical ends** or change the speed and
+watch the what-if charts and the schematic mill section. Switch to **Ball-mill product**: the
+Fig. 10.12 mill (616 kW, 254.8 t/h of the Fig. 10.8 feed) gives 2.418 kWh/t, F80 557.7 µm and
+P80 386.7 µm; press **Take it from Mill power** to use the Mill power result, or set 3 mixers
+(P80 373.3 µm). **Bond energy** gives 10.80 kWh/t and 1,080 kW for Wi 12 kWh/t, F80 10,000 µm
+and P80 100 µm, with the Kick, Bond and Rittinger laws meeting at that point; the Book check
+tab of each tool shows T-10.3, RG-6.1 or RG-6.2.

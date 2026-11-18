@@ -21,7 +21,7 @@ from models.breakage import breakage_matrix
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
-from models.mill import bond_energy, morrell_power
+from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
                              terminal_velocity_nonspherical, volume_diameter)
@@ -319,6 +319,26 @@ register(Check(
          "give the mill speed or slurry values, so these are assumed: 70 % of critical speed, "
          "E 0.4, U 1, phi_v 0.45, ore 3,500 kg/m3, balls 7,800 kg/m3, overflow discharge.",
     compute=_table_10_3_net_power,
+))
+def _ball_mill_p80() -> float:
+    """P80 in um of the ball mill of King Fig. 10.12 (616 kW, one mixer) fed 254.8 t/h of the
+    Fig. 10.8 feed (100 % passing 6717 um)."""
+    meshes, passing = read_size_csv(FIG_10_8)
+    feed = Stream.from_passing(SizeGrid((6717.0, *meshes)), np.r_[100.0, passing], 254.8, 66.9, 3.5)
+    settings = dict(FIG_10_12)
+    _, results = ball_mill(feed, settings.pop("net_power_kw"), **settings)
+    return results["P80"]
+
+
+register(Check(
+    id="RG-6.1", title="Ball-mill product, perfectly mixed mill", source="King Example 10.3",
+    page="", quantity="P80 of the Fig. 10.12 mill (616 kW, 254.8 t/h, one mixer)", unit="um",
+    book_value=None, expected=386.7, tolerance=0.01,
+    note="Reference value computed for this project. The model comes from King's pages "
+         "202-252, which are missing from our PDF (UNCONFIRMED): a perfectly mixed mill with "
+         "Herbst-Fuerstenau rates, S1E 0.6 t/kWh, zeta1 0.8, zeta2 -0.312, K 0.72, n1 0.748, "
+         "n2 3.7. F80 557.7 um.",
+    compute=_ball_mill_p80,
 ))
 register(Check(
     id="RG-6.2", title="Bond's law", source="King Eq. 5.29-5.34", page="",

@@ -1,8 +1,13 @@
-"""Tests for ui/diagrams.py: the hydrocyclone drawing, to scale."""
+"""Tests for ui/diagrams.py: the hydrocyclone drawing, to scale, and the schematic mill
+section."""
 
+import math
+
+import numpy as np
 import pytest
 
-from ui.diagrams import cyclone_drawing, cyclone_geometry, drawing_figure
+from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, mill_section,
+                         mill_section_geometry, segment_angle)
 from ui.theme import COLORS
 
 DIMS = {"Dc": 0.38, "Di": 0.100, "Do": 0.152, "Du": 0.076, "h": 1.281}  # King Example 10.2
@@ -45,3 +50,35 @@ def test_figure_uses_shapes_and_equal_scales() -> None:
     assert fig.layout.yaxis.scaleanchor == "x" and fig.layout.yaxis.scaleratio == 1
     assert fig.layout.xaxis.title.text == "Width (m)" and fig.layout.title.text == data["title"]
     assert len(drawing_figure(data).layout.annotations) == len(data["arrows"]) + len(data["labels"])
+
+
+def area(shape: dict) -> float:
+    """Area of a closed polygon (shoelace formula)."""
+    x, y = np.array(shape["x"]), np.array(shape["y"])
+    return 0.5 * abs(float(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))))
+
+
+@pytest.mark.parametrize("filling", [0.05, 0.35, 0.5])
+def test_mill_charge_fills_the_fraction_jt(filling: float) -> None:
+    data = mill_section_geometry(3.51, filling)
+    shell, charge = polygon(data, "Shell"), polygon(data, "Charge")
+    assert max(shell["x"]) - min(shell["x"]) == pytest.approx(3.51)
+    assert area(shell) == pytest.approx(math.pi * 3.51**2 / 4.0, rel=1e-3)
+    assert area(charge) / area(shell) == pytest.approx(filling, abs=1e-3)
+    assert charge["fill"] == COLORS["charge"]
+
+
+def test_segment_angle() -> None:
+    assert segment_angle(0.5) == pytest.approx(math.pi)
+    assert segment_angle(0.0) == 0.0
+    with pytest.raises(ValueError):
+        segment_angle(1.5)
+
+
+def test_mill_section_is_labelled_schematic() -> None:
+    fig, data = mill_section(3.51, 0.35)
+    assert "schematic" in data["title"].lower()
+    texts = [label["text"] for label in data["labels"]]
+    assert "Dm = 3.510 m" in texts and "Charge Jt = 35.0 %" in texts
+    assert any("Schematic" in text for text in texts)
+    assert fig.layout.yaxis.scaleanchor == "x"

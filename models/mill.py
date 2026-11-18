@@ -1,5 +1,9 @@
-"""Grinding mills, King (2012) Sec. 5.7: mill speed and power (Eq. 5.61-5.75), and the
-energy laws with Bond's law (Eq. 5.29-5.34).
+"""Grinding mills, King (2012) Sec. 5.7: mill speed and power (Eq. 5.61-5.75), the energy
+laws with Bond's law (Eq. 5.29-5.34), and the ball-mill product of King's Example 10.3.
+
+The ball-mill product (perfectly mixed mills with Herbst-Fuerstenau rates) comes from
+King's pages 202-252, which are missing from our PDF: it is a mass balance plus a
+published rate model, and every function of it says "UNCONFIRMED - not in our PDF".
 
 Lengths in m, densities in kg/m3 (as the Morrell model uses them), power in kW, flows in
 t/h and particle sizes in um. phi_c is the mill speed as a fraction of the critical
@@ -9,11 +13,14 @@ speed; Jt and Jb are fractions of the mill volume.
 import math
 from collections.abc import Callable
 from functools import cache
+from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from models.sizes import DATA_DIR, ArrayLike
+from models.breakage import breakage_matrix
+from models.sizes import DATA_DIR, ArrayLike, size_at
+from models.stream import Stream
 from models.units import SHORT_TON_T
 
 FIG_5_24 = DATA_DIR / "fig_5_24_loading_factor.csv"
@@ -22,6 +29,11 @@ MORRELL_K: dict[str, float] = {"overflow": 7.98, "grate": 9.10}  # net power con
 JT_RANGE = (0.05, 0.5)
 PHI_C_RANGE = (0.4, 1.0)
 WATER_KG_M3 = 1000.0
+UNCONFIRMED = "UNCONFIRMED - not in our PDF"
+D1_UM = 1000.0  # d1 = 1 mm, the reference size of the Herbst-Fuerstenau rates
+# King Fig. 10.12, the ball mill of the Geco circuit: rates, net power and breakage function.
+FIG_10_12: dict[str, float] = {"S1E": 0.6, "zeta1": 0.8, "zeta2": -0.312, "net_power_kw": 616.0,
+                               "K": 0.72, "n1": 0.748, "n2": 3.7}
 
 
 def _positive(value: float, name: str) -> float:
@@ -326,6 +338,16 @@ def bond_power(Wi: float, F80: float, P80: float, tph: float, multiplier: float 
     return bond_energy(Wi, F80, P80, multiplier) * _positive(tph, "Tonnage (t/h)")
 
 
+def bond_duty(Wi: float, F80: float, P80: float, tph: float, multiplier: float = 1.0) -> dict[str, Any]:
+    """Bond's law for one duty, King (2012) Eq. 5.29-5.34: the specific energy W (kWh/t,
+    bond_energy), the power (kW, bond_power), the reduction ratio F80/P80 and the constants K
+    of the three energy laws that meet at this duty (law_constants). Arguments as in
+    bond_power."""
+    energy = bond_energy(Wi, F80, P80, multiplier)
+    return {"energy": energy, "power": bond_power(Wi, F80, P80, tph, multiplier),
+            "reduction_ratio": F80 / P80, "constants": law_constants(F80, P80, energy)}
+
+
 def operating_work_index(power_kw: float, tph: float, f80: float, p80: float) -> float:
     """The work index in kWh/t that Bond's law (King Eq. 5.29-5.34) gives back from a mill's
     power: Wi = (power/tph)/(10*(1/sqrt(P80) - 1/sqrt(F80))).
@@ -341,3 +363,100 @@ def work_index_metric(wi_short_ton: float) -> float:
     """A Bond work index in kWh per short ton as kWh per metric tonne: x 1.102
     (1 t = 1/0.90718474 short ton). wi_short_ton above 0."""
     return _positive(wi_short_ton, "Work index Wi (kWh/short ton)") / SHORT_TON_T
+
+
+# ---- Part B: ball-mill product (UNCONFIRMED - not in our PDF) -------------------------
+
+
+def selection_function(size_um: float | ArrayLike, S1E: float, zeta1: float,
+                       zeta2: float) -> np.ndarray:
+    """Specific selection function SE in t/kWh, Herbst-Fuerstenau (the model of King's
+    Example 10.3): SE = S1E*exp(zeta1*ln(d/d1) + zeta2*(ln(d/d1))^2), d1 = 1 mm.
+
+    UNCONFIRMED - not in our PDF.
+    size_um: particle size(s) d in um, above 0; S1E: SE at 1 mm in t/kWh, 0 or more;
+    zeta1, zeta2: shape constants (dimensionless).
+    """
+    if not (math.isfinite(S1E) and S1E >= 0):
+        raise ValueError(f"S1E (t/kWh) must be 0 or more; got {S1E}.")
+    if not (math.isfinite(zeta1) and math.isfinite(zeta2)):
+        raise ValueError("zeta1 and zeta2 must be numbers.")
+    size = np.asarray(size_um, dtype=float)
+    if not np.all(np.isfinite(size)) or np.any(size <= 0):
+        raise ValueError("Particle sizes must all be above 0 um.")
+    z = np.log(size / D1_UM)
+    return S1E * np.exp(zeta1 * z + zeta2 * z**2)
+
+
+def mixer_step(p_feed: np.ndarray, kt: np.ndarray, b: np.ndarray) -> np.ndarray:
+    """Product of one perfectly mixed mill at steady state, solved once from the coarsest
+    class: pP_i = (pF_i + sum over j < i of b_ij*kt_j*pP_j)/(1 + kt_i*(1 - b_ii)).
+
+    UNCONFIRMED - not in our PDF.
+    p_feed: feed by size class (rows, coarse to fine; columns optional, e.g. particle
+    types), any flow unit; kt: breakage rate times residence time per class,
+    dimensionless; b: breakage matrix (models/breakage.py). The product has the shape and
+    unit of p_feed.
+    """
+    product = np.zeros_like(p_feed, dtype=float)
+    for i in range(len(kt)):
+        product[i] = (p_feed[i] + (b[i, :i] * kt[:i]) @ product[:i]) / (1.0 + kt[i] * (1.0 - b[i, i]))
+    return product
+
+
+def mill_product(p_feed: np.ndarray, kt: np.ndarray, b: np.ndarray, mixers: int = 1) -> np.ndarray:
+    """Product of `mixers` equal perfectly mixed mills in series: mixer_step `mixers` times,
+    each with kt/mixers.
+
+    UNCONFIRMED - not in our PDF.
+    p_feed, kt and b as in mixer_step; mixers: a whole number of 1 or more.
+    """
+    if int(mixers) != mixers or mixers < 1:
+        raise ValueError(f"Number of mixers must be a whole number of 1 or more; got {mixers}.")
+    product = np.asarray(p_feed, dtype=float)
+    for _ in range(int(mixers)):
+        product = mixer_step(product, np.asarray(kt, dtype=float) / mixers, b)
+    return product
+
+
+def _size_um(stream: Stream, fraction: float) -> float:
+    """Size in um that `fraction` of the stream passes (size_at); NaN outside the data."""
+    try:
+        return size_at(stream.grid.meshes, stream.passing, fraction)
+    except ValueError:
+        return math.nan
+
+
+def ball_mill(feed: Stream, net_power_kw: float, S1E: float, zeta1: float, zeta2: float, K: float,
+              n1: float, n2: float, mixers: int = 1) -> tuple[Stream, dict[str, Any]]:
+    """Product of a ball mill: perfectly mixed mills in series with Herbst-Fuerstenau rates
+    (the model of King's Example 10.3), kt_i = SE_i*P/W.
+
+    UNCONFIRMED - not in our PDF.
+    feed: the feed Stream (t/h); net_power_kw: net power P in kW, 0 or more; S1E (t/kWh),
+    zeta1, zeta2: the selection function (selection_function) at the representative size
+    of each class, with k = 0 in the last class; K, n1, n2: the breakage function (King
+    Eq. 5.11, breakage_matrix); mixers: equal perfectly mixed mills in series, 1 or more.
+
+    W is the feed solids in t/h. Every particle type breaks alike; water passes through.
+    Returns (product, results); results holds SE (t/kWh), kt, b, specific_energy (kWh/t),
+    net_power_kw, mixers, F80 and P80 (um, NaN outside the size data), reduction_ratio and
+    warnings.
+    """
+    W = feed.solids_tph
+    if not W > 0:
+        raise ValueError("The feed carries no solids, so there is nothing to grind.")
+    if not (math.isfinite(net_power_kw) and net_power_kw >= 0):
+        raise ValueError(f"Net power (kW) must be 0 or more; got {net_power_kw}.")
+    SE = selection_function(feed.grid.rep, S1E, zeta1, zeta2)
+    SE[-1] = 0.0  # the last class does not break
+    kt = SE * net_power_kw / W
+    b = breakage_matrix(feed.grid, K, n1, n2)
+    product = Stream(feed.grid, feed.types, mill_product(feed.solids, kt, b, mixers), feed.water_tph)
+    f80, p80 = _size_um(feed, 0.8), _size_um(product, 0.8)
+    warnings = [f"The {name} lies outside the size data ({feed.grid.meshes[-1]:g} to "
+                f"{feed.grid.meshes[0]:g} um), so it cannot be found." for name, value in
+                (("feed's F80", f80), ("product's P80", p80)) if math.isnan(value)]
+    return product, {"SE": SE, "kt": kt, "b": b, "specific_energy": net_power_kw / W,
+                     "net_power_kw": float(net_power_kw), "mixers": int(mixers), "F80": f80,
+                     "P80": p80, "reduction_ratio": f80 / p80, "warnings": warnings}

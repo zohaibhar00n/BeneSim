@@ -5,23 +5,27 @@ charts.show_chart. `data` is a plain description (kind "drawing": polygons, line
 arrows and labels in metres, with their colours) so the report can redraw it.
 """
 
+import math
 from collections.abc import Mapping
 from typing import Any
 
+import numpy as np
 import plotly.graph_objects as go
+from scipy.optimize import brentq
 
 from ui.charts import base_layout
-from ui.format import fmt
+from ui.format import fmt, fmt_pct
 from ui.theme import COLORS
 
 PIPE = 0.25  # overflow pipe above the roof, and half the inlet pipe, in cyclone diameters
 ARROW = 0.6  # arrow length in cyclone diameters
 DRAWING_HEIGHT = 560  # px
+CIRCLE_POINTS = 181  # points on a drawn circle or arc
 
 
-def _polygon(name: str, x: list[float], y: list[float]) -> dict[str, Any]:
-    """A closed outline with the equipment fill."""
-    return {"name": name, "x": x, "y": y, "line": COLORS["feed"], "fill": COLORS["equipment"]}
+def _polygon(name: str, x: list[float], y: list[float], fill: str = "equipment") -> dict[str, Any]:
+    """A closed outline with a fill from ui/theme.py (default the equipment fill)."""
+    return {"name": name, "x": x, "y": y, "line": COLORS["feed"], "fill": COLORS[fill]}
 
 
 def _line(x: list[float], y: list[float]) -> dict[str, Any]:
@@ -79,6 +83,48 @@ def cyclone_geometry(Dc: float, Di: float, Do: float, Du: float, h: float) -> di
             "x_range": [h_line - 1.5 * Dc, inlet_end + arrow + 1.5 * Dc],
             "y_range": [-arrow - 3.0 * gap, top + pipe + arrow + 3.0 * gap],
             "polygons": polygons, "lines": lines, "arrows": arrows, "labels": labels}
+
+
+def segment_angle(fraction: float) -> float:
+    """Central angle in radians of the circular segment that fills `fraction` (0 to 1) of
+    a circle's area: (angle - sin(angle))/(2*pi) = fraction."""
+    if not (math.isfinite(fraction) and 0 <= fraction <= 1):
+        raise ValueError(f"The filled fraction must lie between 0 and 1; got {fraction}.")
+    if fraction in (0.0, 1.0):
+        return 2.0 * math.pi * fraction
+    return brentq(lambda a: (a - math.sin(a)) / (2.0 * math.pi) - fraction, 0.0, 2.0 * math.pi,
+                  xtol=1e-14)
+
+
+def mill_section_geometry(Dm: float, Jt: float) -> dict[str, Any]:
+    """The plain drawing of a mill in cross section (schematic): the shell, a circle of
+    diameter Dm in m, and the charge at rest as the circular segment below a level
+    surface whose area is the fraction Jt (0 to 1) of the circle. The centre is at 0."""
+    r = Dm / 2.0
+    shell = np.linspace(0.0, 2.0 * math.pi, CIRCLE_POINTS)
+    half = segment_angle(Jt) / 2.0
+    arc = np.linspace(-math.pi / 2.0 - half, -math.pi / 2.0 + half, CIRCLE_POINTS)
+    surface = -r * math.cos(half)
+    charge = _polygon("Charge", [*(r * np.cos(arc)), r * math.cos(arc[0])],
+                      [*(r * np.sin(arc)), r * math.sin(arc[0])], fill="charge")
+    margin = 0.25 * Dm
+    return {"kind": "drawing", "title": "Mill section (schematic): the charge at rest",
+            "x_title": "Width (m)", "y_title": "Height above the mill axis (m)",
+            "x_range": [-r - 2.0 * margin, r + 2.0 * margin], "y_range": [-r - margin, r + margin],
+            "polygons": [_polygon("Shell", list(r * np.cos(shell)), list(r * np.sin(shell))), charge],
+            "lines": [_line([-r, r], [r + 0.5 * margin] * 2)],
+            "arrows": [],
+            "labels": [_label(0.0, r + 0.5 * margin, f"Dm = {fmt(Dm, 'm')}", "center"),
+                       _label(0.0, (surface - r) / 2.0 if Jt > 0 else -r,
+                              f"Charge Jt = {fmt_pct(Jt)}", "center"),
+                       _label(0.0, r / 2.0, "Schematic, not to the operating shape", "center")]}
+
+
+def mill_section(Dm: float, Jt: float) -> tuple[go.Figure, dict[str, Any]]:
+    """A mill in cross section, labelled schematic: the shell (diameter Dm in m) and the
+    charge as a circular segment of area fraction Jt. Returns (fig, data) like ui/charts.py."""
+    data = mill_section_geometry(Dm, Jt)
+    return drawing_figure(data), data
 
 
 def _path(x: list[float], y: list[float]) -> str:

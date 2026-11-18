@@ -259,3 +259,68 @@ written down so you can change it.
     an answer is left empty.
 78. **Check statuses.** EX-5.2 (tolerance 0.5 %) passes at 0.14583 (book 0.1459). RG-5.1
     (tolerance 0.1 %) and RG-5.2 (1 %) have no book value, so they show "Reference".
+
+## P07 - grinding mill: power, ball-mill product and Bond energy
+
+79. **Stage stop.** The prompt asks to stop after stage 1. In UNATTENDED mode stage 1 (power
+    and Bond) was tested and committed on its own ("P07 stage 1"), and stage 2 followed
+    without waiting (docs/plans/P07.md).
+80. **Mill volume.** Eq. 5.69 is used with 1/3 where the book prints 2 (as the prompt says),
+    and (1 - r^3)/(1 - r) is written as 1 + r + r^2 with r = Dt/Dm: the same value, without a
+    division by zero. With flat ends (Lc = L) Dt is not used.
+81. **Rock media density** rho_m defaults to the ore density rho_S; it only matters when
+    Jt > Jb. The page's example uses 3,500 kg/m³.
+82. **Input limits.** Model: Dm and L above 0; Lc at least L; Dt from 0 to below Dm; E between
+    0 and 1; U, phi_v from 0 to 1; densities above 0; Jb from 0 to Jt (plus the prompt's Jt
+    0.05-0.5 and phi_c 0.4-1.0). Page: Dm 0.3-15 m, L 0.3-30 m, Lc 0.3-40 m, Dt 0-5 m, speed
+    40-100 % of critical, Jt 5-50 %, Jb 0-50 %, E 0.05-0.95, U 0-1, phi_v 0-1, densities
+    1,000-20,000 kg/m³, net power 0-50,000 kW, mixers 1-20, S1E 0-10 t/kWh, zeta1 and zeta2
+    -5 to 5, K 0-1, n1 0.05-5, n2 0.1-10, F80 and P80 1-1,000,000 µm, Wi 0.1-100, tonnage
+    0.1-20,000 t/h, efficiency multiplier 0.1-5. Please check that they suit your cases.
+83. **No net power.** When delta <= 0 (near the critical speed with a large filling, e.g.
+    100 % of critical at Jt = 50 %) the Morrell model gives no net power; BeneSim raises a
+    plain ValueError instead of showing a negative power.
+84. **Mill type.** One selector serves both models: the three curves of Fig. 5.24 for Kl, and
+    for the Morrell constant K overflow = 7.98 and both grate types = 9.10. The simple model
+    reads Kl at a loading of Jt x 100 %.
+85. **What-if charts.** Speed from 50 to 95 % of critical (46 points); filling Jt from 15 to
+    50 % (36 points) with the ball share Jb/Jt kept, so a ball mill (Jb = Jt) stays a ball
+    mill. Points outside Fig. 5.24 (below 20 % loading) have no simple estimate and are left
+    empty.
+86. **Work index per short ton.** BeneSim multiplies by the exact factor 1/0.90718474 =
+    1.1023 of models/units.py (the prompt's 1.102 rounded). The efficiency multiplier
+    multiplies the Bond energy W; operating_work_index keeps the prompt's four arguments
+    (no multiplier).
+87. **Bond example.** The book's mill (Table 10.3, Fig. 10.12) has no work index, so Load book
+    example loads the prompt's Bond test case: Wi 12 kWh/t, F80 10,000 µm, P80 100 µm,
+    100 t/h (10.8 kWh/t, 1,080 kW).
+88. **Ball-mill feed.** The example feed is Fig. 10.8 on the 15 meshes from 6,717 µm at
+    254.8 t/h, with the Fig. 10.8 book feed's 66.9 % solids and 3.5 t/m³ (water passes
+    through, so these do not change the product). The plain "King Fig. 10.8" book feed in
+    the feed editor (417.96 t/h) gets the editor's root-2 top mesh of 6,717.5 µm instead.
+89. **Ball mill.** The last class has k = 0 (SE set to 0). S1E must be 0 or more and the net
+    power 0 kW or more (0 returns the feed). The what-if runs from 0.25 to 2 times the net
+    power (36 points) and is not drawn at 0 kW.
+90. **Take it from Mill power.** The button copies the Morrell net power of the Mill power
+    settings (657.5 kW for its example); the ball-mill example itself uses the 616 kW of
+    Fig. 10.12.
+91. **Energy-law chart.** Product sizes from P80/10 up to F80 (120 points, log axes); each
+    law's K is chosen so that it gives the Bond energy at P80 (bond_duty and law_constants in
+    models/mill.py).
+92. **Mill section.** A schematic: the shell is a circle of diameter Dm and the charge lies
+    at rest below a level surface, with an area of Jt of the circle; no liners, lifters,
+    toe or shoulder.
+93. **UNCONFIRMED note.** The ball-mill tool shows "UNCONFIRMED - not in our PDF" as an
+    st.info note above its cards and in its model notes; its equations are labelled
+    "unconfirmed", except Eq. 5.11 and 5.52-5.53 from Prompt 6.
+94. **Sections.** Mill power groups its charge inputs under "Charge" and Bond groups P80
+    under "Product", besides Feed, Equipment, Operating conditions and Model, because these
+    inputs fit none of the four.
+95. **Switching tools.** The inputs of the hidden tools are kept. On the ball-mill tool the
+    feed source and pulp inputs are kept too, but an edited sieve table returns to the
+    chosen source's data after a switch (Streamlit drops a hidden table's edits); pasted
+    Own data is kept.
+96. **Check statuses.** T-10.3 (tolerance 0.5 %) shows "Differs, explained": 657.46 kW
+    against the book's 616 kW. RG-6.1 (1 %, 386.67 µm) and RG-6.2 (0.5 %, 10.80 kWh/t) have
+    no book value, so they show "Reference". Home now counts 6 of 15 checks passed (plus 4
+    explained and 5 reference).
