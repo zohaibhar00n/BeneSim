@@ -43,6 +43,9 @@ class PageInfo:
 PAGES: list[PageInfo] = [
     PageInfo("app_pages/home.py", "Home", ":material/home:", "Start",
              summary="Overview of the tools and their book checks.", tool=False, default=True),
+    PageInfo("app_pages/size_analysis.py", "Size analysis", ":material/bar_chart:", "Particles",
+             summary="Fit a sieve analysis with four models and find D50 and D80.", chapter=2,
+             main=True),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

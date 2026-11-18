@@ -16,6 +16,8 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from models.sizes import TABLE_2_1, fit_model, read_size_csv
+
 PASS = "Pass"
 EXPLAINED = "Differs, explained"
 REFERENCE = "Reference"
@@ -106,3 +108,19 @@ def status_counts(results: pd.DataFrame) -> dict[str, int]:
     """Count the checks in each status, in the order Pass, Differs explained, Reference, Fail."""
     counts = results["status"].value_counts() if len(results) else pd.Series(dtype=int)
     return {status: int(counts.get(status, 0)) for status in STATUSES}
+
+
+# ---- Registered book checks, one block per tool -------------------------------------
+
+
+def _rosin_rammler_d632_table_2_1() -> float:
+    """Rosin-Rammler D632 fitted to King Table 2.1, in mm."""
+    return fit_model(*read_size_csv(TABLE_2_1), "rosin_rammler").params["D632"] / 1000.0
+
+
+register(Check(
+    id="T-2.1", title="Rosin-Rammler fit of a sieve analysis", source="King Table 2.1", page="",
+    quantity="Rosin-Rammler D632", unit="mm", book_value=None, expected=1.074, tolerance=0.005,
+    note="The book prints the data only; the expected value was computed for this project.",
+    compute=_rosin_rammler_d632_table_2_1,
+))

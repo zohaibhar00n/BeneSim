@@ -9,9 +9,10 @@ import pandas as pd
 import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
+from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all
 from ui.cases import save_case
 from ui.export import excel_download
-from ui.format import fmt, fmt_fixed, fmt_pct
+from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.report import RowsInput, add_to_report_button, make_report_item, rows_frame
 from ui.state import page_key
 
@@ -164,8 +165,38 @@ def empty_state(icon: str, title: str, text: str) -> None:
 
 def show_error(exc: Exception) -> None:
     """Show a plain one-sentence error; the technical details sit in a closed expander."""
-    plain = str(exc) if isinstance(exc, ValueError) and str(exc) else (
+    plain = unit_symbol(str(exc)) if isinstance(exc, ValueError) and str(exc) else (
         "The calculation could not be completed. Check the inputs and try again.")
     st.error(plain, icon=":material/error:")
     with st.expander("Details", expanded=False, icon=":material/info:"):
         st.code(f"{type(exc).__name__}: {exc}", language=None)
+
+
+_STATUS_BADGES: dict[str, tuple[str, str, str]] = {
+    PASS: ("Pass", ":material/check_circle:", "green"),
+    EXPLAINED: ("Differs, explained", ":material/info:", "orange"),
+    REFERENCE: ("Reference value", ":material/bookmark:", "blue"),
+    FAIL: ("Fail", ":material/error:", "red"),
+}
+
+
+def check_panel(check_ids: Sequence[str]) -> None:
+    """The Book check tab: each registered check with its expected, book and BeneSim values."""
+    checks = [c for c in registered() if c.id in check_ids]
+    if not checks:
+        empty_state(":material/fact_check:", "No book check",
+                    "This tool has no registered book check yet.")
+        return
+    results = run_all(checks)
+    for row in results.itertuples():
+        label, icon, color = _STATUS_BADGES[row.status]
+        st.badge(f"{row.id}: {label}", icon=icon, color=color)
+    table = pd.DataFrame({
+        "Check": results["id"], "Source": results["source"], "Quantity": results["quantity"],
+        "Unit": results["unit"].map(unit_symbol), "Book": results["book_value"],
+        "Expected": results["expected"], "BeneSim": results["value"],
+        "Difference": results["diff_expected"], "Status": results["status"],
+    })
+    st.dataframe(fmt_table(table, {"Book": "sig", "Difference": "pct"}), hide_index=True, width="stretch")
+    for row in results.itertuples():
+        st.caption(f"{row.id}: {row.note}" + (f" Error: {row.error}" if row.error else ""))

@@ -20,8 +20,11 @@ def empty_registry(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(checks, "_REGISTRY", {})
 
 
-def test_no_checks_registered_yet() -> None:
-    assert run_all().empty
+def test_registered_checks_have_unique_ids_and_none_fails() -> None:
+    results = run_all()
+    assert "T-2.1" in set(results["id"])
+    assert results["id"].is_unique
+    assert FAIL not in set(results["status"])
 
 
 def test_dummy_check_passes(empty_registry: None) -> None:
