@@ -63,6 +63,8 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/flowsheet.py", "Flowsheet studio", ":material/account_tree:", "Plant",
              summary="Solve whole circuits with recycle streams: grinding and crushing templates.",
              chapter=10),
+    PageInfo("app_pages/dense_medium.py", "Dense-medium separation", ":material/layers:", "Separation",
+             summary="Clean-coal yield and ash at a cut density, from coal washability.", chapter=7),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

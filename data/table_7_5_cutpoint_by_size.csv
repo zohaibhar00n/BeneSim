@@ -1,0 +1,6 @@
+# King (2012) Table 7.5: constants a, b and c of the Gottfried-Jacobsen cut point by size (Eq. 7.53-7.54) for each separator.
+unit,a,b,c
+water-only cyclone,0.8,0.6,1.26
+dense-medium cyclone,0.98,0.1,1.61
+shaking table,0.97,0.3,7.7
+coal washing drum,0.98,0.1,1.61

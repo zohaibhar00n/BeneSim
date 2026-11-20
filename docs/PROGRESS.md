@@ -11,8 +11,9 @@
 | P06 | done | 2026-11-18 | 365 passed | Breakage function and matrix (models/breakage.py), jaw/gyratory and cone crusher models (models/crusher.py), King Table 5.3 data, passing_at in models/sizes.py, example feeds in the feed editor, Crushers page, checks EX-5.2, RG-5.1 and RG-5.2 |
 | P07 | done | 2026-11-18 | 448 passed | Mill power: critical speed, simple model (Eq. 5.65, King Fig. 5.24 data) and Morrell model (models/mill.py), energy laws and Bond's law, ball-mill product (perfectly mixed mills, Herbst-Fuerstenau rates, unconfirmed), schematic mill section (ui/diagrams.py), Grinding mill page with three tools, checks T-10.3, RG-6.1 and RG-6.2 |
 | P08 | done | 2026-11-20 | 500 passed | Flowsheet engine (models/flowsheet.py: sequential modular method, smallest tear set, direct substitution with damping, plant balance), splitter and sump, grinding and crushing circuit templates (models/templates.py), flowsheet diagram (ui/diagrams.py), Flowsheet studio page, checks FIG-10.1, RG-7.1 and RG-7.2; Gate A (docs/GATE_A.md) |
+| P09 | done | 2026-11-20 | 581 passed | Washability and dense-medium partition curves (models/dense_medium.py: composite washability, cumulative floats and sinks, King Table 7.1 forms 1-9, short circuits Eq. 7.6, Gottfried-Jacobsen cut point by size Eq. 7.53-7.54, organic efficiency), King Tables 10.6 and 7.5 data, Dense-medium separation page, checks T-10.6 and RG-8.1 |
 
-Last test run (P08): `500 passed in 76.48s`
+Last test run (P09): `581 passed in 88.14s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -77,6 +78,12 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   for the real plant. Home now counts 7 of 18 checks passed (plus 4 explained and 7 reference).
 - P08: the other unattended choices (Run button, recycle colours, diagram layout, input ranges)
   are in docs/QUESTIONS.md, items 97-105.
+- P09: King Table 7.1 prints 0.693 in forms 5 and 6; BeneSim uses ln 2 so every form cuts at
+  Rc = 0.5 (docs/QUESTIONS.md, item 106). The names of the nine curve forms are BeneSim's; please
+  check them against the book (item 107).
+- P09: T-10.6 (78.04 % floats at 1.40, 4.64 % ash) and RG-8.1 (83.04 % clean coal at 5.53 % ash)
+  are reference values. Home now counts 7 of 20 checks passed (plus 4 explained and 9 reference).
+  The other unattended choices are in docs/QUESTIONS.md, items 108-115.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -143,3 +150,13 @@ stream, amber arrows the recycle loop), the size curves, the change at each pass
 of circulating load and P80 against the fresh feed rate. Open a unit's expander, change a value
 (for example 3 mixers in the ball mill) and press **Run**; switch **Template** to the crushing
 circuit (CL 89.4 %, P80 11.04 mm) and try a 12 mm aperture (CL 144.4 %).
+
+## P09 - how to try the Dense-medium separation tool
+Open the app and choose **Separation > Dense-medium separation**, then press **Load book example**:
+the coal of King Table 10.6 is cut at 1.50 with Ic 0.02 and the logistic curve (form 3). The cards
+show 83.0 % clean coal at 5.5 % ash, a reject ash of 53.0 %, the ideal 83.4 % at 5.5 % and an
+organic efficiency of 99.5 %. Try another curve form, give the sharpness as an EPM, add a short
+circuit to sinks of 5 % (78.9 % yield), or switch on **Cut density changes with size** (dense-medium
+cyclone: 83.9 % at 5.8 % ash). The Charts tab shows the partition curve with the ideal step, the
+washability curves, the what-if of yield and ash from 1.30 to 1.90 and the yield of each size
+fraction; the Book check tab shows T-10.6 and RG-8.1.

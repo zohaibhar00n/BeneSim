@@ -21,6 +21,7 @@ from models.breakage import breakage_matrix
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
+from models.dense_medium import composite_washability, load_table_10_6, separate, washability_curves
 from models.flowsheet import fig_10_1
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
@@ -394,4 +395,41 @@ register(Check(
     note="Reference value computed for this project: 150 t/h of the cone crusher test feed on a "
          "Karra screen (16 mm aperture, 2.4 m x 6.0 m) closed with the cone crusher of Prompt 6.",
     compute=lambda: _circulating_load("crushing"),
+))
+
+
+# Dense-medium separation, King Sec. 2.7 and 7.2: the coal of King Table 10.6.
+
+
+def _table_10_6_floats_140() -> float:
+    """Cumulative floats yield in % at 1.40 of the Table 10.6 composite (4.64 % ash)."""
+    coal = load_table_10_6()
+    composite = composite_washability(coal.sizes["weight_pct"], coal.washability)
+    return float(washability_curves(composite, coal.densities["ash_pct"])["floats_yield"].iloc[2])
+
+
+def _dense_medium_yield() -> float:
+    """Clean-coal yield in % of the Table 10.6 coal cut at 1.50 (Ic 0.02, form 3)."""
+    coal = load_table_10_6()
+    return separate(coal.washability, coal.sizes["weight_pct"], coal.rep_sizes_mm,
+                    coal.densities["sg_rep"], coal.densities["ash_pct"], 1.50, 0.02, 3)["floats_yield"]
+
+
+register(Check(
+    id="T-10.6", title="Washability of a coal", source="King Table 10.6", page="",
+    quantity="Cumulative floats yield at 1.40 of the composite coal", unit="%", book_value=None,
+    expected=78.04, tolerance=0.001,
+    note="Reference value computed for this project from the book data: the size-by-size table "
+         "10.6c weighted by the size fractions of 10.6a gives 78.04 % floats at 1.40, at 4.64 % ash "
+         "(whole coal 13.58 % ash).",
+    compute=_table_10_6_floats_140,
+))
+register(Check(
+    id="RG-8.1", title="Dense-medium separation of coal", source="King Sec. 7.2, Table 7.1", page="",
+    quantity="Clean-coal yield, cut 1.50, Ic 0.02, form 3 (logistic)", unit="%", book_value=None,
+    expected=83.04, tolerance=0.001,
+    note="Reference value computed for this project: the Table 10.6 coal with no short circuits "
+         "gives 83.04 % clean coal at 5.53 % ash, reject ash 52.98 % and an organic efficiency of "
+         "99.54 %; a perfect cut at 1.50 gives 83.43 % at 5.53 %.",
+    compute=_dense_medium_yield,
 ))

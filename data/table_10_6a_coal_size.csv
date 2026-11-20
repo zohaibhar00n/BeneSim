@@ -1,0 +1,9 @@
+# King (2012) Table 10.6a: size analysis of the raw coal, weight % and ash % of each size fraction.
+passed,retained,weight_pct,ash_pct
+,1.5 in,15.8,18.12
+1.5 in,0.75 in,22.5,13.44
+0.75 in,0.375 in,18.2,12.17
+0.375 in,28 mesh,33.2,11.08
+28 mesh,100 mesh,4.5,10.88
+100 mesh,200 mesh,1.7,12.25
+200 mesh,,4.1,27.07

@@ -353,3 +353,41 @@ written down so you can change it.
      (plus 4 explained and 7 reference).
 105. **Unit inputs.** The page's input ranges for the units follow the Hydrocyclone, Grinding
      mill, Vibrating screen and Crushers pages; the sump target runs from 5 to 95 % solids.
+
+## P09 - dense-medium separation of coal (unattended choices)
+
+106. **ln 2 in forms 5 and 6.** King Table 7.1 prints 0.693 in the Rosin-Rammler forms 5 and 6;
+     BeneSim uses ln 2 (as in P05, item 53), so every form gives Rc = 0.5 exactly at x = 1, as the
+     prompt asks. The lambda relations keep the printed 0.415 and 2.411, so lambda for Ic 0.02
+     is 39.22 and 39.43 as in the prompt; the Ic read back from every curve is within 0.08 % of
+     the Ic put in.
+107. **Curve names.** The prompt numbers the Table 7.1 forms but does not name them. The page
+     calls them 1 Normal, 2 Log-normal, 3 Logistic, 4 Log-logistic, 5 Rosin-Rammler, 6 Reversed
+     Rosin-Rammler, 7 Exponential sum, 8 Arctangent, 9 Logistic in x to the power n. Please
+     replace them with King's names if they differ.
+108. **Form 9 power n.** separate() has an extra keyword n = 2 (after size_unit) for form 9; the
+     page shows "Power n of form 9" (0.1 to 10) only when form 9 is chosen.
+109. **Ideal yield and ash.** The ideal is a perfect cut at the same cut density on the
+     representative densities (all of a fraction to floats below rho50, none above, half at
+     rho50); at 1.50 it is the washability's 83.43 % at 5.53 % ash. With the size effect on, the
+     ideal uses the target cut density.
+110. **Organic efficiency.** It uses the composite washability of the whole feed; when there is
+     no clean coal (or its ash lies outside the floats curve) it shows a dash. yield_at_ash
+     raises a ValueError for an ash outside the floats points (2.96 % to 13.58 %); it does not
+     extrapolate.
+111. **Cut density for a target ash.** The prompt's test (6.00 % ash at 1.548) needs a search;
+     cut_density_for_ash() solves it between the lightest and heaviest representative density
+     (1.299 to 2.500). The page does not show it.
+112. **Representative sizes.** The representative sizes (mm) live in models/dense_medium.py
+     (REP_SIZES_MM), not in the CSV, which keeps the four columns the prompt names. The
+     washability CSV has a header size_1 to size_7 (Table 10.6a order).
+113. **EPM in the what-if.** When the sharpness is given as an EPM, the what-if keeps the EPM
+     fixed (Ic = EPM/rho50 at each cut density); when it is given as Ic, it keeps Ic fixed.
+114. **Inputs and limits.** Cut density 1.20 to 2.50 t/m³ (a warning outside the data's 1.30 to
+     2.17); Ic and EPM 0.0001 to 0.5; short circuits 0 to 50 % each. The ideal card shows
+     "yield / ash" to fit the card width. The partition chart is drawn from 1.2 to 2.6 t/m³ at
+     the target cut density; with the size effect on, the cut density of each size is in the
+     Table tab.
+115. **Check statuses.** T-10.6 (78.04 %) and RG-8.1 (83.04 %) are reference values without a
+     book value (tolerance 0.1 %), so they show "Reference". Home now counts 7 of 20 checks
+     passed (plus 4 explained and 9 reference).
