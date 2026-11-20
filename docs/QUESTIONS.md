@@ -391,3 +391,35 @@ written down so you can change it.
 115. **Check statuses.** T-10.6 (78.04 %) and RG-8.1 (83.04 %) are reference values without a
      book value (tolerance 0.1 %), so they show "Reference". Home now counts 7 of 20 checks
      passed (plus 4 explained and 9 reference).
+
+## P10 - flotation: batch tests and a bank of cells (unattended choices)
+
+116. **Size factor values.** BeneSim gives Phi(10, 20, 40 um) = 0.7755, 0.8375 and 0.4101; the
+     prompt gives 0.7757, 0.8374 and 0.4100 (at most 0.03 % apart; 14.97, 60 and 92 um agree to 4
+     decimals). The prompt names no tolerance for Phi; the test uses 0.1 %, as for the bank.
+117. **Batch fit within 1e-6.** The printed data (5 decimals) carry a rounding of up to 5e-6, so
+     fitting them gives Rinf 0.8999985 and K 0.7999931 (within 1e-5, not 1e-6). The test makes the
+     data with Rinf 0.9 and K 0.8 (fitted back within 1e-6), checks that the printed values are
+     those data to 5e-6, and fits the printed values within 1e-5.
+118. **Minerals table.** Each mineral has a fast and a slow rate class; the rest (1 - fast - slow)
+     has k = 0. Fractions of a mineral and feed % of the minerals must add to 1 (100 %) within
+     1e-6, otherwise a plain error; fast + slow above 1 is an error.
+119. **Grade format.** Concentrate and tailing grades show 4 significant figures with the unit
+     "% metal" (0.1144 % metal), because one decimal would show the tailing as 0.1 %. Recovery and
+     mass pull show 1 decimal.
+120. **Metal recovery and mean residence time.** The card "Metal recovery" is the metal in the
+     concentrate over the metal in the feed, over all minerals (with 0 % Cu in the gangue it equals
+     the chalcopyrite recovery). "Mean residence time" is the mean of the cells; the total is in the
+     card's help and the Table tab.
+121. **Batch tool.** Its example is the prompt's test data (Rinf 0.9, K 0.8); its table sits in the
+     "Feed" section; it has no book check (the Book check tab says so). fit_batch uses 1e-12 as the
+     lower bound of Rinf and K (curve_fit needs closed bounds) and reports the RMS error and R2.
+122. **What-if and size chart.** The what-if keeps the bank's total volume (cells x volume per cell)
+     for 1 to 12 cells. The size chart runs from 1 to 200 um on a log axis; dpm and dp_max are
+     inputs of the Model section (galena by default) and do not enter the bank.
+123. **Input ranges.** Feed 0.1 to 10,000 t/h at 1 to 70 % solids; 1 to 50 cells of 0.1 to 1,000
+     m3; concentrate 1 to 90 % solids; gamma 0.01 to 1; residence time from the tailing (default)
+     or the feed flow. The edited tables are kept when the tool changes.
+124. **Check RG-9.1.** One reference check on the Cu recovery (89.90 %); the 11.28 % Cu grade is in
+     its note and in the tests. Home now counts 7 of 21 checks passed (plus 4 explained and 10
+     reference).

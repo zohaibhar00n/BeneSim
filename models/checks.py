@@ -22,6 +22,7 @@ from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CO
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
 from models.dense_medium import composite_washability, load_table_10_6, separate, washability_curves
+from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
@@ -432,4 +433,28 @@ register(Check(
          "gives 83.04 % clean coal at 5.53 % ash, reject ash 52.98 % and an organic efficiency of "
          "99.54 %; a perfect cut at 1.50 gives 83.43 % at 5.53 %.",
     compute=_dense_medium_yield,
+))
+
+
+# Flotation, King Sec. 9.8: the reference bank of Prompt 10 (illustrative rate constants).
+REFERENCE_MINERALS: tuple[Mineral, ...] = (
+    Mineral("chalcopyrite", 0.03, 4.2, 34.63, ((0.70, 1.5), (0.20, 0.3), (0.10, 0.0))),
+    Mineral("gangue", 0.97, 2.65, 0.0, ((0.06, 0.15), (0.94, 0.0))),
+)
+
+
+def _flotation_recovery() -> float:
+    """Cu recovery in % of the reference bank: 100 t/h at 30 % solids, 6 cells of 20 m3."""
+    return flotation_bank(100.0, 30.0, REFERENCE_MINERALS, 6, 20.0, 1.0, 35.0)["metal_recovery_pct"]
+
+
+register(Check(
+    id="RG-9.1", title="Bank of flotation cells", source="King Sec. 9.8, Eq. 9.122-9.131", page="",
+    quantity="Cu recovery of the reference bank (6 cells of 20 m3)", unit="%", book_value=None,
+    expected=89.90, tolerance=0.001,
+    note="Reference value computed for this project; the rate constants are illustrative, not from "
+         "the book. 100 t/h at 30 % solids (3 % chalcopyrite, 34.63 % Cu) in 6 cells of 20 m3 with "
+         "gamma 1 and a concentrate at 35 % solids gives 89.90 % Cu recovery in a concentrate of "
+         "11.28 % Cu.",
+    compute=_flotation_recovery,
 ))

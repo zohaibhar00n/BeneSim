@@ -12,8 +12,9 @@
 | P07 | done | 2026-11-18 | 448 passed | Mill power: critical speed, simple model (Eq. 5.65, King Fig. 5.24 data) and Morrell model (models/mill.py), energy laws and Bond's law, ball-mill product (perfectly mixed mills, Herbst-Fuerstenau rates, unconfirmed), schematic mill section (ui/diagrams.py), Grinding mill page with three tools, checks T-10.3, RG-6.1 and RG-6.2 |
 | P08 | done | 2026-11-20 | 500 passed | Flowsheet engine (models/flowsheet.py: sequential modular method, smallest tear set, direct substitution with damping, plant balance), splitter and sump, grinding and crushing circuit templates (models/templates.py), flowsheet diagram (ui/diagrams.py), Flowsheet studio page, checks FIG-10.1, RG-7.1 and RG-7.2; Gate A (docs/GATE_A.md) |
 | P09 | done | 2026-11-20 | 581 passed | Washability and dense-medium partition curves (models/dense_medium.py: composite washability, cumulative floats and sinks, King Table 7.1 forms 1-9, short circuits Eq. 7.6, Gottfried-Jacobsen cut point by size Eq. 7.53-7.54, organic efficiency), King Tables 10.6 and 7.5 data, Dense-medium separation page, checks T-10.6 and RG-8.1 |
+| P10 | done | 2026-11-20 | 614 passed | Flotation (models/flotation.py: batch test fit Eq. 9.113-9.114, perfectly mixed cell Eq. 9.125 with the residence time from the tailing flow Eq. 9.122-9.124 and water Eq. 9.129-9.131, bank of cells, size factor Eq. 9.126 and 9.128), Flotation page (batch test and bank of cells), check RG-9.1 |
 
-Last test run (P09): `581 passed in 88.14s`
+Last test run (P10): `614 passed in 93.64s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -84,6 +85,12 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
 - P09: T-10.6 (78.04 % floats at 1.40, 4.64 % ash) and RG-8.1 (83.04 % clean coal at 5.53 % ash)
   are reference values. Home now counts 7 of 20 checks passed (plus 4 explained and 9 reference).
   The other unattended choices are in docs/QUESTIONS.md, items 108-115.
+- P10: the rate constants of the flotation example are illustrative, not from the book; RG-9.1
+  (89.90 % Cu recovery, 11.28 % Cu) is a reference value. Home now counts 7 of 21 checks passed (plus
+  4 explained and 10 reference).
+- P10: three size-factor values differ from the prompt in the 4th decimal (0.7755 against 0.7757 at
+  10 µm), and the batch data rounded to 5 decimals fit back within 1e-5, not 1e-6 (data made exactly
+  fit within 1e-6). The other unattended choices are in docs/QUESTIONS.md, items 116-124.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -160,3 +167,13 @@ circuit to sinks of 5 % (78.9 % yield), or switch on **Cut density changes with 
 cyclone: 83.9 % at 5.8 % ash). The Charts tab shows the partition curve with the ideal step, the
 washability curves, the what-if of yield and ash from 1.30 to 1.90 and the yield of each size
 fraction; the Book check tab shows T-10.6 and RG-8.1.
+
+## P10 - how to try the Flotation tool
+Open the app and choose **Separation > Flotation**, then press **Load book example**: the reference
+bank (100 t/h at 30 % solids, 3 % chalcopyrite at 34.63 % Cu, 6 cells of 20 m³, concentrate at 35 %
+solids; illustrative rate constants) gives 89.9 % Cu recovery, a concentrate of 11.28 % Cu, a tailing
+of 0.1144 % Cu, a mass pull of 8.3 % and 4.702 min per cell. Edit the minerals table, change the number
+of cells or the froth transmission γ; the Charts tab shows cumulative recovery and grade cell by cell,
+the grade-recovery curve, the what-if of 1 to 12 cells at the same total volume and the size factor Φ
+for galena. Switch **Calculation** to **Batch test** to fit R∞ and K to a table of time and recovery
+(the example gives R∞ 90.0 % and K 0.8000 1/min). The Book check tab shows RG-9.1.
