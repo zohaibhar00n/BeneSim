@@ -1,13 +1,14 @@
-"""Tests for ui/diagrams.py: the hydrocyclone drawing, to scale, and the schematic mill
-section."""
+"""Tests for ui/diagrams.py: the hydrocyclone drawing, to scale, the schematic mill
+section and the flowsheet diagram."""
 
 import math
 
 import numpy as np
 import pytest
 
-from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, mill_section,
-                         mill_section_geometry, segment_angle)
+from models.templates import crushing_circuit, grinding_circuit
+from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, flowsheet_diagram,
+                         flowsheet_geometry, mill_section, mill_section_geometry, segment_angle)
 from ui.theme import COLORS
 
 DIMS = {"Dc": 0.38, "Di": 0.100, "Do": 0.152, "Du": 0.076, "h": 1.281}  # King Example 10.2
@@ -82,3 +83,59 @@ def test_mill_section_is_labelled_schematic() -> None:
     assert "Dm = 3.510 m" in texts and "Charge Jt = 35.0 %" in texts
     assert any("Schematic" in text for text in texts)
     assert fig.layout.yaxis.scaleanchor == "x"
+
+
+@pytest.fixture(scope="module")
+def grinding_drawing() -> dict:
+    """The drawing of the solved grinding circuit template."""
+    plant, positions = grinding_circuit()
+    return flowsheet_diagram(plant, plant.solve(), positions)[1]
+
+
+def test_flowsheet_has_a_box_per_unit_and_an_arrow_per_stream(grinding_drawing: dict) -> None:
+    assert [p["name"] for p in grinding_drawing["polygons"]] == ["sump", "cyclones", "ball mill"]
+    assert {a["name"] for a in grinding_drawing["arrows"]} == {
+        "fresh feed", "cyclone feed", "cyclone underflow", "cyclone overflow", "mill discharge"}
+    assert not grinding_drawing["axes"]
+
+
+def test_flowsheet_tears_dashed_and_recycles_amber(grinding_drawing: dict) -> None:
+    arrows = {a["name"]: a for a in grinding_drawing["arrows"]}
+    assert arrows["cyclone underflow"]["dash"] == "dash"
+    assert arrows["mill discharge"]["dash"] == "solid"
+    for name in ("cyclone underflow", "mill discharge", "cyclone feed"):
+        assert arrows[name]["color"] == COLORS["recycle"]
+    assert arrows["cyclone overflow"]["color"] == COLORS["product1"]
+    assert arrows["fresh feed"]["color"] == COLORS["feed"]
+
+
+def test_flowsheet_streams_are_labelled(grinding_drawing: dict) -> None:
+    texts = [label["text"] for label in grinding_drawing["labels"]]
+    overflow = next(t for t in texts if "cyclone overflow" in t)
+    assert "163.2 t/h" in overflow and "42.8 % solids" in overflow and "P80 400.4 µm" in overflow
+
+
+def test_flowsheet_arrows_stop_at_the_boxes(grinding_drawing: dict) -> None:
+    feed = next(a for a in grinding_drawing["arrows"] if a["name"] == "fresh feed")
+    assert feed["x"] == pytest.approx([0.0, 1.5]) and feed["y"] == pytest.approx([0.0, 0.0])
+
+
+def test_flowsheet_streams_between_the_same_units_are_drawn_apart() -> None:
+    plant, positions = crushing_circuit()
+    data = flowsheet_geometry(plant, plant.solve(), positions, "mm")
+    arrows = {a["name"]: a for a in data["arrows"]}
+    assert arrows["screen oversize"]["y"][0] > arrows["crusher product"]["y"][0]
+    assert "P80 11.04 mm" in next(l["text"] for l in data["labels"] if "screen undersize" in l["text"])
+
+
+def test_flowsheet_needs_every_position() -> None:
+    plant, positions = grinding_circuit()
+    del positions["ball mill"]
+    with pytest.raises(ValueError, match="no position for ball mill"):
+        flowsheet_geometry(plant, plant.solve(), positions)
+
+
+def test_dashed_arrow_is_a_dashed_line_with_a_head(grinding_drawing: dict) -> None:
+    fig = drawing_figure(grinding_drawing)
+    assert [s.line.dash for s in fig.layout.shapes if s.type == "line"] == ["dash"]
+    assert not fig.layout.xaxis.visible

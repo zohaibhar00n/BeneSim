@@ -324,3 +324,32 @@ written down so you can change it.
     against the book's 616 kW. RG-6.1 (1 %, 386.67 µm) and RG-6.2 (0.5 %, 10.80 kWh/t) have
     no book value, so they show "Reference". Home now counts 6 of 15 checks passed (plus 4
     explained and 5 reference).
+
+## P08 - flowsheet engine and the Flowsheet studio (unattended choices)
+
+97. **Mixed feeds.** A unit with two or more inlets gets a mixed feed stream "<unit> feed" of
+    its own, which the tear search may cut. King Fig. 10.1 then needs two tears (the mill
+    product and the rougher feed), as the prompt asks; King tears streams 3 and 5.
+98. **Plant balance with mills and crushers.** The prompt asks for the balance "by size, type
+    and water" and for both templates to balance below 1e-9. A mill or crusher moves solids
+    between size classes, so the balance by size adds the size change of each unit (its
+    products minus its feed); the balance of each particle type and of water has no such
+    term. Without it the circuits would show 4.6 % (grinding) and 24 % (crushing) by size.
+99. **Recycle streams.** Every stream on a loop counts as a recycle and is drawn amber in the
+    diagram (for the grinding circuit: cyclone feed, underflow and mill discharge); tear
+    streams are dashed.
+100. **Run button.** The grinding circuit takes about 0.25 s and its what-if five more solves
+     (about 1.2 s), so the page solves on Run (inside st.status, cached). The first visit
+     and Load book example solve at once; changed settings show a note until Run is pressed.
+101. **Solver inputs.** The page offers the damping (0.05 to 1) and the largest number of
+     passes (10 to 5,000); the tolerance stays at 1e-10.
+102. **Template sizes.** The grinding circuit shows sizes in µm and the crushing circuit in mm
+     (the crushing grid runs from 64 to 2.8 mm).
+103. **Diagram positions and labels.** The positions of the units are drawing choices. Two
+     streams between the same two units are drawn 0.1 units off centre on either side.
+     Labels use Plotly's line break; mixed feeds are not drawn as arrows of their own.
+104. **Check statuses.** RG-7.1 (238.4 %, 1 %) and RG-7.2 (89.4 %, 1 %) are reference values
+     without a book value, so they show "Reference". Home now counts 7 of 18 checks passed
+     (plus 4 explained and 7 reference).
+105. **Unit inputs.** The page's input ranges for the units follow the Hydrocyclone, Grinding
+     mill, Vibrating screen and Crushers pages; the sump target runs from 5 to 95 % solids.

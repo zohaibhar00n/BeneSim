@@ -11,7 +11,7 @@ direct substitution (King Eq. 10.19).
 import itertools
 import math
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import networkx as nx
@@ -58,12 +58,14 @@ class Link:
 
 @dataclass
 class Structure:
-    """The plant as a graph: loops (unit names), tear streams and the calculation order."""
+    """The plant as a graph: loops (unit names), tear streams, the calculation order and the
+    recycle streams (every stream that lies on a loop)."""
 
     graph: nx.MultiDiGraph
     loops: list[list[str]]
     tears: list[str]
     order: list[str]
+    recycles: list[str]
 
 
 @dataclass
@@ -73,9 +75,12 @@ class FlowsheetResult:
     streams: every stream by name (feeds, port streams and mixed feeds), in t/h;
     unit_feeds: the feed each unit received; unit_results: what each unit function
     returned besides its products; tears, order, loops: the structure; passes and changes:
-    the change of each pass; converged; balance_solids [size, type] and balance_water: feeds
-    plus water added minus products, in t/h; balance_error: the largest of these over the
-    total flow in (feeds plus water added); water_added_tph: water added by the units.
+    the change of each pass; converged; balance_solids [size, type]: feeds plus the size
+    change of the units (mills and crushers move solids between size classes) minus products,
+    and balance_water: feeds plus water added minus products, in t/h; balance_error: the
+    largest of these and of the solids balance of each particle type, over the total flow in
+    (feeds plus water added); water_added_tph: water added by the units; recycles: the
+    streams that lie on loops.
     """
 
     streams: dict[str, Stream]
@@ -93,6 +98,7 @@ class FlowsheetResult:
     water_added_tph: float
     products: list[str]
     feeds: list[str]
+    recycles: list[str] = field(default_factory=list)
 
 
 def _mixer(unit: str) -> tuple[str, str]:
@@ -246,7 +252,7 @@ class Flowsheet:
         rank = {name: 2 * i for i, name in enumerate(self.units)}
         rank.update({_mixer(name): 2 * i - 1 for i, name in enumerate(self.units)})
         order = [n for n in nx.lexicographical_topological_sort(cut, key=rank.get) if n in self.units]
-        return Structure(graph, loops, [k for _, _, k in tears], order)
+        return Structure(graph, loops, [k for _, _, k in tears], order, [k for _, _, k in on_loops])
 
     # ---- solving -----------------------------------------------------------------------
 
@@ -324,19 +330,31 @@ class Flowsheet:
             f"(it must fall below {tol:g}), and tear stream '{worst}' is still changing. Lower the "
             "feed rate, or set damping to 0.5.", passes, change, worst)
 
+    def _size_change(self, streams: dict[str, Stream], feeds: dict[str, Stream]) -> np.ndarray:
+        """Solids [size, type] in t/h that the units move between size classes: the sum over
+        the units of their products minus their feed (zero for units that only split)."""
+        port_names = {(l.from_unit, l.port): l.name for l in self.links}
+        change = np.zeros_like(next(iter(self.feeds.values()))[0].solids)
+        for name, unit in self.units.items():
+            change += sum(streams[port_names[(name, port)]].solids for port in unit.ports) - feeds[name].solids
+        return change
+
     def _result(self, structure: Structure, streams: dict[str, Stream], feeds: dict[str, Stream],
                 results: dict[str, dict[str, Any]], passes: int, changes: list[float]) -> FlowsheetResult:
-        """The converged result with the plant balance: feeds + water added - products."""
+        """The converged result with the plant balance: feeds + water added - products, by
+        size and type (counting the size change of mills and crushers), by type and of water."""
         fresh = [s for s, _ in self.feeds.values()]
         products = [streams[name] for name in self.products]
         added = float(sum(r.get("water_added_tph", 0.0) for r in results.values()))
         solids = sum(s.solids for s in fresh) - sum((s.solids for s in products), np.zeros_like(fresh[0].solids))
+        by_size = solids + self._size_change(streams, feeds)
         water = sum(s.water_tph for s in fresh) + added - sum(s.water_tph for s in products)
         total_in = sum(s.solids_tph + s.water_tph for s in fresh) + added
-        error = max(float(np.max(np.abs(solids))), abs(water)) / total_in if total_in > 0 else 0.0
+        largest = max(float(np.max(np.abs(by_size))), float(np.max(np.abs(solids.sum(axis=0)))), abs(water))
+        error = largest / total_in if total_in > 0 else 0.0
         return FlowsheetResult(streams, feeds, results, structure.tears, structure.order, structure.loops,
-                               passes, changes, True, solids, float(water), error, added, self.products,
-                               list(self.feeds))
+                               passes, changes, True, by_size, float(water), error, added, self.products,
+                               list(self.feeds), structure.recycles)
 
 
 def _smallest_tear_set(graph: nx.MultiDiGraph, on_loops: list[tuple]) -> tuple[tuple, ...]:

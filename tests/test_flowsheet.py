@@ -172,3 +172,34 @@ def test_stream_table() -> None:
     row = table.set_index("Stream").loc["final concentrate"]
     assert row["Solids by mass (%)"] == pytest.approx(60.0)
     assert row["P80 (um)"] == pytest.approx(fresh().d80)
+
+
+def test_recycle_streams_are_the_streams_on_loops() -> None:
+    result = fig_10_1().solve()
+    assert set(result.recycles) == {"mill feed", "mill product", "classifier coarse", "rougher feed",
+                                    "rougher tailing", "rougher concentrate", "scavenger concentrate",
+                                    "cleaner tailing", "regrind product"}
+    assert set(result.tears) <= set(result.recycles)
+
+
+def finer(feed: Stream) -> Stream:
+    """A stand-in mill: moves half of each class but the last one class finer."""
+    moved = 0.5 * feed.solids[:-1]
+    solids = feed.solids.copy()
+    solids[:-1] -= moved
+    solids[1:] += moved
+    return Stream(feed.grid, feed.types, solids, feed.water_tph)
+
+
+def test_balance_counts_the_size_change_of_a_mill() -> None:
+    plant = Flowsheet()
+    plant.add_unit("mill", finer)
+    plant.add_unit("classifier", splitter, {"fraction": 0.5}, ("coarse", "fine"))
+    plant.add_feed("fresh feed", fresh(), "mill")
+    plant.connect("mill", "product", "classifier")
+    plant.connect("classifier", "coarse", "mill")
+    plant.add_product("fine", "classifier", "fine")
+    result = plant.solve()
+    assert tph(result, "fine") == pytest.approx(100.0)
+    assert result.balance_error < 1e-9
+    assert not np.allclose(result.streams["fine"].solids, fresh().solids)  # the sizes did change

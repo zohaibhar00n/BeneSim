@@ -28,6 +28,7 @@ from models.settling import (size_for_velocity, sphericity, terminal_velocity,
                              terminal_velocity_nonspherical, volume_diameter)
 from models.sizes import TABLE_2_1, SizeGrid, fit_model, read_size_csv
 from models.stream import Stream
+from models.templates import solve_template, summary
 from models.units import FOOT_M, INCH_MM, LB_FT3_KG_M3, SHORT_TON_T
 
 PASS = "Pass"
@@ -368,4 +369,29 @@ register(Check(
          "mixed feed of the rougher, which lies on both rougher loops). With splitters for the "
          "units and 100 t/h of fresh feed, the rougher feed is 129.870 t/h.",
     compute=_fig_10_1_tears,
+))
+
+
+def _circulating_load(key: str) -> float:
+    """Circulating load in % of template `key` with its default settings."""
+    return summary(key, solve_template(key))["circulating_load_pct"]
+
+
+register(Check(
+    id="RG-7.1", title="Grinding circuit (Geco)", source="King Examples 10.2-10.4", page="",
+    quantity="Circulating load, cyclone underflow over fresh feed", unit="%", book_value=None,
+    expected=238.4, tolerance=0.01,
+    note="Reference value computed for this project: 163.2 t/h of an assumed fresh feed, the "
+         "three Plitt cyclones of Example 10.2 (ore 3,500 kg/m3) and the ball mill of Fig. 10.12 "
+         "(616 kW, one mixer). King Example 10.4 reports about 160 t/h of overflow and 294.5 t/h "
+         "of underflow for the real plant, which also has a rod mill and an untabulated feed.",
+    compute=lambda: _circulating_load("grinding"),
+))
+register(Check(
+    id="RG-7.2", title="Crushing circuit (screen and cone crusher)", source="King Sec. 10.3", page="",
+    quantity="Circulating load, screen oversize over fresh feed", unit="%", book_value=None,
+    expected=89.4, tolerance=0.01,
+    note="Reference value computed for this project: 150 t/h of the cone crusher test feed on a "
+         "Karra screen (16 mm aperture, 2.4 m x 6.0 m) closed with the cone crusher of Prompt 6.",
+    compute=lambda: _circulating_load("crushing"),
 ))

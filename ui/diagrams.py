@@ -1,4 +1,4 @@
-"""Equipment drawings to scale, made of Plotly shapes.
+"""Equipment drawings to scale and flowsheet diagrams, made of Plotly shapes.
 
 A drawing function returns (fig, data) like ui/charts.py, and the page shows it with
 charts.show_chart. `data` is a plain description (kind "drawing": polygons, lines,
@@ -13,6 +13,8 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy.optimize import brentq
 
+from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
+from models.stream import Stream
 from ui.charts import base_layout
 from ui.format import fmt, fmt_pct
 from ui.theme import COLORS
@@ -21,6 +23,13 @@ PIPE = 0.25  # overflow pipe above the roof, and half the inlet pipe, in cyclone
 ARROW = 0.6  # arrow length in cyclone diameters
 DRAWING_HEIGHT = 560  # px
 CIRCLE_POINTS = 181  # points on a drawn circle or arc
+HEAD = 0.1  # share of a dashed arrow drawn solid under its head
+BOX = (1.0, 0.5)  # width and height of a unit box in a flowsheet, in drawing units
+PAIR_OFFSET = 0.1  # two streams between the same two units are drawn this far off centre
+LABEL_GAP = 0.1  # stream label distance from its arrow
+FLOWSHEET_MARGIN = (1.3, 0.8)  # space around the units for the labels
+FLOWSHEET_HEIGHT = 460  # px
+SIZE_UNITS: dict[str, float] = {"um": 1.0, "mm": 1000.0}
 
 
 def _polygon(name: str, x: list[float], y: list[float], fill: str = "equipment") -> dict[str, Any]:
@@ -142,18 +151,31 @@ def drawing_figure(data: Mapping[str, Any]) -> go.Figure:
         fig.add_shape(type="line", x0=line["x"][0], y0=line["y"][0], x1=line["x"][1], y1=line["y"][1],
                       line={"color": line["color"], "dash": line["dash"], "width": 1.5})
     for arrow in data["arrows"]:
-        fig.add_annotation(x=arrow["x"][1], y=arrow["y"][1], ax=arrow["x"][0], ay=arrow["y"][0],
-                           xref="x", yref="y", axref="x", ayref="y", text="", showarrow=True,
-                           arrowhead=2, arrowsize=1.2, arrowwidth=2.5, arrowcolor=arrow["color"])
+        _add_arrow(fig, arrow)
     for label in data["labels"]:
         fig.add_annotation(x=label["x"], y=label["y"], text=label["text"], showarrow=False,
-                           xanchor=label["align"], yanchor="middle")
+                           xanchor=label["align"], yanchor=label.get("valign", "middle"))
     fig.update_layout(**base_layout(hovermode=False))
-    fig.update_layout(title_text=data["title"], showlegend=False, height=DRAWING_HEIGHT)
-    fig.update_xaxes(title_text=data["x_title"], range=data["x_range"], showgrid=False)
+    fig.update_layout(title_text=data["title"], showlegend=False,
+                      height=data.get("height", DRAWING_HEIGHT))
+    axes = data.get("axes", True)
+    fig.update_xaxes(title_text=data["x_title"], range=data["x_range"], showgrid=False, visible=axes)
     fig.update_yaxes(title_text=data["y_title"], range=data["y_range"], scaleanchor="x", scaleratio=1,
-                     showgrid=False)
+                     showgrid=False, visible=axes)
     return fig
+
+
+def _add_arrow(fig: go.Figure, arrow: Mapping[str, Any]) -> None:
+    """An arrow from (x[0], y[0]) to (x[1], y[1]); a dashed arrow is a dashed line with a
+    solid head."""
+    (x0, x1), (y0, y1) = arrow["x"], arrow["y"]
+    if arrow.get("dash", "solid") != "solid":
+        fig.add_shape(type="line", x0=x0, y0=y0, x1=x1, y1=y1,
+                      line={"color": arrow["color"], "dash": arrow["dash"], "width": 2.5})
+        x0, y0 = x1 - HEAD * (x1 - x0), y1 - HEAD * (y1 - y0)
+    fig.add_annotation(x=x1, y=y1, ax=x0, ay=y0, xref="x", yref="y", axref="x", ayref="y", text="",
+                       showarrow=True, arrowhead=2, arrowsize=1.2, arrowwidth=2.5,
+                       arrowcolor=arrow["color"])
 
 
 def cyclone_drawing(Dc: float, Di: float, Do: float, Du: float, h: float) -> tuple[go.Figure, dict[str, Any]]:
@@ -161,4 +183,106 @@ def cyclone_drawing(Dc: float, Di: float, Do: float, Du: float, h: float) -> tup
     spigot, vortex finder and inlet, each labelled with its size; overflow arrow up,
     underflow arrow down. Returns (fig, data) like ui/charts.py."""
     data = cyclone_geometry(Dc, Di, Do, Du, h)
+    return drawing_figure(data), data
+
+
+Point = tuple[float, float]
+
+
+def stream_label(name: str, stream: Stream, size_unit: str = "um") -> str:
+    """A stream's label: its name, then solids in t/h, % solids by mass and P80 in
+    `size_unit` ("um" or "mm")."""
+    p80 = p80_um(stream) / SIZE_UNITS[size_unit]
+    return (f"{name}<br>{fmt(stream.solids_tph, 't/h')} · "
+            f"{fmt_pct(stream.percent_solids / 100.0)} solids<br>P80 {fmt(p80, size_unit)}")
+
+
+def _box_edge(centre: Point, towards: Point) -> Point:
+    """Where the line from a unit box's centre towards a point leaves the box."""
+    dx, dy = towards[0] - centre[0], towards[1] - centre[1]
+    limits = [half / abs(d) for half, d in ((BOX[0] / 2.0, dx), (BOX[1] / 2.0, dy)) if d]
+    t = min([1.0, *limits])
+    return centre[0] + t * dx, centre[1] + t * dy
+
+
+def _stream_ends(flowsheet: Flowsheet, positions: Mapping[str, Point]) -> list[tuple[str, str, str]]:
+    """Every stream as (name, from, to): positions keys of units, feeds and products."""
+    ends = [(name, name, to) for name, (_, to) in flowsheet.feeds.items()]
+    return ends + [(l.name, l.from_unit, l.to_unit or l.name) for l in flowsheet.links]
+
+
+def _arrow_and_label(name: str, start: str, end: str, flowsheet: Flowsheet,
+                     positions: Mapping[str, Point], paired: bool) -> tuple[list, list, Point, Point]:
+    """Arrow coordinates (x, y) of one stream, clipped at the unit boxes and moved off centre
+    when another stream joins the same units, with its label point and the label's side."""
+    (x0, y0), (x1, y1) = positions[start], positions[end]
+    length = math.hypot(x1 - x0, y1 - y0)
+    if length == 0:
+        raise ValueError(f"Stream '{name}' starts and ends at the same drawing position.")
+    normal = (-(y1 - y0) / length, (x1 - x0) / length)  # to the left of the flow
+    shift = PAIR_OFFSET if paired else 0.0
+    a = (x0 + shift * normal[0], y0 + shift * normal[1])
+    b = (x1 + shift * normal[0], y1 + shift * normal[1])
+    a2 = _box_edge(a, b) if start in flowsheet.units else a
+    b2 = _box_edge(b, a) if end in flowsheet.units else b
+    middle = ((a2[0] + b2[0]) / 2.0 + LABEL_GAP * normal[0], (a2[1] + b2[1]) / 2.0 + LABEL_GAP * normal[1])
+    return [a2[0], b2[0]], [a2[1], b2[1]], middle, normal
+
+
+def _stream_colour(name: str, result: FlowsheetResult) -> str:
+    """Recycles amber, plant products in the product colours in turn, other streams slate."""
+    if name in result.recycles:
+        return COLORS["recycle"]
+    if name in result.products:
+        return COLORS[f"product{result.products.index(name) % 3 + 1}"]
+    return COLORS["feed"]
+
+
+def _side(normal: Point) -> tuple[str, str]:
+    """Horizontal and vertical anchor of a label on the `normal` side of its arrow."""
+    align = "left" if normal[0] > 0.3 else "right" if normal[0] < -0.3 else "center"
+    valign = "bottom" if normal[1] > 0.3 else "top" if normal[1] < -0.3 else "middle"
+    return align, valign
+
+
+def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
+                       size_unit: str = "um", title: str = "Flowsheet") -> dict[str, Any]:
+    """The plain drawing of a solved flowsheet: a box per unit at its position, and an arrow
+    per stream labelled with t/h, % solids and P80 (in `size_unit`, "um" or "mm"); tear
+    streams dashed, recycle streams amber. `positions` gives (x, y) for every unit, feed
+    and product."""
+    ends = _stream_ends(flowsheet, positions)
+    missing = sorted({n for _, a, b in ends for n in (a, b)} - set(positions))
+    if missing:
+        raise ValueError(f"The flowsheet drawing has no position for {', '.join(missing)}.")
+    if size_unit not in SIZE_UNITS:
+        raise ValueError(f"Size unit must be one of {', '.join(SIZE_UNITS)}; got '{size_unit}'.")
+    pairs = {(a, b) for _, a, b in ends}
+    polygons, labels, arrows = [], [], []
+    for unit in flowsheet.units:
+        x, y = positions[unit]
+        w, h = BOX[0] / 2.0, BOX[1] / 2.0
+        polygons.append(_polygon(unit, [x - w, x + w, x + w, x - w, x - w], [y - h, y - h, y + h, y + h, y - h]))
+        labels.append(_label(x, y, unit, "center"))
+    for name, start, end in ends:
+        xs, ys, middle, normal = _arrow_and_label(name, start, end, flowsheet, positions, (end, start) in pairs)
+        arrows.append({"name": name, "x": xs, "y": ys, "color": _stream_colour(name, result),
+                       "dash": "dash" if name in result.tears else "solid"})
+        align, valign = _side(normal)
+        labels.append({**_label(*middle, stream_label(name, result.streams[name], size_unit), align),
+                       "valign": valign})
+    xs, ys = [p[0] for p in positions.values()], [p[1] for p in positions.values()]
+    return {"kind": "drawing", "title": title, "x_title": "", "y_title": "", "axes": False,
+            "height": FLOWSHEET_HEIGHT,
+            "x_range": [min(xs) - FLOWSHEET_MARGIN[0], max(xs) + FLOWSHEET_MARGIN[0]],
+            "y_range": [min(ys) - FLOWSHEET_MARGIN[1], max(ys) + FLOWSHEET_MARGIN[1]],
+            "polygons": polygons, "lines": [], "arrows": arrows, "labels": labels}
+
+
+def flowsheet_diagram(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
+                      size_unit: str = "um", title: str = "Flowsheet") -> tuple[go.Figure, dict[str, Any]]:
+    """A solved flowsheet: unit boxes at their positions and stream arrows labelled with t/h,
+    % solids and P80; tear streams dashed, recycles in the accent colour (amber). Returns
+    (fig, data) like ui/charts.py."""
+    data = flowsheet_geometry(flowsheet, result, positions, size_unit, title)
     return drawing_figure(data), data

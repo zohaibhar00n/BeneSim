@@ -10,8 +10,9 @@
 | P05 | done | 2026-11-18 | 287 passed | Partition curves and the Plitt hydrocyclone (models/cyclone.py), King Fig. 10.8 data and book feed, cyclone drawing to scale (ui/diagrams.py), Hydrocyclone page (Plitt and simple modes), checks EX-4.5 and EX-10.2 |
 | P06 | done | 2026-11-18 | 365 passed | Breakage function and matrix (models/breakage.py), jaw/gyratory and cone crusher models (models/crusher.py), King Table 5.3 data, passing_at in models/sizes.py, example feeds in the feed editor, Crushers page, checks EX-5.2, RG-5.1 and RG-5.2 |
 | P07 | done | 2026-11-18 | 448 passed | Mill power: critical speed, simple model (Eq. 5.65, King Fig. 5.24 data) and Morrell model (models/mill.py), energy laws and Bond's law, ball-mill product (perfectly mixed mills, Herbst-Fuerstenau rates, unconfirmed), schematic mill section (ui/diagrams.py), Grinding mill page with three tools, checks T-10.3, RG-6.1 and RG-6.2 |
+| P08 | done | 2026-11-20 | 500 passed | Flowsheet engine (models/flowsheet.py: sequential modular method, smallest tear set, direct substitution with damping, plant balance), splitter and sump, grinding and crushing circuit templates (models/templates.py), flowsheet diagram (ui/diagrams.py), Flowsheet studio page, checks FIG-10.1, RG-7.1 and RG-7.2; Gate A (docs/GATE_A.md) |
 
-Last test run (P07): `448 passed in 68.11s`
+Last test run (P08): `500 passed in 76.48s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -68,6 +69,15 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   has no work index; a work index per short ton is converted with 1.1023. The other unattended
   choices are in docs/QUESTIONS.md, items 79-96. Home now counts 6 of 15 checks passed (plus 4
   explained and 5 reference).
+- P08: the plant balance by size counts the size change of mills and crushers (their products
+  minus their feed), so both closed circuits balance below 1e-9 (docs/QUESTIONS.md, item 98).
+- P08: the grinding circuit's fresh feed (163.2 t/h at 80 % solids, its size distribution) is an
+  assumption, not from the book; the page says so. RG-7.1 (238.4 %) and RG-7.2 (89.4 %) are
+  reference values; King Example 10.4 reports about 160 t/h of overflow and 294.5 t/h of underflow
+  for the real plant. Home now counts 7 of 18 checks passed (plus 4 explained and 7 reference).
+- P08: the other unattended choices (Run button, recycle colours, diagram layout, input ranges)
+  are in docs/QUESTIONS.md, items 97-105.
+
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
 **Load book example** at any time to get it back. Edit the table, switch to mass retained,
@@ -124,3 +134,12 @@ P80 386.7 µm; press **Take it from Mill power** to use the Mill power result, o
 (P80 373.3 µm). **Bond energy** gives 10.80 kWh/t and 1,080 kW for Wi 12 kWh/t, F80 10,000 µm
 and P80 100 µm, with the Kick, Bond and Rittinger laws meeting at that point; the Book check
 tab of each tool shows T-10.3, RG-6.1 or RG-6.2.
+
+## P08 - how to try the Flowsheet studio
+Open the app and choose **Plant > Flowsheet studio**. The Geco grinding circuit is solved at
+once: 163.2 t/h of product, a circulating load of 238.5 %, product P80 400.4 µm, 103 passes and a
+balance error near 1e-10. The Charts tab shows the flowsheet (the dashed arrow is the tear
+stream, amber arrows the recycle loop), the size curves, the change at each pass and the what-if
+of circulating load and P80 against the fresh feed rate. Open a unit's expander, change a value
+(for example 3 mixers in the ball mill) and press **Run**; switch **Template** to the crushing
+circuit (CL 89.4 %, P80 11.04 mm) and try a 12 mm aperture (CL 144.4 %).

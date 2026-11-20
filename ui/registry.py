@@ -60,6 +60,9 @@ PAGES: list[PageInfo] = [
              chapter=5),
     PageInfo("app_pages/grinding.py", "Grinding mill", ":material/settings:", "Comminution",
              summary="Mill power, ball-mill product and Bond energy.", chapter=5),
+    PageInfo("app_pages/flowsheet.py", "Flowsheet studio", ":material/account_tree:", "Plant",
+             summary="Solve whole circuits with recycle streams: grinding and crushing templates.",
+             chapter=10),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]
