@@ -13,8 +13,9 @@ import numpy as np
 import plotly.graph_objects as go
 from scipy.optimize import brentq
 
-from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
+from models.flowsheet import Flowsheet, FlowsheetResult, Unit, p80_um
 from models.stream import Stream
+from models.unit_library import LIBRARY
 from ui.charts import base_layout
 from ui.format import fmt, fmt_pct
 from ui.theme import COLORS
@@ -30,6 +31,15 @@ LABEL_GAP = 0.1  # stream label distance from its arrow
 FLOWSHEET_MARGIN = (1.3, 0.8)  # space around the units for the labels
 FLOWSHEET_HEIGHT = 460  # px
 SIZE_UNITS: dict[str, float] = {"um": 1.0, "mm": 1000.0}
+SYMBOL = (0.4, 0.16, 0.07)  # half width, half height and rise of a unit symbol in its box
+NAME_DROP = 0.17  # unit name below the box centre
+ROUND = 0.05  # corner radius of the rounded rectangle
+BANK_CELLS = 4  # squares drawn for a flotation bank
+MARKER_SIZE = 22  # px of the invisible selection markers
+# Symbol of each unit type of models/unit_library.py; other types get a rounded rectangle.
+SYMBOLS: dict[str, str] = {"sump": "sump", "cyclone_plitt": "cyclone", "cyclone_simple": "cyclone",
+                           "ball_mill": "mill", "screen": "screen", "jaw_crusher": "crusher",
+                           "cone_crusher": "crusher", "flotation_bank": "flotation"}
 
 
 def _polygon(name: str, x: list[float], y: list[float], fill: str = "equipment") -> dict[str, Any]:
@@ -147,6 +157,9 @@ def drawing_figure(data: Mapping[str, Any]) -> go.Figure:
     for shape in data["polygons"]:
         fig.add_shape(type="path", path=_path(shape["x"], shape["y"]), fillcolor=shape["fill"],
                       line={"color": shape["line"], "width": 2})
+    for stroke in data.get("strokes", []):
+        fig.add_shape(type="path", path=_path(stroke["x"], stroke["y"])[:-2],
+                      line={"color": stroke["color"], "width": 1.5})
     for line in data["lines"]:
         fig.add_shape(type="line", x0=line["x"][0], y0=line["y"][0], x1=line["x"][1], y1=line["y"][1],
                       line={"color": line["color"], "dash": line["dash"], "width": 1.5})
@@ -263,14 +276,76 @@ def _side(normal: Point) -> tuple[str, str]:
     return align, valign
 
 
+def symbol_kind(unit: Unit) -> str:
+    """The symbol of a unit: that of its unit-library type (found by its function), else "box"."""
+    key = next((k for k, t in LIBRARY.items() if t.function is unit.function), "")
+    return SYMBOLS.get(key, "box")
+
+
+def _closed(points: list[Point]) -> tuple[list[float], list[float]]:
+    """x and y of a closed outline through `points`."""
+    points = [*points, points[0]]
+    return [p[0] for p in points], [p[1] for p in points]
+
+
+def _rounded(cx: float, cy: float, a: float, b: float) -> list[Point]:
+    """Outline points of a rectangle of half sizes a and b with rounded corners."""
+    corners = ((a - ROUND, b - ROUND, 0.0), (-a + ROUND, b - ROUND, 90.0), (-a + ROUND, -b + ROUND, 180.0),
+               (a - ROUND, -b + ROUND, 270.0))
+    return [(cx + x + ROUND * math.cos(math.radians(start + d)), cy + y + ROUND * math.sin(math.radians(start + d)))
+            for x, y, start in corners for d in (0.0, 30.0, 60.0, 90.0)]
+
+
+def _bank(cx: float, cy: float, a: float, b: float) -> tuple[list[Point], list[list[Point]]]:
+    """A row of BANK_CELLS small squares: the outline of the row and the walls between the cells."""
+    side = min(2.0 * b, 2.0 * a / BANK_CELLS)
+    left, right, half = cx - BANK_CELLS * side / 2.0, cx + BANK_CELLS * side / 2.0, side / 2.0
+    walls = [[(left + i * side, cy + half), (left + i * side, cy - half)] for i in range(1, BANK_CELLS)]
+    return [(left, cy + half), (right, cy + half), (right, cy - half), (left, cy - half)], walls
+
+
+def unit_symbol_shape(kind: str, cx: float, cy: float) -> tuple[list[Point], list[list[Point]]]:
+    """The outline and the inner strokes of a unit symbol centred at (cx, cy): sump trapezoid;
+    hydrocyclone inverted triangle under a short rectangle; mill circle with its axis; screen
+    slanted parallelogram; crusher inverted trapezoid with a V; flotation bank a row of small
+    squares; anything else ("box") a rounded rectangle."""
+    a, b, _ = SYMBOL
+    if kind == "sump":
+        return [(cx - 0.6 * a, cy + b), (cx + 0.6 * a, cy + b), (cx + a, cy - b), (cx - a, cy - b)], []
+    if kind == "cyclone":
+        r, neck = 0.55 * a, cy + 0.4 * b
+        return ([(cx - r, cy + b), (cx + r, cy + b), (cx + r, neck), (cx, cy - b), (cx - r, neck)],
+                [[(cx - r, neck), (cx + r, neck)]])
+    if kind == "mill":
+        circle = [(cx + b * math.cos(t), cy + b * math.sin(t)) for t in np.linspace(0.0, 2.0 * math.pi, 37)[:-1]]
+        return circle, [[(cx - 1.6 * b, cy), (cx + 1.6 * b, cy)]]
+    if kind == "screen":
+        return [(cx - a, cy + b), (cx + a, cy - 0.4 * b), (cx + a, cy - b), (cx - a, cy + 0.4 * b)], []
+    if kind == "crusher":
+        return ([(cx - 0.7 * a, cy + b), (cx + 0.7 * a, cy + b), (cx + 0.3 * a, cy - b), (cx - 0.3 * a, cy - b)],
+                [[(cx - 0.45 * a, cy + b), (cx, cy - 0.5 * b), (cx + 0.45 * a, cy + b)]])
+    if kind == "flotation":
+        return _bank(cx, cy, a, b)
+    return _rounded(cx, cy, a, b), []
+
+
+def _unit_parts(name: str, unit: Unit, centre: Point) -> tuple[dict[str, Any], list[dict[str, Any]], dict[str, Any]]:
+    """The symbol outline (a polygon), its strokes and the name label of one unit."""
+    x, y = centre
+    outline, strokes = unit_symbol_shape(symbol_kind(unit), x, y + SYMBOL[2])
+    lines = [{"x": [p[0] for p in s], "y": [p[1] for p in s], "color": COLORS["feed"]} for s in strokes]
+    return _polygon(name, *_closed(outline)), lines, _label(x, y - NAME_DROP, name, "center")
+
+
 def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
                        size_unit: str = "um", title: str = "Flowsheet",
                        routes: Routes | None = None) -> dict[str, Any]:
-    """The plain drawing of a solved flowsheet: a box per unit at its position, and an arrow
-    per stream labelled with t/h, % solids and P80 (in `size_unit`, "um" or "mm"); tear
-    streams dashed, recycle streams amber. `positions` gives (x, y) for every unit, feed
-    and product; `routes` gives waypoints for streams drawn round the units (stream name ->
-    points between its two ends, models/builder.layout)."""
+    """The plain drawing of a solved flowsheet: a symbol per unit at its position with its name
+    under it, and an arrow per stream labelled with t/h, % solids and P80 (in `size_unit`, "um"
+    or "mm"); tear streams dashed, recycle streams amber. `positions` gives (x, y) for every
+    unit, feed and product; `routes` gives waypoints for streams drawn round the units (stream
+    name -> points between its two ends, models/builder.layout). "points" holds the centre of
+    every unit and the middle of every stream ({"kind", "name", "x", "y"}) for selections."""
     routes = routes or {}
     ends = _stream_ends(flowsheet, positions)
     missing = sorted({n for _, a, b in ends for n in (a, b)} - set(positions))
@@ -279,12 +354,13 @@ def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions:
     if size_unit not in SIZE_UNITS:
         raise ValueError(f"Size unit must be one of {', '.join(SIZE_UNITS)}; got '{size_unit}'.")
     pairs = {(a, b) for _, a, b in ends}
-    polygons, labels, arrows = [], [], []
-    for unit in flowsheet.units:
-        x, y = positions[unit]
-        w, h = BOX[0] / 2.0, BOX[1] / 2.0
-        polygons.append(_polygon(unit, [x - w, x + w, x + w, x - w, x - w], [y - h, y - h, y + h, y + h, y - h]))
-        labels.append(_label(x, y, unit, "center"))
+    polygons, strokes, labels, arrows, marks = [], [], [], [], []
+    for name, unit in flowsheet.units.items():
+        polygon, lines, label = _unit_parts(name, unit, positions[name])
+        polygons.append(polygon)
+        strokes += lines
+        labels.append(label)
+        marks.append({"kind": "unit", "name": name, "x": positions[name][0], "y": positions[name][1]})
     for name, start, end in ends:
         if name in routes:
             xs, ys, middle, normal = _routed_arrow(start, end, list(routes[name]), positions)
@@ -296,20 +372,38 @@ def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions:
         align, valign = _side(normal)
         labels.append({**_label(*middle, stream_label(name, result.streams[name], size_unit), align),
                        "valign": valign})
+        marks.append({"kind": "stream", "name": name, "x": middle[0] - LABEL_GAP * normal[0],
+                      "y": middle[1] - LABEL_GAP * normal[1]})
     points = [*positions.values(), *(p for route in routes.values() for p in route)]
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     return {"kind": "drawing", "title": title, "x_title": "", "y_title": "", "axes": False,
             "height": FLOWSHEET_HEIGHT,
             "x_range": [min(xs) - FLOWSHEET_MARGIN[0], max(xs) + FLOWSHEET_MARGIN[0]],
             "y_range": [min(ys) - FLOWSHEET_MARGIN[1], max(ys) + FLOWSHEET_MARGIN[1]],
-            "polygons": polygons, "lines": [], "arrows": arrows, "labels": labels}
+            "polygons": polygons, "strokes": strokes, "lines": [], "arrows": arrows, "labels": labels,
+            "points": marks}
+
+
+def _hover(mark: Mapping[str, Any], result: FlowsheetResult) -> str:
+    """Hover text of a selection point: the stream with its solids, or the unit."""
+    if mark["kind"] == "stream":
+        return f"{mark['name']}: {fmt(result.streams[mark['name']].solids_tph, 't/h')} (click to inspect)"
+    return f"Unit {mark['name']} (click to inspect its feed)"
 
 
 def flowsheet_diagram(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
                       size_unit: str = "um", title: str = "Flowsheet",
                       routes: Routes | None = None) -> tuple[go.Figure, dict[str, Any]]:
-    """A solved flowsheet: unit boxes at their positions and stream arrows labelled with t/h,
-    % solids and P80; tear streams dashed, recycles in the accent colour (amber); `routes`
-    as in flowsheet_geometry. Returns (fig, data) like ui/charts.py."""
+    """A solved flowsheet: unit symbols at their positions and stream arrows labelled with t/h,
+    % solids and P80; tear streams dashed, recycles in the accent colour (amber); `routes` as
+    in flowsheet_geometry. Invisible markers at every unit and stream middle carry customdata
+    [kind, name] for click selections. Returns (fig, data) like ui/charts.py."""
     data = flowsheet_geometry(flowsheet, result, positions, size_unit, title, routes)
-    return drawing_figure(data), data
+    fig = drawing_figure(data)
+    marks = data["points"]
+    fig.add_scatter(x=[m["x"] for m in marks], y=[m["y"] for m in marks], mode="markers", showlegend=False,
+                    marker={"size": MARKER_SIZE, "opacity": 0, "color": COLORS["feed"]},
+                    customdata=[[m["kind"], m["name"]] for m in marks],
+                    hovertext=[_hover(m, result) for m in marks], hoverinfo="text", name="Select")
+    fig.update_layout(hovermode="closest", clickmode="event+select")
+    return fig, data

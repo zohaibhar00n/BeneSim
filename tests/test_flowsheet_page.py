@@ -1,5 +1,6 @@
 """The Flowsheet studio page with its examples loaded (the grinding and crushing circuit
-templates), in AppTest."""
+templates), in AppTest. Since Prompt 14 the cards sit on the Overview tab of the plant
+dashboard, with the specific energy, and the passes in the status footer."""
 
 from pathlib import Path
 
@@ -7,8 +8,10 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 PAGE = Path(__file__).resolve().parent.parent / "app_pages" / "flowsheet.py"
-GRINDING_CARDS = ["163.2 t/h", "238.5 %", "400.4 µm", "103"]
-CRUSHING_CARDS = ["150.0 t/h", "89.4 %", "11.04 mm", "19"]
+GRINDING_CARDS = ["163.2 t/h", "238.5 %", "400.4 µm", "3.775 kWh/t"]
+CRUSHING_CARDS = ["150.0 t/h", "89.4 %", "11.04 mm"]
+RESULT_TABS = ["Overview", "Diagram", "Sankey", "Streams", "Water balance", "Convergence", "Equations",
+               "Model notes", "Book check"]
 
 
 @pytest.fixture(scope="module")
@@ -20,9 +23,25 @@ def at() -> AppTest:
     return app
 
 
-def cards(app: AppTest) -> list[str]:
-    """The values on the first four result cards."""
-    return [m.value for m in app.metric][:4]
+def tab(app: AppTest, name: str):
+    """The Templates or Builder tab."""
+    return next(t for t in app.tabs if t.label.endswith(name))
+
+
+def overview_metrics(app: AppTest, name: str = "Templates") -> list:
+    """The cards of the Overview results tab of the Templates (or Builder) tab."""
+    overview = [t for t in tab(app, name).tabs if t.label.endswith("Overview")]
+    return list(overview[0].metric) if overview else []
+
+
+def cards(app: AppTest, n: int = 4) -> list[str]:
+    """The values on the first `n` result cards of the Templates tab."""
+    return [m.value for m in overview_metrics(app)][:n]
+
+
+def footer(app: AppTest, name: str = "Templates") -> str:
+    """The status footer of the Templates (or Builder) tab."""
+    return next(c.value for c in tab(app, name).caption if c.value.startswith("Model:"))
 
 
 def template(app: AppTest, name: str) -> AppTest:
@@ -41,9 +60,10 @@ def report_item(app: AppTest) -> dict:
 def test_grinding_example(at: AppTest) -> None:
     template(at, "grinding")
     assert cards(at) == GRINDING_CARDS
-    assert [m.label for m in at.metric] == ["Product", "Circulating load", "Product P80", "Passes",
-                                            "Balance error"]
-    assert float(at.metric[4].value) < 1e-9
+    assert [m.label for m in overview_metrics(at)] == ["Product", "Circulating load", "Product P80",
+                                                       "Specific energy", "Balance error"]
+    assert float(overview_metrics(at)[4].value) < 1e-9
+    assert "103 passes" in footer(at)
     assert "is an assumption" in at.info[0].value  # the page says the fresh feed is assumed
     assert not at.error and not at.warning
 
@@ -69,7 +89,8 @@ def test_report_has_the_charts_and_tables(at: AppTest) -> None:
 
 
 def test_crushing_example(at: AppTest) -> None:
-    assert cards(template(at, "crushing")) == CRUSHING_CARDS
+    assert cards(template(at, "crushing"), 3) == CRUSHING_CARDS
+    assert "19 passes" in footer(at)
     item = report_item(at)
     assert item["charts"][0]["arrows"][1]["dash"] == "dash"  # the screen oversize is torn
     assert item["tables"]["Streams"]["columns"][-1] == "P80 (mm)"
@@ -77,7 +98,7 @@ def test_crushing_example(at: AppTest) -> None:
 
 def test_changed_settings_wait_for_run(at: AppTest) -> None:
     template(at, "crushing").number_input(key="flowsheet_crushing_screen_aperture_mm").set_value(12.0).run()
-    assert cards(at) == CRUSHING_CARDS
+    assert cards(at, 3) == CRUSHING_CARDS
     assert "press Run" in at.info[0].value
     at.button(key="flowsheet_run").click().run()
     assert cards(at)[1] == "144.4 %"
@@ -88,7 +109,7 @@ def test_changed_settings_wait_for_run(at: AppTest) -> None:
 def test_no_convergence_shows_a_plain_error(at: AppTest) -> None:
     template(at, "grinding").number_input(key="flowsheet_max_passes").set_value(10).run()
     at.button(key="flowsheet_run").click().run()
-    assert not at.exception and not at.metric
+    assert not at.exception and not overview_metrics(at)
     assert "did not settle after 10 passes" in at.error[0].value
     assert "damping to 0.5" in at.error[0].value
 
@@ -102,22 +123,27 @@ def test_book_check_tab(at: AppTest) -> None:
 
 
 def test_fig_10_1_template(at: AppTest) -> None:
-    assert cards(template(at, "fig_10_1")) == ["27.27 t/h", "150.0 %", "630.0 µm", "46"]
+    assert cards(template(at, "fig_10_1"), 3) == ["27.27 t/h", "150.0 %", "630.0 µm"]
+    assert "46 passes" in footer(at)
     diagram = report_item(at)["charts"][0]
     assert any(len(a["x"]) == 4 for a in diagram["arrows"])  # recycles routed underneath
 
 
 def test_flotation_template(at: AppTest) -> None:
     template(at, "flotation_circuit")
-    assert [m.label for m in at.metric][:5] == ["Concentrate", "Cu grade", "Cu recovery", "Recycle", "Passes"]
-    assert cards(at) == ["8.429 t/h", "11.09 %", "90.0 %", "0.7063 t/h"]
+    assert [m.label for m in overview_metrics(at)] == ["Concentrate", "Circulating load", "Cu grade", "Cu recovery",
+                                                       "Balance error"]
+    assert cards(at) == ["8.429 t/h", "0.7 %", "11.09 %", "90.0 %"]
+    assert "12 passes" in footer(at)
+    recycle = next(r["value"] for r in report_item(at)["results"] if r["name"] == "Recycle")
+    assert f"{recycle:.4g}" == "0.7063"
     assert any("cleaner raises recovery but not grade" in i.value for i in at.info)
     assert not at.error and not at.warning
 
 
 def builder_cards(app: AppTest) -> list[str]:
-    """The values of the builder's cards (after the Templates tab's five)."""
-    return [m.value for m in app.metric][5:]
+    """The values of the builder's cards."""
+    return [m.value for m in overview_metrics(app, "Builder")]
 
 
 def test_builder_example_checks_and_solves(at: AppTest) -> None:
@@ -127,8 +153,8 @@ def test_builder_example_checks_and_solves(at: AppTest) -> None:
     assert any(i.value.startswith("No problems found: 6 units") for i in at.info)
     at.button(key="flowsheet_builder_solve").click().run()
     assert not at.exception
-    assert builder_cards(at)[:4] == ["100.0 t/h", "100.0 t/h", "379.9 t/h", "46"]
-    assert float(builder_cards(at)[4]) < 1e-9
+    assert builder_cards(at)[:2] == ["100.0 t/h", "379.9 %"]  # products; tear streams over the fresh feed
+    assert float(builder_cards(at)[2]) < 1e-9 and "46 passes" in footer(at, "Builder")
     at.button(key="flowsheet_builder_add_report").click().run()
     item = at.session_state["report_items"][-1]
     assert item["title"] == "Flowsheet builder" and item["charts"][0]["kind"] == "drawing"
@@ -139,7 +165,10 @@ def test_builder_starts_from_a_template(at: AppTest) -> None:
     at.selectbox(key="flowsheet_builder_template").select("flotation_circuit").run()
     at.button(key="flowsheet_builder_copy").click().run()
     at.button(key="flowsheet_builder_solve").click().run()
-    assert not at.exception and builder_cards(at)[1] == "100.0 t/h" and builder_cards(at)[3] == "12"
+    assert not at.exception and builder_cards(at)[0] == "8.429 t/h" and "12 passes" in footer(at, "Builder")
+    at.button(key="flowsheet_builder_add_report").click().run()
+    results = at.session_state["report_items"][-1]["results"]
+    assert sum(r["value"] for r in results if r["name"].startswith("Product '")) == pytest.approx(100.0)
 
 
 def test_builder_unit_form_shows_the_parameters(at: AppTest) -> None:
@@ -160,3 +189,57 @@ def test_builder_refuses_an_unconnected_port(at: AppTest) -> None:
     assert any("Port 'tailing' of unit 'scavenger' is not connected" in m.value for m in at.markdown)
     at.button(key="flowsheet_builder_solve").click().run()
     assert not at.exception and "cannot be solved yet" in at.error[0].value
+
+
+def results_tabs(app: AppTest) -> dict:
+    """The results tabs of the Templates tab by name."""
+    return {t.label.split(" ", 1)[1]: t for t in tab(app, "Templates").tabs}
+
+
+@pytest.mark.parametrize("name", ["grinding", "crushing", "fig_10_1", "flotation_circuit"])
+def test_every_template_and_results_tab(at: AppTest, name: str) -> None:
+    template(at, name)
+    tabs = results_tabs(at)
+    assert list(tabs) == RESULT_TABS
+    assert len(tabs["Overview"].metric) >= 3 and tabs["Overview"].dataframe
+    assert tabs["Diagram"].get("plotly_chart") and tabs["Diagram"].selectbox
+    assert tabs["Diagram"].metric[0].label == "Solids"  # the stream inspector
+    assert tabs["Sankey"].get("plotly_chart")
+    assert tabs["Streams"].dataframe and tabs["Water balance"].dataframe
+    assert tabs["Water balance"].get("plotly_chart") and tabs["Convergence"].get("plotly_chart")
+    assert tabs["Equations"].get("latex") or tabs["Equations"].markdown
+    assert tabs["Model notes"].markdown and tabs["Book check"].markdown
+    assert not at.exception and not tab(at, "Templates").error
+
+
+def test_inspector_opens_a_stream_and_acts_on_it(at: AppTest) -> None:
+    template(at, "grinding")
+    at.selectbox(key="flowsheet_inspect").select(("stream", "cyclone feed")).run()
+    assert results_tabs(at)["Diagram"].metric[0].value == "552.4 t/h"
+    at.button(key="flowsheet_use_feed").click().run()
+    assert at.session_state["feed"].solids_tph == pytest.approx(552.4, rel=1e-3)
+    at.button(key="flowsheet_add_stream").click().run()
+    item = at.session_state["report_items"][-1]
+    assert item["title"].startswith("Stream cyclone feed") and item["charts"][0]["log_x"]
+    at.selectbox(key="flowsheet_inspect").select(("unit", "ball mill")).run()
+    assert not at.exception and results_tabs(at)["Diagram"].metric[0].value == "389.2 t/h"
+
+
+def test_sankey_bases(at: AppTest) -> None:
+    template(at, "flotation_circuit")
+    for basis in ("assay:Cu_pct", "water", "solids"):
+        at.button_group(key="flowsheet_basis").set_value(basis).run()
+        assert not at.exception and results_tabs(at)["Sankey"].get("plotly_chart")
+    template(at, "crushing").button_group(key="flowsheet_basis").set_value("water").run()
+    assert "carries water" in results_tabs(at)["Sankey"].info[0].value
+
+
+def test_builder_canvas_view(at: AppTest) -> None:
+    at.button(key="flowsheet_builder_example").click().run()
+    at.button_group(key="flowsheet_builder_view").set_value("Canvas").run()
+    assert not at.exception
+    spec = at.session_state["flowsheet_builder_spec"]
+    assert "unit:classifier" in spec["positions"] and len(spec["connections"]) == 10
+    assert any("Drag a unit" in c.value for c in tab(at, "Builder").caption)
+    at.button_group(key="flowsheet_builder_view").set_value("Results").run()
+    assert not at.exception

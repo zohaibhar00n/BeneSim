@@ -98,6 +98,13 @@ def kpi_row(items: Sequence[Kpi | Mapping[str, Any]]) -> None:
                       border=True, chart_data=kpi.sparkline)
 
 
+def kpi_grid(items: Sequence[Kpi], columns: int = 2) -> None:
+    """Bordered metric cards in rows of `columns`, for a narrow panel such as an inspector."""
+    for start in range(0, len(items), columns):
+        for column, kpi in zip(st.columns(columns), items[start:start + columns]):
+            column.metric(kpi.label, _metric_value(kpi), help=kpi.help or None, border=True)
+
+
 def result_tabs() -> ResultTabs:
     """Create the tabs Charts, Table, Equations, Model notes and Book check."""
     return ResultTabs(*st.tabs(list(TAB_LABELS)))

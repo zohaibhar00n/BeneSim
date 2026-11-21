@@ -16,8 +16,9 @@
 | P11 | done | 2026-11-21 | 654 passed | Thickening and filtration (models/dewatering.py: Richardson-Zaki Eq. 6.16 and extended Wilhelm-Naide Eq. 6.19 settling, batch flux Eq. 6.1, maximum feed flux Eq. 6.21-6.25, rating and design Eq. 6.27-6.29, underflow % solids, filter test Eq. 6.55-6.57, rotary drum Eq. 6.58), King Example 6.2 data, Thickening and filtration page, checks RG-10.1, EX-6.2a and EX-6.2b; Gate B (docs/GATE_B.md) |
 | P12 | done | 2026-11-21 | 676 passed | Report generator in the UET CEP format: report figures redrawn with matplotlib (reports/figures.py), the kit's uet_builder (reports/uet_builder.py), Word report (reports/word_report.py: cover, acknowledgement, abstract from facts, contents, a chapter per item, Book Checks, References), report workbook (reports/excel_report.py, ui/export styling moved there), purpose and King numbers stored in report items, Report page |
 | P13 | done | 2026-11-21 | 716 passed | Flowsheet builder: unit library (models/unit_library.py: splitter, sump, Karra screen, Plitt and simple hydrocyclones, jaw and cone crushers, ball mill, dense-medium separator, flotation bank, thickener, separator by type, pass-through), builder specs with plain-word checks, JSON save and open and automatic layout (models/builder.py), templates King Fig. 10.1 (splitters) and rougher-scavenger-cleaner flotation, recycles routed underneath in the diagram, Builder tab on the Flowsheet studio page, check RG-7.3 |
+| P14 | done | 2026-11-21 | 745 passed | Plant dashboard: models/plant.py (stream summary, unit power, plant KPIs with specific energy, grade and recovery, water balance, Sankey flows), unit symbols and click-to-inspect markers in the flowsheet diagram, shared results area of the Flowsheet studio (ui/plant_results.py: Overview, Diagram with stream inspector, Sankey, Streams, Water balance, Convergence), drag-and-drop Canvas view in the Builder tab (streamlit-flow-component, ui/flowsheet_canvas.py) |
 
-Last test run (P13): `716 passed`
+Last test run (P14): `745 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -115,6 +116,9 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   not give (thickener 50 % solids, separator 0.5, sump 60 %) are in item 151; the other choices are in items 144-156.
 - P13: two new logo files are in assets/ ("uet logo.png" and 1000292132.png); the report still looks for
   assets/uet_logo.png and assets/dept_logo.png, so rename them to those names if they are the cover logos.
+- P14: the Overview cards changed (specific energy in, Passes to the footer); the page tests follow the new layout and
+  still check every number (docs/QUESTIONS.md, item 158). The Canvas view was tested without a browser only: please
+  try dragging a unit and drawing a connection once (item 164).
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -229,3 +233,13 @@ passes). Open the **Builder** tab: King Fig. 10.1 is loaded; press **Check** (no
 the stream table and the convergence chart. Edit the units table (name and type), pick a unit in **Unit to edit** to change its
 parameters, edit the connections (to a unit or "product: <name>"), or use **Start from template** to copy a template in;
 **Save flowsheet (JSON)** and **Open flowsheet (JSON)** keep your plant as a file.
+
+## P14 - how to try the plant dashboard
+Open **Plant > Flowsheet studio**: the grinding circuit opens on **Overview** with 163.2 t/h of product, a circulating
+load of 238.5 %, P80 400.4 µm, a specific energy of 3.775 kWh/t (616 kW / 163.2 t/h) and the balance error; the footer
+says 103 passes. On **Diagram**, click a stream or a unit (or choose it in **Stream to inspect**) to see its cards, size
+curve and particle types, then press **Use as feed in other tools** or **Add stream to report**. **Sankey** draws the
+solids, water or Cu flows (flotation template), **Streams** lists every stream with an Excel download, and **Water
+balance** shows 40.8 t/h in the feed plus 176.8 t/h added at the sump = 217.6 t/h out with the product. In the
+**Builder** tab, switch **View** to **Canvas** to drag units, draw a connection between two units or delete one with a
+right-click.

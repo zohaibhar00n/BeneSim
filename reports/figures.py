@@ -132,10 +132,12 @@ def _arrow(ax: Axes, arrow: Mapping[str, Any]) -> None:
 
 
 def draw_drawing(ax: Axes, data: Mapping[str, Any]) -> None:
-    """Polygons, dimension lines, arrows and labels to scale (equal axes)."""
+    """Polygons, strokes (open outlines), dimension lines, arrows and labels to scale (equal axes)."""
     for shape in data["polygons"]:
         ax.add_patch(Polygon(list(zip(shape["x"], shape["y"])), closed=True, linewidth=1.5,
                              facecolor=mpl_color(shape["fill"]), edgecolor=mpl_color(shape["line"])))
+    for stroke in data.get("strokes", []):
+        ax.plot(stroke["x"], stroke["y"], "-", color=mpl_color(stroke["color"]), linewidth=1.5)
     for line in data["lines"]:
         ax.plot(line["x"], line["y"], DASHES.get(line.get("dash", "solid"), "-"),
                 color=mpl_color(line["color"]), linewidth=1.0)

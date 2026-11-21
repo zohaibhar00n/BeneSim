@@ -15,15 +15,13 @@ from models.stream import Stream
 from models.templates import TEMPLATES, Template, solve_template, summary, what_if_feed_rate
 from models.unit_library import unit_type
 from ui.charts import line_chart, show_chart, size_curve_chart
-from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equations, history_chart, param_field,
-                        passes_table, show_tables, solver_settings, solver_values, streams_table, unit_input,
-                        widget_value)
-from ui.diagrams import SIZE_UNITS, flowsheet_diagram
-from ui.equations import show_equations, values_table
+from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equations, param_field, passes_table,
+                        solver_settings, solver_values, streams_table, unit_input, widget_value)
+from ui.diagrams import SIZE_UNITS
 from ui.flowsheet_builder import show_builder
-from ui.format import fmt, fmt_pct, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
-                       result_tabs, section, settings_panel, show_error, status_footer)
+from ui.format import fmt_table, unit_symbol
+from ui.layout import example_button, page_actions, page_header, section, settings_panel, show_error, status_footer
+from ui.plant_results import PlantView, show_plant_results
 from ui.state import page_key
 
 PAGE = "flowsheet"
@@ -126,8 +124,13 @@ NOTES = """
   model, cleaning cannot reject non-floating gangue, so the cleaner raises recovery but not grade.
 - **Circulating load** = recycle solids (cyclone underflow, screen oversize, classifier coarse, or
   cleaner tailing plus scavenger concentrate) over the fresh feed solids.
+- **Plant dashboard:** specific energy = net power of the mills / fresh feed solids; recovery =
+  product solids × product assay / (feed solids × feed assay) × 100; the circulating load of each
+  tear stream (Plant KPIs table) = its solids / fresh feed solids × 100. The Sankey diagram draws every
+  stream as a link in t/h of solids, water or a component (solids × assay / 100); the water balance
+  lists the water in (feeds, water added at the sumps) and out (products).
 - **Diagram:** dashed arrows are the tear streams; amber arrows are the streams on a
-  recycle loop. Templates without fixed positions are laid out left to right in calculation
+  recycle loop. Click a stream or a unit to open it in the stream inspector. Templates without fixed positions are laid out left to right in calculation
   order, with the recycles routed underneath.
 """
 
@@ -215,14 +218,13 @@ def size_values(stream: Stream, size_unit: str) -> tuple[np.ndarray, np.ndarray]
     return stream.grid.meshes / SIZE_UNITS[size_unit], passing
 
 
-def diagram_chart(inp: Inputs, params: dict[str, Any], result: FlowsheetResult) -> dict:
-    """Chart 1: the flowsheet with every stream labelled."""
-    plant, positions = inp.template.build(params["settings"])
-    routes = layout(plant).routes if inp.template.auto_layout else None
-    fig, data = flowsheet_diagram(plant, result, positions, inp.template.size_unit,
-                                  title=f"Flowsheet: {inp.template.title}", routes=routes)
-    show_chart(fig, data, key=key("chart_diagram"))
-    return data
+def plant_view(inp: Inputs, params: dict[str, Any], result: FlowsheetResult) -> PlantView:
+    """The solved template as the plant dashboard shows it."""
+    t = inp.template
+    plant, positions = t.build(params["settings"])
+    routes = layout(plant).routes if t.auto_layout else None
+    return PlantView(PAGE, TITLE, t.king_ref, plant, result, positions, routes, t.size_unit, f"Flowsheet: {t.title}",
+                     t.product, (t.recycle, *t.more_recycles), t.assay, t.assay_label)
 
 
 def size_chart(t: Template, result: FlowsheetResult) -> dict | None:
@@ -314,30 +316,15 @@ def equations(t: Template, result: FlowsheetResult, values: dict[str, float],
     return [*engine_equations(result, solver["damping"]), load, balance_equation(result)]
 
 
-def cards(t: Template, values: dict[str, float]) -> None:
-    """The five result cards (concentrate, grade, recovery, recycle and passes for a template
-    with an assay)."""
-    passes = Kpi("Passes", values["passes"], help="Passes of direct substitution until the tear streams settled.")
-    if t.assay:
-        kpi_row([
-            Kpi("Concentrate", values["product_tph"], "t/h", f"Solids in the {t.product}."),
-            Kpi(f"{t.assay_label} grade", values["grade_pct"], "%", f"{t.assay_label} assay of the {t.product}."),
-            Kpi(f"{t.assay_label} recovery", fmt_pct(values["recovery_pct"] / 100.0),
-                help=f"Share of the {t.assay_label} in the fresh feed that reaches the {t.product}."),
-            Kpi("Recycle", values["recycle_tph"], "t/h",
-                f"Solids in the {', '.join((t.recycle, *t.more_recycles))}."),
-            passes])
-        return
-    kpi_row([
-        Kpi("Product", values["product_tph"], "t/h", f"Solids in the {t.product}."),
-        Kpi("Circulating load", fmt_pct(values["circulating_load_pct"] / 100.0),
-            help=f"{t.recycle.capitalize()} solids over the fresh feed solids."),
-        Kpi("Product P80", values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit,
-            "Size that 80 % of the product passes."),
-        passes,
-        Kpi("Balance error", fmt(values["balance_error"]),
-            help="Largest imbalance of feeds, water added, size change and products, over the flow in."),
-    ])
+def overview_extra(t: Template, result: FlowsheetResult, values: dict[str, float],
+                   what_if_table: pd.DataFrame) -> list[dict | None]:
+    """The Overview's own charts: size curves, then the what-if charts and their table."""
+    charts = [size_chart(t, result), *what_if_charts(t, values, what_if_table)]
+    with st.expander("What-if table", icon=":material/table:"):
+        shown = what_if_table.rename(columns=unit_symbol)
+        st.dataframe(fmt_table(shown, {c: "percent" for c in shown.columns if c.endswith("(%)")}), hide_index=True,
+                     width="stretch")
+    return charts
 
 
 def messages(t: Template, result: FlowsheetResult) -> None:
@@ -386,28 +373,19 @@ def show_results(inp: Inputs, run: bool) -> None:
     t = inp.template
     values = headline(t, result)
     messages(t, result)
-    cards(t, values)
-    tabs = result_tabs()
-    with tabs.charts:
-        charts = [diagram_chart(inp, params, result), size_chart(t, result),
-                  history_chart(result, key("chart_history")), *what_if_charts(t, values, what_if_table)]
-        charts = [c for c in charts if c is not None]
-    tables = result_tables(t, result, what_if_table)
     equation_items = equations(t, result, values, params["solver"])
-    with tabs.table:
-        show_tables(values_table({n: (v, u) for n, v, u in result_rows(t, result, values)}), tables)
-    with tabs.equations:
-        show_equations(equation_items)
-    with tabs.notes:
-        st.markdown(NOTES)
-    with tabs.check:
-        check_panel(CHECK_IDS)
+    shown = show_plant_results(plant_view(inp, params, result), unit_table(t, result),
+                               lambda: overview_extra(t, result, values, what_if_table), equation_items, NOTES,
+                               CHECK_IDS)
+    sizes, *what_ifs = shown["extra"]
+    charts = [c for c in (shown["diagram"], sizes, shown["history"], *what_ifs) if c is not None]
+    tables = result_tables(t, result, what_if_table)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, t.king_ref, input_rows(inp, params), result_rows(t, result, values),
                  tables=tables, charts=charts, check_ids=CHECK_IDS, equations=equation_items, sheets=tables,
                  purpose=PURPOSE)
     status_footer("Sequential modular, direct substitution", t.king_ref, seconds,
-                  f"tear streams: {', '.join(result.tears)}")
+                  f"{result.passes} passes - tear streams: {', '.join(result.tears)}")
 
 
 page_header(TITLE, PURPOSE, KING_REF, "Plant", ":material/account_tree:")

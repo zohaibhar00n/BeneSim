@@ -9,7 +9,8 @@ import pytest
 from models.builder import layout
 from models.templates import crushing_circuit, flotation_circuit, grinding_circuit
 from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, flowsheet_diagram,
-                         flowsheet_geometry, mill_section, mill_section_geometry, segment_angle)
+                         flowsheet_geometry, mill_section, mill_section_geometry, segment_angle, symbol_kind,
+                         unit_symbol_shape)
 from ui.theme import COLORS
 
 DIMS = {"Dc": 0.38, "Di": 0.100, "Do": 0.152, "Du": 0.076, "h": 1.281}  # King Example 10.2
@@ -153,3 +154,32 @@ def test_routed_recycles_run_under_the_units() -> None:
     label = next(l for l in data["labels"] if l["text"].startswith("scavenger concentrate"))
     assert label["valign"] == "top" and label["y"] < arrow["y"][1]
     drawing_figure(data)  # the polyline draws
+
+
+def test_units_get_their_symbols() -> None:
+    plant, _ = grinding_circuit()
+    assert [symbol_kind(u) for u in plant.units.values()] == ["sump", "cyclone", "mill"]
+    plant, _ = crushing_circuit()
+    assert [symbol_kind(u) for u in plant.units.values()] == ["screen", "crusher"]
+    plant, _ = flotation_circuit()
+    assert {symbol_kind(u) for u in plant.units.values()} == {"flotation"}
+    sump, _ = unit_symbol_shape("sump", 0.0, 0.0)
+    assert sump[0][1] > 0 and abs(sump[0][0]) < abs(sump[3][0])  # narrower at the top
+    crusher, (v,) = unit_symbol_shape("crusher", 0.0, 0.0)
+    assert abs(crusher[0][0]) > abs(crusher[3][0]) and len(v) == 3  # wider at the top, with a V
+    _, walls = unit_symbol_shape("flotation", 0.0, 0.0)
+    assert len(walls) == 3  # four squares in a row
+    box, strokes = unit_symbol_shape("box", 0.0, 0.0)
+    assert len(box) == 16 and not strokes  # rounded corners
+
+
+def test_diagram_has_a_selection_point_per_unit_and_stream(grinding_drawing: dict) -> None:
+    kinds = [(p["kind"], p["name"]) for p in grinding_drawing["points"]]
+    assert kinds[:3] == [("unit", "sump"), ("unit", "cyclones"), ("unit", "ball mill")]
+    assert len(kinds) == 3 + len(grinding_drawing["arrows"])
+    assert [l["text"] for l in grinding_drawing["labels"][:3]] == ["sump", "cyclones", "ball mill"]
+    assert grinding_drawing["labels"][0]["y"] < 0  # the name sits under the symbol
+    plant, positions = grinding_circuit()
+    fig, _ = flowsheet_diagram(plant, plant.solve(), positions)
+    marks = fig.data[-1]
+    assert marks.marker.opacity == 0 and list(marks.customdata[0]) == ["unit", "sump"]

@@ -20,14 +20,15 @@ from models.stream import Stream
 from models.templates import TEMPLATES, fig_10_1_spec, template_spec
 from models.unit_library import LIBRARY, Param
 from ui.charts import show_chart, size_curve_chart
-from ui.circuit import (TOLERANCE, balance_equation, engine_equations, history_chart, param_field, passes_table,
-                        show_tables, solver_settings, solver_values, streams_table, unit_input, widget_value)
-from ui.diagrams import SIZE_UNITS, flowsheet_diagram
-from ui.equations import show_equations, values_table
-from ui.format import fmt, unit_symbol
+from ui.circuit import (TOLERANCE, balance_equation, engine_equations, param_field, passes_table, solver_settings,
+                        solver_values, streams_table, unit_input, widget_value)
+from ui.diagrams import SIZE_UNITS
+from ui.flowsheet_canvas import positions_free, show_canvas
+from ui.format import unit_symbol
 from ui.inputs import FEED_KEY, book_feeds, feed_editor
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions, result_tabs, section,
-                       settings_panel, show_error, status_footer)
+from ui.layout import (empty_state, example_button, page_actions, section, settings_panel, show_error,
+                       status_footer)
+from ui.plant_results import PlantView, first_assay, show_plant_results
 from ui.state import page_key
 
 PAGE = "flowsheet_builder"
@@ -296,18 +297,6 @@ def headline(result: FlowsheetResult) -> dict[str, float]:
             "balance_error": result.balance_error}
 
 
-def cards(values: dict[str, float]) -> None:
-    """The five result cards."""
-    kpi_row([
-        Kpi("Fresh feed", values["feed_tph"], "t/h", "Solids in all the fresh feeds."),
-        Kpi("Products", values["product_tph"], "t/h", "Solids in all the plant products."),
-        Kpi("Tear streams", values["recycle_tph"], "t/h", "Solids in the tear streams, which carry the recycles."),
-        Kpi("Passes", values["passes"], help="Passes of direct substitution until the tear streams settled."),
-        Kpi("Balance error", fmt(values["balance_error"]),
-            help="Largest imbalance of feeds, water added, size change and products, over the flow in."),
-    ])
-
-
 def unit_table(result: FlowsheetResult) -> pd.DataFrame:
     """Every number each unit returned besides its products."""
     rows = [{"Unit": unit, "Quantity": name, "Value": float(value)} for unit, details in result.unit_results.items()
@@ -390,36 +379,25 @@ def show_solved(text: str, solver: dict[str, Any], check_ids: list[str], engine_
     spec, values = from_json(text), headline(result)
     plant, size_unit = build(spec), size_unit_of(result)
     messages(result)
-    cards(values)
-    tabs = result_tabs()
-    with tabs.charts:
-        lay = layout(plant)
-        fig, diagram = flowsheet_diagram(plant, result, lay.positions, size_unit, f"Flowsheet: {spec['title']}",
-                                         lay.routes)
-        show_chart(fig, diagram, key=key("chart_diagram"))
-        charts = [c for c in (diagram, history_chart(result, key("chart_history")), size_chart(result, size_unit))
-                  if c is not None]
-    tables = {"Streams": streams_table(result, size_unit), "Units": unit_table(result), "Passes": passes_table(result)}
+    lay, assay = layout(plant), first_assay(result)
+    view = PlantView(PAGE, TITLE, KING_REF, plant, result, lay.positions, lay.routes, size_unit,
+                     f"Flowsheet: {spec['title']}", result.products[0] if assay else None, (), assay,
+                     assay.removesuffix("_pct"))
     equation_items = [*engine_equations(result, solver["damping"]), balance_equation(result)]
-    rows = result_rows(result, values)
-    with tabs.table:
-        show_tables(values_table({n: (v, u) for n, v, u in rows}), tables)
-    with tabs.equations:
-        show_equations(equation_items)
-    with tabs.notes:
-        st.markdown(notes(spec, engine_notes))
-    with tabs.check:
-        check_panel(check_ids)
-    page_actions(PAGE, TITLE, KING_REF, input_rows(spec, solver), rows, tables=tables, charts=charts,
-                 check_ids=check_ids, equations=equation_items, sheets=tables, purpose=PURPOSE)
+    shown = show_plant_results(view, unit_table(result), lambda: [size_chart(result, size_unit)], equation_items,
+                               notes(spec, engine_notes), check_ids)
+    charts = [c for c in (shown["diagram"], shown["history"], *shown["extra"]) if c is not None]
+    tables = {"Streams": streams_table(result, size_unit), "Units": unit_table(result), "Passes": passes_table(result)}
+    page_actions(PAGE, TITLE, KING_REF, input_rows(spec, solver), result_rows(result, values), tables=tables,
+                 charts=charts, check_ids=check_ids, equations=equation_items, sheets=tables, purpose=PURPOSE)
     status_footer("Sequential modular, direct substitution", KING_REF, time.perf_counter() - start,
-                  f"tear streams: {', '.join(result.tears) or 'none'}")
+                  f"{result.passes} passes - tear streams: {', '.join(result.tears) or 'none'}")
 
 
 def builder_results(current: Spec, solver: dict[str, Any], check: bool, solve: bool, check_ids: list[str],
                     engine_notes: str) -> None:
     """The results column: the problems of the last Check and the last Solve."""
-    run = {"spec": to_json(current), "solver": solver}
+    run = {"spec": to_json(positions_free(current)), "solver": solver}
     if check:
         st.session_state[key("checked")] = problems(current)
     if solve:
@@ -439,9 +417,15 @@ def builder_results(current: Spec, solver: dict[str, Any], check: bool, solve: b
 
 
 def show_builder(check_ids: list[str], engine_notes: str) -> None:
-    """The Builder tab: settings on the left, results on the right."""
+    """The Builder tab: settings on the left; on the right the results, or the canvas."""
     settings_box, results_column = settings_panel("builder-settings")
     with settings_box:
         current, solver, check, solve = builder_settings()
     with results_column:
-        builder_results(current, solver, check, solve, check_ids, engine_notes)
+        view = st.segmented_control("View", ["Results", "Canvas"], default="Results", key=key("view"),
+                                    help="Results of the last Check and Solve, or the flowsheet as a canvas to "
+                                         "edit with the mouse.")
+        if view == "Canvas" and not (check or solve):
+            show_canvas(current)
+        else:
+            builder_results(current, solver, check, solve, check_ids, engine_notes)

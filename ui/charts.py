@@ -14,7 +14,7 @@ from typing import Any
 import plotly.graph_objects as go
 import streamlit as st
 
-from ui.format import unit_symbol
+from ui.format import fmt, unit_symbol
 from ui.theme import COLORS, FONT_SIZES, SERIES_ORDER
 
 SIZE_TITLE = "Particle size (um)"
@@ -65,6 +65,48 @@ def chart_config(title: str) -> dict[str, Any]:
 def show_chart(fig: go.Figure, data: Mapping[str, Any], key: str | None = None) -> None:
     """Draw a chart made by this module so it follows the light and dark theme."""
     st.plotly_chart(fig, theme="streamlit", config=chart_config(data["title"]), key=key)
+
+
+def select_chart(fig: go.Figure, data: Mapping[str, Any], key: str) -> list[dict[str, Any]]:
+    """Draw a chart like show_chart whose points can be clicked; returns the selected points
+    (each with its "customdata"), an empty list when nothing is selected."""
+    event = st.plotly_chart(fig, theme="streamlit", config=chart_config(data["title"]), key=key,
+                            on_select="rerun", selection_mode="points")
+    return list(event.selection.points) if event and event.selection else []
+
+
+# Sankey colours by node and link kind (models/plant.sankey_data).
+SANKEY_NODE_ROLES: dict[str, str] = {"feed": "feed", "unit": "product1", "product": "product3", "water": "water"}
+SANKEY_LINK_ROLES: dict[str, str] = {"feed": "feed", "internal": "product1", "recycle": "recycle",
+                                     "product": "product3", "water": "water"}
+LINK_ALPHA = 0.45
+
+
+def _rgba(colour: str, alpha: float) -> str:
+    """A "#RRGGBB" colour of ui/theme.py as rgba with opacity `alpha`."""
+    red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red}, {green}, {blue}, {alpha})"
+
+
+def sankey_chart(sankey: Mapping[str, Any], title: str, unit: str = "t/h") -> tuple[go.Figure, dict[str, Any]]:
+    """A Sankey diagram of models/plant.sankey_data: nodes coloured by kind (feeds slate,
+    units teal, products blue, water added light blue), links by kind (recycles amber), and
+    hover with the stream name and its flow in `unit`."""
+    nodes, links = sankey["nodes"], [l for l in sankey["links"] if l["value"] > 0]
+    data = {"kind": "sankey", "title": title, "nodes": [dict(n) for n in nodes], "links": [dict(l) for l in links]}
+    fig = go.Figure(go.Sankey(
+        arrangement="snap",
+        node={"label": [n["name"] for n in nodes], "pad": 18, "thickness": 16,
+              "color": [COLORS[SANKEY_NODE_ROLES[n["kind"]]] for n in nodes],
+              "customdata": [n["kind"] for n in nodes], "hovertemplate": "%{label} (%{customdata})<extra></extra>"},
+        link={"source": [l["source"] for l in links], "target": [l["target"] for l in links],
+              "value": [l["value"] for l in links],
+              "color": [_rgba(COLORS[SANKEY_LINK_ROLES[l["kind"]]], LINK_ALPHA) for l in links],
+              "customdata": [f"{l['stream']} ({l['kind']}): {fmt(l['value'], unit)}" for l in links],
+              "hovertemplate": "%{customdata}<extra></extra>"}))
+    fig.update_layout(**base_layout(hovermode="closest"))
+    fig.update_layout(title_text=title)
+    return fig, data
 
 
 def _plain(values: Sequence[Any]) -> list[Any]:

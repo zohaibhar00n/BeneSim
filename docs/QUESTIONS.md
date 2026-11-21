@@ -535,3 +535,41 @@ written down so you can change it.
      that skip a unit routed above; the first feed of the first unit on its left, other feeds and products
      above their unit (the last unit's first product to its right). The grinding and crushing templates keep
      their drawn positions.
+157. **P14 - one results area.** "The Templates and Builder tabs share one results area" is read as one shared
+     component (ui/plant_results.py) that both tabs show, not one panel below both tabs. Its tabs are Overview,
+     Diagram, Sankey, Streams, Water balance and Convergence, followed by the Equations, Model notes and Book
+     check tabs that the PAGE RULES ask for on every tool page. The old Table tab's tables moved to Overview
+     (products, plant KPIs, unit results, what-if table), Streams and Convergence.
+158. **P14 - cards.** The Overview cards are product, circulating load, product P80 (only when there is room for
+     it), specific energy (with a mill), grade and recovery (with an assay) and the balance error; Passes moved to
+     the status footer. The page tests were changed to this layout; every number they checked before (163.2 t/h,
+     238.5 %, 400.4 µm, 103 passes, 89.4 %, 11.04 mm, 19 passes, 27.27 t/h, 150.0 %, 630.0 µm, 46 passes, 8.429 t/h,
+     11.09 %, 90.0 %, 0.7063 t/h, 12 passes, 100.0 t/h, 379.9) is still asserted, now on a card, in the footer or in
+     the report rows. The template card keeps the template's circulating load (its recycle streams over the fresh
+     feed); the Plant KPIs table lists the prompt's circulating load of each tear stream. For the builder (no roles)
+     the card is the tear streams over the fresh feed (King Fig. 10.1: 379.9 %), and the grade and recovery use the
+     feeds' first assay and the first product.
+159. **P14 - recycle links in the Sankey.** The prompt says recycle = tear stream. When the tear is the mixed feed
+     of a unit (the flotation template tears "rougher feed"), no link is that stream, so the unit streams that
+     enter the torn mixed feed are drawn as recycles. The water-added links have the kind "water".
+160. **P14 - the ball mill's power.** The ball mill already reported "net_power_kw" in its results (Prompt 7), so
+     models/mill.py is unchanged; unit_power reads that key. No other unit reports power.
+161. **P14 - symbols.** Each unit's symbol outline is one polygon (so the report redraw keeps one shape per unit);
+     the cyclone's neck line, the mill's axis, the crusher's V and the cell walls are "strokes", drawn in the
+     report as well. The symbol is chosen from the unit-library type of the unit's function. Sump: a trapezoid
+     wider at the bottom; crusher: an inverted trapezoid (wider at the top) with a V; a flotation bank always shows
+     four squares.
+162. **P14 - unit inspector.** Clicking a unit opens its (mixed) feed in the inspector, with the numbers the unit
+     reported below; the selectbox lists every stream (with the mixed feeds) and every unit.
+163. **P14 - water chart.** The water balance chart has two bars, water in and water out; the table lists each
+     feed, each sump addition and each product.
+164. **P14 - canvas kept.** streamlit-flow-component 1.6.1 installed without changing Streamlit, imports and works
+     without internet (its frontend is bundled), so the Canvas view is kept and pinned. The round trip (spec ->
+     canvas -> spec) is tested without a browser (tests/test_flowsheet_canvas.py); dragging in a real browser was
+     not tried in this unattended run. Positions are stored in the spec under "positions" (pixels, saved in the
+     JSON file) and do not count as a change that needs Solve. Edges are deleted with the right-click edge menu;
+     edges to products or from feeds cannot be drawn on the canvas (use the tables). Recycle colours are not
+     shown on the canvas, because that would need CSS styles.
+165. **P14 - stream table formats.** The Streams tab uses st.column_config for the headers with unit symbols and the
+     help texts, and the Styler of ui/format.py (fmt_table) for the numbers, so that every number still goes through
+     ui/format.py (4 significant figures, thousands separators, % with 1 decimal).

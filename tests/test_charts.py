@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from ui.charts import (bar_chart, chart_config, donut_chart, line_chart, partition_chart,
+from ui.charts import (bar_chart, chart_config, donut_chart, line_chart, partition_chart, sankey_chart,
                        size_curve_chart)
 from ui.theme import COLORS
 
@@ -55,3 +55,17 @@ def test_size_axes_can_carry_another_unit() -> None:
                               y_title="Partition to oversize (%)")
     assert sizes["x_title"] == "Particle size (in)" and part["x_title"] == "Particle size (mm)"
     assert part["y_title"] == "Partition to oversize (%)" and part["log_x"]
+
+
+def test_sankey_chart_colours_by_kind() -> None:
+    sankey = {"nodes": [{"name": "feed", "kind": "feed"}, {"name": "sump", "kind": "unit"},
+                        {"name": "out", "kind": "product"}, {"name": "Water added", "kind": "water"}],
+              "links": [{"source": 0, "target": 1, "value": 10.0, "kind": "feed", "stream": "feed"},
+                        {"source": 3, "target": 1, "value": 5.0, "kind": "water", "stream": "Water added: sump"},
+                        {"source": 1, "target": 2, "value": 15.0, "kind": "product", "stream": "out"},
+                        {"source": 1, "target": 2, "value": 0.0, "kind": "recycle", "stream": "empty"}]}
+    fig, data = sankey_chart(sankey, "Sankey diagram: water flows (t/h)")
+    trace = fig.data[0]
+    assert list(trace.node.color) == [COLORS["feed"], COLORS["product1"], COLORS["product3"], COLORS["water"]]
+    assert len(trace.link.value) == 3 and data["kind"] == "sankey"  # the empty link is left out
+    assert trace.link.customdata[1] == "Water added: sump (water): 5.000 t/h"

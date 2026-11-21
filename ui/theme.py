@@ -20,6 +20,7 @@ COLORS: dict[str, str] = {
     "product3": "#2563EB",
     "extra": "#7C3AED",
     "recycle": "#D97706",
+    "water": "#7DD3FC",  # light blue: water added (Sankey)
     # Check status
     "pass": "#15803D",
     "explained": "#B45309",
