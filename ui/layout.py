@@ -64,10 +64,11 @@ def page_header(title: str, purpose: str, king_ref: str, group: str, icon: str) 
         st.badge("Steady state", icon=":material/balance:", color="gray")
 
 
-def settings_panel() -> tuple[DeltaGenerator, DeltaGenerator]:
-    """Split the page: return (settings box, results column); settings take a third."""
+def settings_panel(card: str = "settings") -> tuple[DeltaGenerator, DeltaGenerator]:
+    """Split the page: return (settings box, results column); settings take a third. `card`
+    names the box (key "card-<card>"), so that one page can have two panels."""
     left, right = st.columns([1, 2], gap="large")
-    box = left.container(border=True, key="card-settings")
+    box = left.container(border=True, key=f"card-{card}")
     box.subheader(":material/tune: Settings", anchor=False)
     return box, right
 

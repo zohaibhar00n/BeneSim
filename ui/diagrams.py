@@ -166,9 +166,12 @@ def drawing_figure(data: Mapping[str, Any]) -> go.Figure:
 
 
 def _add_arrow(fig: go.Figure, arrow: Mapping[str, Any]) -> None:
-    """An arrow from (x[0], y[0]) to (x[1], y[1]); a dashed arrow is a dashed line with a
-    solid head."""
-    (x0, x1), (y0, y1) = arrow["x"], arrow["y"]
+    """An arrow along the points (x, y) with its head at the last point; a dashed arrow is a
+    dashed line with a solid head."""
+    for i in range(len(arrow["x"]) - 2):  # the segments before the last one
+        fig.add_shape(type="line", x0=arrow["x"][i], y0=arrow["y"][i], x1=arrow["x"][i + 1], y1=arrow["y"][i + 1],
+                      line={"color": arrow["color"], "dash": arrow.get("dash", "solid"), "width": 2.5})
+    (x0, x1), (y0, y1) = arrow["x"][-2:], arrow["y"][-2:]
     if arrow.get("dash", "solid") != "solid":
         fig.add_shape(type="line", x0=x0, y0=y0, x1=x1, y1=y1,
                       line={"color": arrow["color"], "dash": arrow["dash"], "width": 2.5})
@@ -187,14 +190,16 @@ def cyclone_drawing(Dc: float, Di: float, Do: float, Du: float, h: float) -> tup
 
 
 Point = tuple[float, float]
+Routes = Mapping[str, list[Point]]
 
 
 def stream_label(name: str, stream: Stream, size_unit: str = "um") -> str:
     """A stream's label: its name, then solids in t/h, % solids by mass and P80 in
-    `size_unit` ("um" or "mm")."""
+    `size_unit` ("um" or "mm"); a dash for what an empty stream does not have."""
     p80 = p80_um(stream) / SIZE_UNITS[size_unit]
+    solids = stream.percent_solids / 100.0 if stream.solids_tph + stream.water_tph > 0 else None
     return (f"{name}<br>{fmt(stream.solids_tph, 't/h')} · "
-            f"{fmt_pct(stream.percent_solids / 100.0)} solids<br>P80 {fmt(p80, size_unit)}")
+            f"{fmt_pct(solids)} solids<br>P80 {fmt(p80, size_unit)}")
 
 
 def _box_edge(centre: Point, towards: Point) -> Point:
@@ -229,6 +234,19 @@ def _arrow_and_label(name: str, start: str, end: str, flowsheet: Flowsheet,
     return [a2[0], b2[0]], [a2[1], b2[1]], middle, normal
 
 
+def _routed_arrow(start: str, end: str, waypoints: list[Point],
+                  positions: Mapping[str, Point]) -> tuple[list, list, Point, Point]:
+    """Arrow coordinates of a stream routed through `waypoints` (between two unit boxes),
+    with its label point under (or over) the middle of the route and the label's side."""
+    below = waypoints[0][1] < positions[start][1]
+    edge = -BOX[1] / 2.0 if below else BOX[1] / 2.0  # leave and enter the boxes straight down or up
+    points = [(waypoints[0][0], positions[start][1] + edge), *waypoints,
+              (waypoints[-1][0], positions[end][1] + edge)]
+    normal = (0.0, -1.0) if below else (0.0, 1.0)
+    middle = ((waypoints[0][0] + waypoints[-1][0]) / 2.0, waypoints[0][1] + LABEL_GAP * normal[1])
+    return [p[0] for p in points], [p[1] for p in points], middle, normal
+
+
 def _stream_colour(name: str, result: FlowsheetResult) -> str:
     """Recycles amber, plant products in the product colours in turn, other streams slate."""
     if name in result.recycles:
@@ -246,11 +264,14 @@ def _side(normal: Point) -> tuple[str, str]:
 
 
 def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
-                       size_unit: str = "um", title: str = "Flowsheet") -> dict[str, Any]:
+                       size_unit: str = "um", title: str = "Flowsheet",
+                       routes: Routes | None = None) -> dict[str, Any]:
     """The plain drawing of a solved flowsheet: a box per unit at its position, and an arrow
     per stream labelled with t/h, % solids and P80 (in `size_unit`, "um" or "mm"); tear
     streams dashed, recycle streams amber. `positions` gives (x, y) for every unit, feed
-    and product."""
+    and product; `routes` gives waypoints for streams drawn round the units (stream name ->
+    points between its two ends, models/builder.layout)."""
+    routes = routes or {}
     ends = _stream_ends(flowsheet, positions)
     missing = sorted({n for _, a, b in ends for n in (a, b)} - set(positions))
     if missing:
@@ -265,13 +286,18 @@ def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions:
         polygons.append(_polygon(unit, [x - w, x + w, x + w, x - w, x - w], [y - h, y - h, y + h, y + h, y - h]))
         labels.append(_label(x, y, unit, "center"))
     for name, start, end in ends:
-        xs, ys, middle, normal = _arrow_and_label(name, start, end, flowsheet, positions, (end, start) in pairs)
+        if name in routes:
+            xs, ys, middle, normal = _routed_arrow(start, end, list(routes[name]), positions)
+        else:
+            xs, ys, middle, normal = _arrow_and_label(name, start, end, flowsheet, positions,
+                                                      (end, start) in pairs)
         arrows.append({"name": name, "x": xs, "y": ys, "color": _stream_colour(name, result),
                        "dash": "dash" if name in result.tears else "solid"})
         align, valign = _side(normal)
         labels.append({**_label(*middle, stream_label(name, result.streams[name], size_unit), align),
                        "valign": valign})
-    xs, ys = [p[0] for p in positions.values()], [p[1] for p in positions.values()]
+    points = [*positions.values(), *(p for route in routes.values() for p in route)]
+    xs, ys = [p[0] for p in points], [p[1] for p in points]
     return {"kind": "drawing", "title": title, "x_title": "", "y_title": "", "axes": False,
             "height": FLOWSHEET_HEIGHT,
             "x_range": [min(xs) - FLOWSHEET_MARGIN[0], max(xs) + FLOWSHEET_MARGIN[0]],
@@ -280,9 +306,10 @@ def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions:
 
 
 def flowsheet_diagram(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
-                      size_unit: str = "um", title: str = "Flowsheet") -> tuple[go.Figure, dict[str, Any]]:
+                      size_unit: str = "um", title: str = "Flowsheet",
+                      routes: Routes | None = None) -> tuple[go.Figure, dict[str, Any]]:
     """A solved flowsheet: unit boxes at their positions and stream arrows labelled with t/h,
-    % solids and P80; tear streams dashed, recycles in the accent colour (amber). Returns
-    (fig, data) like ui/charts.py."""
-    data = flowsheet_geometry(flowsheet, result, positions, size_unit, title)
+    % solids and P80; tear streams dashed, recycles in the accent colour (amber); `routes`
+    as in flowsheet_geometry. Returns (fig, data) like ui/charts.py."""
+    data = flowsheet_geometry(flowsheet, result, positions, size_unit, title, routes)
     return drawing_figure(data), data

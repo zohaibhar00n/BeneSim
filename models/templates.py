@@ -1,9 +1,10 @@
 """Ready-made plants for the Flowsheet studio, solved by the engine of models/flowsheet.py
 (King (2012) Sec. 10.3). Each template is a function of its settings that returns a
-Flowsheet plus drawing positions for its units, feeds and products.
+Flowsheet plus drawing positions for its units, feeds and products, and every template
+has a builder spec (models/builder.py) so that it can be copied into the builder.
 
-The unit models are the existing ones: cyclone_plitt, ball_mill, screen_karra and
-crusher_cone; nothing is copied here.
+The unit models are the existing ones: cyclone_plitt, ball_mill, screen_karra,
+crusher_cone and those of models/unit_library.py; nothing is copied here.
 """
 
 import copy
@@ -14,13 +15,14 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from models.builder import PRODUCT, Spec, build, empty_spec, layout, plain, stream_to_dict
 from models.crusher import CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS, crusher_cone
 from models.cyclone import cyclone_plitt
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um, sump
 from models.mill import FIG_10_12, ball_mill
 from models.screen import screen_karra
 from models.sizes import SizeGrid, passing_at
-from models.stream import Stream
+from models.stream import ParticleType, Stream
 
 Positions = dict[str, tuple[float, float]]
 Settings = dict[str, dict[str, Any]]
@@ -48,6 +50,29 @@ CRUSHING_DEFAULTS: Settings = {
     "screen": {"aperture_mm": 16.0, "wire_mm": 4.0, "angle_deg": 15.0, "length_m": 6.0,
                "width_m": 2.4, "bulk_density": 1600.0, "deck": 1, "wet": False},
     "cone crusher": dict(CONE_REFERENCE_SETTINGS),
+}
+# The feed of the Prompt 8 test of King Fig. 10.1 (an assumption, not from the book).
+FIG_10_1_MESHES_UM = (1000.0, 500.0, 250.0, 125.0)
+FIG_10_1_PASSING = (100.0, 70.0, 40.0, 15.0)
+FIG_10_1_DEFAULTS: Settings = {
+    "feed": {"solids_tph": 100.0, "percent_solids": 60.0, "density_t_m3": 2.7},
+    "classifier": {"fraction": 0.6}, "rougher": {"fraction": 0.3}, "scavenger": {"fraction": 0.2},
+    "cleaner": {"fraction": 0.7},
+}
+# The Prompt 10 reference case: (mineral, % of the feed solids, density t/m3, % Cu, rate
+# classes (fraction, k in 1/min)); the rate constants are illustrative, not from the book.
+# Each rate class is its own particle type, so the streams carry the rate classes round
+# the recycles. One size class (all finer than 150 um): the flotation model uses no sizes.
+FLOTATION_MINERALS: tuple[tuple[str, float, float, float, tuple[tuple[float, float], ...]], ...] = (
+    ("chalcopyrite", 3.0, 4.2, 34.63, ((0.70, 1.5), (0.20, 0.3), (0.10, 0.0))),
+    ("gangue", 97.0, 2.65, 0.0, ((0.06, 0.15), (0.94, 0.0))),
+)
+FLOTATION_MESH_UM = 150.0
+FLOTATION_BANK: dict[str, Any] = {"v_cell_m3": 20.0, "gamma": 1.0, "conc_solids_pct": 35.0, "residence": "tailing"}
+FLOTATION_DEFAULTS: Settings = {
+    "feed": {"solids_tph": 100.0, "percent_solids": 30.0},
+    "rougher": {"n_cells": 4, **FLOTATION_BANK}, "cleaner": {"n_cells": 3, **FLOTATION_BANK},
+    "scavenger": {"n_cells": 4, **FLOTATION_BANK},
 }
 WHAT_IF_FACTORS = tuple(np.linspace(0.60, 1.25, 5))  # fresh feed rates as fractions of the base
 
@@ -113,12 +138,124 @@ def crushing_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) ->
     return plant, positions
 
 
+def _unit(name: str, type_key: str, params: Mapping[str, Any]) -> dict[str, Any]:
+    """A unit of a builder spec."""
+    return {"name": name, "type": type_key, "params": dict(params)}
+
+
+def _link(source: str, port: str, to: str, name: str = "") -> dict[str, str]:
+    """A connection of a builder spec; `to` is a unit or PRODUCT + name."""
+    return {"from": source, "port": port, "to": to, "name": name}
+
+
+def _spec(title: str, feed: Stream, to: str, units: list[dict[str, Any]], links: list[dict[str, str]]) -> Spec:
+    """A builder spec with one fresh feed called "fresh feed"."""
+    spec = empty_spec(title)
+    spec.update(feeds=[{"name": "fresh feed", "to": to, "stream": stream_to_dict(feed)}], units=units,
+                connections=links)
+    return plain(spec)
+
+
+def grinding_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """The grinding circuit (grinding_circuit) as a builder spec: the same units, feed and
+    streams in the same order, so it solves to the same result."""
+    s = merged(GRINDING_DEFAULTS, settings)
+    fresh = Stream.from_passing(SizeGrid(GRINDING_MESHES_UM), GRINDING_FEED_PASSING, s["feed"]["solids_tph"],
+                                s["feed"]["percent_solids"], s["feed"]["density_t_m3"])
+    return _spec("Grinding circuit (Geco)", fresh, "sump",
+                 [_unit("sump", "sump", s["sump"]), _unit("cyclones", "cyclone_plitt", s["cyclones"]),
+                  _unit("ball mill", "ball_mill", s["ball mill"])],
+                 [_link("cyclones", "underflow", "ball mill", "cyclone underflow"),
+                  _link("ball mill", "discharge", "sump", "mill discharge"),
+                  _link("sump", "product", "cyclones", "cyclone feed"),
+                  _link("cyclones", "overflow", PRODUCT + "cyclone overflow")])
+
+
+def crushing_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """The crushing circuit (crushing_circuit) as a builder spec, in the same order."""
+    s = merged(CRUSHING_DEFAULTS, settings)
+    grid = SizeGrid(tuple(1000.0 * m for m in CONE_REFERENCE_MESHES_MM))
+    fresh = Stream.from_passing(grid, CONE_REFERENCE_PASSING, s["feed"]["solids_tph"],
+                                s["feed"]["percent_solids"], s["feed"]["density_t_m3"])
+    return _spec("Crushing circuit (screen and cone crusher)", fresh, "screen",
+                 [_unit("screen", "screen", s["screen"]), _unit("cone crusher", "cone_crusher", s["cone crusher"])],
+                 [_link("screen", "oversize", "cone crusher", "screen oversize"),
+                  _link("cone crusher", "product", "screen", "crusher product"),
+                  _link("screen", "undersize", PRODUCT + "screen undersize")])
+
+
+def fig_10_1_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """The structure of King Fig. 10.1 with splitters, as in the Prompt 8 test: pass-through
+    mill and regrind mill; classifier (first product = coarse), rougher, scavenger and
+    cleaner (first product = concentrate). settings: "feed" (solids_tph, percent_solids,
+    density_t_m3) and the splitter fractions over FIG_10_1_DEFAULTS."""
+    s = merged(FIG_10_1_DEFAULTS, settings)
+    fresh = Stream.from_passing(SizeGrid(FIG_10_1_MESHES_UM), FIG_10_1_PASSING, s["feed"]["solids_tph"],
+                                s["feed"]["percent_solids"], s["feed"]["density_t_m3"])
+    units = [_unit("mill", "pass_through", {})]
+    units += [_unit(name, "splitter", s[name]) for name in ("classifier", "rougher", "scavenger", "cleaner")]
+    return _spec("King Fig. 10.1 (splitters)", fresh, "mill", units + [_unit("regrind", "pass_through", {})], [
+        _link("mill", "product", "classifier", "mill product"),
+        _link("classifier", "first", "mill", "classifier coarse"),
+        _link("classifier", "second", "rougher", "classifier fine"),
+        _link("rougher", "second", "scavenger", "rougher tailing"),
+        _link("rougher", "first", "cleaner", "rougher concentrate"),
+        _link("scavenger", "first", "rougher", "scavenger concentrate"),
+        _link("cleaner", "second", "regrind", "cleaner tailing"),
+        _link("regrind", "product", "rougher", "regrind product"),
+        _link("scavenger", "second", PRODUCT + "final tailing"),
+        _link("cleaner", "first", PRODUCT + "final concentrate")])
+
+
+def flotation_feed(solids_tph: float, percent_solids: float) -> Stream:
+    """The Prompt 10 feed with one particle type per rate class: props rate_classes [(1, k)]
+    and Cu_pct."""
+    types, shares = [], []
+    for mineral, percent, density, cu, classes in FLOTATION_MINERALS:
+        for fraction, k in classes:
+            types.append(ParticleType(f"{mineral} (k {k:g})", density, {"rate_classes": [[1.0, k]], "Cu_pct": cu}))
+            shares.append(percent / 100.0 * fraction)
+    return Stream.from_types(SizeGrid((FLOTATION_MESH_UM,)), types, [1.0], shares, solids_tph, percent_solids)
+
+
+def flotation_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """Rougher-scavenger-cleaner flotation: fresh feed + cleaner tailing + scavenger
+    concentrate -> rougher bank (4 cells); rougher concentrate -> cleaner bank (3 cells);
+    rougher tailing -> scavenger bank (4 cells); products the cleaner concentrate and the
+    scavenger tailing. Cells of 20 m3, concentrates at 35 % solids, residence time from the
+    tailing flow; feed of flotation_feed. settings over FLOTATION_DEFAULTS."""
+    s = merged(FLOTATION_DEFAULTS, settings)
+    fresh = flotation_feed(s["feed"]["solids_tph"], s["feed"]["percent_solids"])
+    return _spec("Rougher-scavenger-cleaner flotation", fresh, "rougher",
+                 [_unit(name, "flotation_bank", s[name]) for name in ("rougher", "cleaner", "scavenger")],
+                 [_link("rougher", "concentrate", "cleaner", "rougher concentrate"),
+                  _link("rougher", "tailing", "scavenger", "rougher tailing"),
+                  _link("cleaner", "tailing", "rougher", "cleaner tailing"),
+                  _link("scavenger", "concentrate", "rougher", "scavenger concentrate"),
+                  _link("cleaner", "concentrate", PRODUCT + "final concentrate"),
+                  _link("scavenger", "tailing", PRODUCT + "final tailing")])
+
+
+def fig_10_1_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[Flowsheet, Positions]:
+    """King Fig. 10.1 with splitters (fig_10_1_spec), with the automatic layout."""
+    plant = build(fig_10_1_spec(settings))
+    return plant, layout(plant).positions
+
+
+def flotation_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[Flowsheet, Positions]:
+    """The rougher-scavenger-cleaner circuit (flotation_spec), with the automatic layout."""
+    plant = build(flotation_spec(settings))
+    return plant, layout(plant).positions
+
+
 @dataclass(frozen=True)
 class Template:
     """A template plant: its builder and defaults, and the streams its summary is based on.
 
-    recycle: the stream whose solids over the fresh feed's give the circulating load;
-    size_unit: "um" or "mm", the unit the page shows its sizes in.
+    recycle (plus more_recycles): the streams whose solids over the fresh feed's give the
+    circulating load; size_unit: "um" or "mm", the unit the page shows its sizes in; spec:
+    the builder spec of the template; auto_layout: positions from models/builder.layout;
+    assay (e.g. "Cu_pct"), assay_label and tailing: the summary adds grade and recovery.
     """
 
     key: str
@@ -131,6 +268,12 @@ class Template:
     king_ref: str
     size_unit: str
     assumption: str = ""
+    spec: Callable[..., Spec] | None = None
+    auto_layout: bool = False
+    more_recycles: tuple[str, ...] = ()
+    assay: str = ""
+    assay_label: str = ""
+    tailing: str = ""
 
 
 TEMPLATES: dict[str, Template] = {
@@ -138,12 +281,24 @@ TEMPLATES: dict[str, Template] = {
         "grinding", "Grinding circuit (Geco)", grinding_circuit, GRINDING_DEFAULTS, "fresh feed",
         "cyclone underflow", "cyclone overflow", "King Sec. 10.3, Examples 10.2-10.4", "um",
         "The fresh feed (163.2 t/h at 80 % solids and its size distribution) is an assumption "
-        "for this project, not from the book."),
+        "for this project, not from the book.", grinding_spec),
     "crushing": Template(
         "crushing", "Crushing circuit (screen and cone crusher)", crushing_circuit, CRUSHING_DEFAULTS,
         "fresh feed", "screen oversize", "screen undersize", "King Sec. 10.3, 4.2 and Eq. 5.46-5.53",
         "mm",
-        "The fresh feed is the cone crusher test feed of this project, not from the book."),
+        "The fresh feed is the cone crusher test feed of this project, not from the book.", crushing_spec),
+    "fig_10_1": Template(
+        "fig_10_1", "King Fig. 10.1 (splitters)", fig_10_1_circuit, FIG_10_1_DEFAULTS, "fresh feed",
+        "classifier coarse", "final concentrate", "King Sec. 10.3, Fig. 10.1", "um",
+        "The structure of King Fig. 10.1 with splitters and pass-through mills; the feed and the split "
+        "fractions are those of the Prompt 8 test, not from the book.", fig_10_1_spec, True),
+    "flotation_circuit": Template(
+        "flotation_circuit", "Rougher-scavenger-cleaner flotation", flotation_circuit, FLOTATION_DEFAULTS,
+        "fresh feed", "scavenger concentrate", "final concentrate", "King Sec. 9.8 and 10.3", "um",
+        "Feed, minerals and rate classes of the Prompt 10 reference case; the rate constants are illustrative, "
+        "not from the book. Without entrainment in the model, cleaning cannot reject non-floating gangue, so "
+        "the cleaner raises recovery but not grade.", flotation_spec, True, ("cleaner tailing",), "Cu_pct",
+        "Cu", "final tailing"),
 }
 
 
@@ -161,16 +316,28 @@ def solve_template(key: str, settings: Mapping[str, Mapping[str, Any]] | None = 
     return plant.solve(**solve_options)
 
 
+def template_spec(key: str, settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """The builder spec of template `key` with `settings` (to copy it into the builder)."""
+    return template(key).spec(settings)
+
+
 def summary(key: str, result: FlowsheetResult) -> dict[str, float]:
-    """The headline values of a solved template: product_tph, circulating_load_pct
-    (recycle solids / fresh feed solids x 100), product_p80_um, passes and balance_error."""
+    """The headline values of a solved template: product_tph, recycle_tph (recycle streams),
+    circulating_load_pct (recycle solids / fresh feed solids x 100), product_p80_um, passes
+    and balance_error; for a template with an assay also grade_pct and tailing_grade_pct (%
+    of the assay) and recovery_pct (% of the assay in the feed that reaches the product)."""
     t = template(key)
-    product = result.streams[t.product]
-    return {"product_tph": product.solids_tph,
-            "circulating_load_pct": 100.0 * result.streams[t.recycle].solids_tph
-            / result.streams[t.fresh_feed].solids_tph,
-            "product_p80_um": p80_um(product), "passes": result.passes,
-            "balance_error": result.balance_error}
+    product, fresh = result.streams[t.product], result.streams[t.fresh_feed]
+    recycle = sum(result.streams[name].solids_tph for name in (t.recycle, *t.more_recycles))
+    values = {"product_tph": product.solids_tph, "recycle_tph": recycle,
+              "circulating_load_pct": 100.0 * recycle / fresh.solids_tph,
+              "product_p80_um": p80_um(product), "passes": result.passes,
+              "balance_error": result.balance_error}
+    if t.assay:
+        grade = product.assay(t.assay)
+        values |= {"grade_pct": grade, "tailing_grade_pct": result.streams[t.tailing].assay(t.assay),
+                   "recovery_pct": 100.0 * product.solids_tph * grade / (fresh.solids_tph * fresh.assay(t.assay))}
+    return values
 
 
 def percent_passing(stream: Stream, size_um: float) -> float:
@@ -181,13 +348,17 @@ def percent_passing(stream: Stream, size_um: float) -> float:
 def what_if_feed_rate(key: str, settings: Mapping[str, Mapping[str, Any]] | None = None,
                       factors: tuple[float, ...] = WHAT_IF_FACTORS, **solve_options: Any) -> pd.DataFrame:
     """Circulating load (%) and product P80 (um) for fresh feed rates of `factors` times the
-    template's rate (60 % to 125 % in five steps by default)."""
+    template's rate (60 % to 125 % in five steps by default); for a template with an assay
+    also the recovery (%) and the product grade (%)."""
     base = merged(template(key).defaults, settings)
     rows = []
     for factor in factors:
         rate = factor * base["feed"]["solids_tph"]
         values = summary(key, solve_template(key, {**base, "feed": {**base["feed"], "solids_tph": rate}},
                                              **solve_options))
-        rows.append({"Fresh feed (t/h)": rate, "Circulating load (%)": values["circulating_load_pct"],
-                     "Product P80 (um)": values["product_p80_um"]})
+        row = {"Fresh feed (t/h)": rate, "Circulating load (%)": values["circulating_load_pct"],
+               "Product P80 (um)": values["product_p80_um"]}
+        if "recovery_pct" in values:
+            row |= {"Recovery (%)": values["recovery_pct"], "Product grade (%)": values["grade_pct"]}
+        rows.append(row)
     return pd.DataFrame(rows)

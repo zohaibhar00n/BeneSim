@@ -51,11 +51,12 @@ def test_grinding_example(at: AppTest) -> None:
 def test_header_and_templates_tab(at: AppTest) -> None:
     assert at.title[0].value == "Flowsheet studio"
     assert at.tabs[0].label.endswith("Templates")
+    assert any(t.label.endswith("Builder") for t in at.tabs)
 
 
 def test_report_has_the_charts_and_tables(at: AppTest) -> None:
     item = report_item(template(at, "grinding"))
-    assert item["title"] == "Flowsheet studio" and item["check_ids"] == ["FIG-10.1", "RG-7.1", "RG-7.2"]
+    assert item["title"] == "Flowsheet studio" and item["check_ids"] == ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
     diagram, sizes, history, load, p80 = item["charts"]
     assert diagram["kind"] == "drawing" and len(diagram["polygons"]) == 3
     assert [s["name"] for s in sizes["series"]] == ["Fresh feed", "Cyclone underflow", "Cyclone overflow"]
@@ -97,3 +98,65 @@ def test_book_check_tab(at: AppTest) -> None:
     badges = " ".join(m.value for m in at.markdown)
     assert "FIG-10.1: Pass" in badges
     assert "RG-7.1: Reference value" in badges and "RG-7.2: Reference value" in badges
+    assert "RG-7.3: Reference value" in badges
+
+
+def test_fig_10_1_template(at: AppTest) -> None:
+    assert cards(template(at, "fig_10_1")) == ["27.27 t/h", "150.0 %", "630.0 µm", "46"]
+    diagram = report_item(at)["charts"][0]
+    assert any(len(a["x"]) == 4 for a in diagram["arrows"])  # recycles routed underneath
+
+
+def test_flotation_template(at: AppTest) -> None:
+    template(at, "flotation_circuit")
+    assert [m.label for m in at.metric][:5] == ["Concentrate", "Cu grade", "Cu recovery", "Recycle", "Passes"]
+    assert cards(at) == ["8.429 t/h", "11.09 %", "90.0 %", "0.7063 t/h"]
+    assert any("cleaner raises recovery but not grade" in i.value for i in at.info)
+    assert not at.error and not at.warning
+
+
+def builder_cards(app: AppTest) -> list[str]:
+    """The values of the builder's cards (after the Templates tab's five)."""
+    return [m.value for m in app.metric][5:]
+
+
+def test_builder_example_checks_and_solves(at: AppTest) -> None:
+    at.button(key="flowsheet_builder_example").click().run()
+    assert builder_cards(at) == []
+    at.button(key="flowsheet_builder_check").click().run()
+    assert any(i.value.startswith("No problems found: 6 units") for i in at.info)
+    at.button(key="flowsheet_builder_solve").click().run()
+    assert not at.exception
+    assert builder_cards(at)[:4] == ["100.0 t/h", "100.0 t/h", "379.9 t/h", "46"]
+    assert float(builder_cards(at)[4]) < 1e-9
+    at.button(key="flowsheet_builder_add_report").click().run()
+    item = at.session_state["report_items"][-1]
+    assert item["title"] == "Flowsheet builder" and item["charts"][0]["kind"] == "drawing"
+    assert set(item["tables"]) == {"Streams", "Units", "Passes"}
+
+
+def test_builder_starts_from_a_template(at: AppTest) -> None:
+    at.selectbox(key="flowsheet_builder_template").select("flotation_circuit").run()
+    at.button(key="flowsheet_builder_copy").click().run()
+    at.button(key="flowsheet_builder_solve").click().run()
+    assert not at.exception and builder_cards(at)[1] == "100.0 t/h" and builder_cards(at)[3] == "12"
+
+
+def test_builder_unit_form_shows_the_parameters(at: AppTest) -> None:
+    at.selectbox(key="flowsheet_builder_edit").select("rougher").run()
+    labels = [n.label for n in at.number_input]
+    assert "Effective volume per cell (m³)" in labels and "Concentrate solids (%)" in labels
+
+
+def test_builder_refuses_an_unconnected_port(at: AppTest) -> None:
+    spec = at.session_state["flowsheet_builder_spec"]
+    broken = {**spec, "connections": [c for c in spec["connections"] if c["port"] != "tailing"
+                                      or c["from"] != "scavenger"]}
+    at.session_state["flowsheet_builder_spec"] = broken
+    at.session_state["flowsheet_builder_version"] += 1
+    at.run()
+    at.button(key="flowsheet_builder_check").click().run()
+    assert "The flowsheet has 1 problem" in at.error[0].value
+    assert any("Port 'tailing' of unit 'scavenger' is not connected" in m.value for m in at.markdown)
+    at.button(key="flowsheet_builder_solve").click().run()
+    assert not at.exception and "cannot be solved yet" in at.error[0].value

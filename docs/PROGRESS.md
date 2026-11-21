@@ -15,8 +15,9 @@
 | P10 | done | 2026-11-20 | 614 passed | Flotation (models/flotation.py: batch test fit Eq. 9.113-9.114, perfectly mixed cell Eq. 9.125 with the residence time from the tailing flow Eq. 9.122-9.124 and water Eq. 9.129-9.131, bank of cells, size factor Eq. 9.126 and 9.128), Flotation page (batch test and bank of cells), check RG-9.1 |
 | P11 | done | 2026-11-21 | 654 passed | Thickening and filtration (models/dewatering.py: Richardson-Zaki Eq. 6.16 and extended Wilhelm-Naide Eq. 6.19 settling, batch flux Eq. 6.1, maximum feed flux Eq. 6.21-6.25, rating and design Eq. 6.27-6.29, underflow % solids, filter test Eq. 6.55-6.57, rotary drum Eq. 6.58), King Example 6.2 data, Thickening and filtration page, checks RG-10.1, EX-6.2a and EX-6.2b; Gate B (docs/GATE_B.md) |
 | P12 | done | 2026-11-21 | 676 passed | Report generator in the UET CEP format: report figures redrawn with matplotlib (reports/figures.py), the kit's uet_builder (reports/uet_builder.py), Word report (reports/word_report.py: cover, acknowledgement, abstract from facts, contents, a chapter per item, Book Checks, References), report workbook (reports/excel_report.py, ui/export styling moved there), purpose and King numbers stored in report items, Report page |
+| P13 | done | 2026-11-21 | 716 passed | Flowsheet builder: unit library (models/unit_library.py: splitter, sump, Karra screen, Plitt and simple hydrocyclones, jaw and cone crushers, ball mill, dense-medium separator, flotation bank, thickener, separator by type, pass-through), builder specs with plain-word checks, JSON save and open and automatic layout (models/builder.py), templates King Fig. 10.1 (splitters) and rougher-scavenger-cleaner flotation, recycles routed underneath in the diagram, Builder tab on the Flowsheet studio page, check RG-7.3 |
 
-Last test run (P12): `676 passed in 438.92s`
+Last test run (P13): `716 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -106,6 +107,14 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   00 until Word updates the fields (click Yes when Word asks). The Word Results section has the results table and
   the figures; the other stored tables go to the Excel workbook. The other choices are in docs/QUESTIONS.md,
   items 134-143.
+
+- P13: the unit library is models/unit_library.py, not models/units.py (that file holds the unit conversions;
+  docs/QUESTIONS.md, item 144). The flotation template gives each rate class its own particle type so the recycles keep
+  their rate classes; this gives the prompt's 89.98 % (item 145). It settles in 12 passes, not 11 (item 147).
+- P13: RG-7.3 (89.98 % Cu recovery, rate constants illustrative) is a reference value. The library defaults the prompt does
+  not give (thickener 50 % solids, separator 0.5, sump 60 %) are in item 151; the other choices are in items 144-156.
+- P13: two new logo files are in assets/ ("uet logo.png" and 1000292132.png); the report still looks for
+  assets/uet_logo.png and assets/dept_logo.png, so rename them to those names if they are the cover logos.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -212,3 +221,11 @@ Down and Remove, and the cards count items, figures, equations and book checks p
 format), edit the Introduction, Acknowledgement and Abstract, and open **Planned outline** to see the chapters. Press
 **Build Word report** and then **Download BeneSim_CEP_Report.docx**; when Word asks to update the fields, click Yes.
 **Build Excel workbook** gives BeneSim_results.xlsx with a sheet per item and a Checks sheet.
+
+## P13 - how to try the Flowsheet builder
+Open **Plant > Flowsheet studio**. On **Templates**, choose **King Fig. 10.1 (splitters)** (27.27 t/h of concentrate, two tear
+streams, recycles drawn underneath) or **Rougher-scavenger-cleaner flotation** (8.429 t/h at 11.09 % Cu, 90.0 % recovery, 12
+passes). Open the **Builder** tab: King Fig. 10.1 is loaded; press **Check** (no problems), then **Solve** for cards, the diagram,
+the stream table and the convergence chart. Edit the units table (name and type), pick a unit in **Unit to edit** to change its
+parameters, edit the connections (to a unit or "product: <name>"), or use **Start from template** to copy a template in;
+**Save flowsheet (JSON)** and **Open flowsheet (JSON)** keep your plant as a file.

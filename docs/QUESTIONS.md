@@ -488,3 +488,50 @@ written down so you can change it.
 143. **Comparison with the Book.** Each of the item's checks is one bullet: ID and badge text, quantity,
      book and BeneSim values with units, and the check's note. The Book Checks table shows "–" as the
      book value of reference checks.
+
+## P13 - flowsheet builder (unattended choices)
+144. **File of the unit library.** The prompt names models/units.py, but that file already holds the metric
+     and imperial unit conversions of Prompt 4 and models/sizes.py imports it, so the library there would
+     make a circular import. The library is models/unit_library.py; models/units.py is unchanged.
+145. **Rate classes in circuits.** A Stream carries solids by size and particle type, not by rate class. If a
+     mineral's rate classes were applied again at every bank, a recycled cleaner tailing would float like
+     fresh feed. The flotation template therefore gives each rate class its own particle type (for example
+     "chalcopyrite (k 1.5)"); this reproduces the prompt's values (8.429 t/h, 11.09 % Cu, 89.98 %). With one
+     type per mineral the circuit would give 3.29 t/h at 31.1 % Cu. The flotation bank still accepts
+     several rate classes per type, for a bank fed only fresh feed.
+146. **Water rounding in flotation.** The cleaner is fed at the concentrate % solids (35 %), so its tailing
+     water is a rounding error around 0 (the cleaner tailing comes out empty). models/flotation.py now
+     counts a shortfall of the tailing water below 1e-9 x feed water + 1e-12 t/h as 0 instead of raising
+     "too wet"; P10's results do not change.
+147. **Passes.** The flotation circuit settles in 12 passes with BeneSim's tolerance of 1e-10 (the prompt says
+     "about 11"); the test accepts 9 to 13.
+148. **Size class of the flotation feed.** The Prompt 10 case has no sizes; the template's feed has one size
+     class (all finer than 150 µm). The flotation model does not use the size, so the size chart is left out
+     and P80 shows "–".
+149. **Recycle of the flotation circuit.** "Recycle 0.706 t/h" is the cleaner tailing (0 t/h) plus the
+     scavenger concentrate (0.7063 t/h); the circulating load of that template is this recycle over the fresh
+     feed (0.71 %).
+150. **Fig. 10.1 template.** The mills of King Fig. 10.1 are a "pass-through" unit (it wraps the existing
+     `identity`); the splitters' first products are the classifier coarse and the concentrates. The feed and
+     fractions are those of the Prompt 8 test.
+151. **Library defaults the prompt does not give.** Splitter 0.5; sump target 60 %; thickener underflow
+     50 % solids; separator by type: 0.5 for unnamed types and 0.5 of the water; dense-medium separator
+     the Dense-medium page example (ρ50 1.50, Ic 0.02, form 3) with the water split like the solids; jaw
+     crusher the Crushers page example (OSS 100 mm, PT 0.90); the cyclones, ball mill, screen and cone
+     crusher the template values. Please change them if you prefer others.
+152. **Thickener drier than its target.** When the feed is already thicker than the underflow target, all its
+     water goes to the underflow and the unit warns (an error would stop recycles from their empty start).
+153. **Builder tables.** Streamlit's editable tables cannot select a row, so a "Unit to edit" box picks the
+     unit whose form is shown. "From unit" and "To" are typed (a unit name, or "product: <name>"), so that
+     renaming a unit cannot break the table; Check names any unknown name. A unit's parameters are kept by
+     its name.
+154. **Builder feeds.** A feed's stream is "As loaded" (from a template or JSON file), the example feed (King
+     Table 2.1 at 100 t/h, 60 % solids, 2.65 t/m³, with the editor's added top mesh), the stored feed, or
+     the feed editor (one editor shared by the feeds that use it).
+155. **Builder results.** The builder has no fresh-feed or product roles, so its cards are fresh feed,
+     products, tear streams (t/h), passes and balance error; the size chart shows the feeds and products. It
+     solves only on Solve (the page's Run button), and "Load book example" loads King Fig. 10.1.
+156. **Automatic layout.** Units left to right in calculation order; recycles routed underneath, streams
+     that skip a unit routed above; the first feed of the first unit on its left, other feeds and products
+     above their unit (the last unit's first product to its right). The grinding and crushing templates keep
+     their drawn positions.

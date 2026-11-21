@@ -1,5 +1,6 @@
 """Flowsheet studio: whole circuits with recycle streams, solved by the sequential modular
-method, King (2012) Sec. 10.3."""
+method, King (2012) Sec. 10.3. The Templates tab solves ready-made plants; the Builder tab
+(ui/flowsheet_builder.py) lets the user draw a plant from the unit library."""
 
 import time
 from typing import Any, NamedTuple
@@ -8,13 +9,19 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from models.flowsheet import FlowsheetResult, stream_table
+from models.builder import layout
+from models.flowsheet import FlowsheetResult
 from models.stream import Stream
 from models.templates import TEMPLATES, Template, solve_template, summary, what_if_feed_rate
+from models.unit_library import unit_type
 from ui.charts import line_chart, show_chart, size_curve_chart
+from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equations, history_chart, param_field,
+                        passes_table, show_tables, solver_settings, solver_values, streams_table, unit_input,
+                        widget_value)
 from ui.diagrams import SIZE_UNITS, flowsheet_diagram
 from ui.equations import show_equations, values_table
-from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
+from ui.flowsheet_builder import show_builder
+from ui.format import fmt, fmt_pct, unit_symbol
 from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
@@ -23,26 +30,12 @@ PAGE = "flowsheet"
 TITLE = "Flowsheet studio"
 PURPOSE = "Solve whole circuits with recycle streams"
 KING_REF = "King Sec. 10.3"
-CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2"]
-TOLERANCE = 1e-10
-SOLVER = {"damping": 1.0, "max_passes": 500}
+CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
 
 
 def key(name: str) -> str:
     """Widget key on this page."""
     return page_key(PAGE, name)
-
-
-class Field(NamedTuple):
-    """A unit input: label with unit, min, max, step, format ("" for a whole number, "toggle"
-    for on/off) and help text."""
-
-    label: str
-    low: float
-    high: float
-    step: float
-    format: str
-    help: str
 
 
 FEED_FIELDS: dict[str, Field] = {
@@ -51,62 +44,28 @@ FEED_FIELDS: dict[str, Field] = {
                             "Solids by mass in the fresh feed; 100 % is a dry feed."),
     "density_t_m3": Field("Ore density (t/m3)", 1.0, 20.0, 0.05, "%.2f", "Density of the ore particles."),
 }
-CYCLONE_FIELDS: dict[str, Field] = {
-    "Dc": Field("Cyclone diameter Dc (m)", 0.01, 3.0, 0.01, "%.3f", "Inside diameter of the cylinder."),
-    "Di": Field("Inlet diameter Di (m)", 0.005, 1.5, 0.005, "%.3f", "Diameter of the feed inlet."),
-    "Do": Field("Vortex-finder diameter Do (m)", 0.005, 1.5, 0.005, "%.3f", "Diameter of the overflow pipe."),
-    "Du": Field("Spigot diameter Du (m)", 0.005, 1.0, 0.005, "%.3f", "Diameter of the underflow outlet."),
-    "h": Field("Height h (m)", 0.05, 10.0, 0.01, "%.3f",
-               "Distance from the bottom of the vortex finder to the spigot."),
-    "head_m": Field("Feed head H (m)", 0.5, 100.0, 0.1, "%.2f", "Feed head in m of slurry."),
-    "n_cyclones": Field("Number of cyclones (-)", 1, 100, 1, "", "Cyclones in the battery; the feed divides equally."),
-    "kS": Field("Calibration factor kS (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the volume split S."),
-    "kD": Field("Calibration factor kD (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the cut size d50c."),
-    "kL": Field("Calibration factor kL (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the sharpness λ."),
-}
-MILL_FIELDS: dict[str, Field] = {
-    "net_power_kw": Field("Net power P (kW)", 0.0, 50000.0, 10.0, "%.1f", "Net power drawn by the mill."),
-    "S1E": Field("S1E (t/kWh)", 0.0, 10.0, 0.05, "%.3f", "Specific selection function at d1 = 1 mm."),
-    "zeta1": Field("ζ1 (-)", -5.0, 5.0, 0.01, "%.3f", "First shape constant of the selection function."),
-    "zeta2": Field("ζ2 (-)", -5.0, 5.0, 0.01, "%.3f", "Second shape constant of the selection function."),
-    "K": Field("K (-)", 0.0, 1.0, 0.01, "%.3f", "Weight of the first term of the breakage function."),
-    "n1": Field("n1 (-)", 0.05, 5.0, 0.01, "%.3f", "First exponent of the breakage function."),
-    "n2": Field("n2 (-)", 0.1, 10.0, 0.1, "%.2f", "Second exponent of the breakage function."),
-    "mixers": Field("Mixers in series (-)", 1, 10, 1, "", "Equal perfectly mixed mills in series."),
-}
-SCREEN_FIELDS: dict[str, Field] = {
-    "aperture_mm": Field("Aperture h (mm)", 1.0, 250.0, 1.0, "%.2f", "Opening of the screen cloth."),
-    "wire_mm": Field("Wire diameter (mm)", 0.1, 50.0, 0.5, "%.2f", "Diameter of the wire of the cloth."),
-    "angle_deg": Field("Deck angle (deg)", 0.0, 45.0, 1.0, "%.1f", "Slope of the deck from the horizontal."),
-    "length_m": Field("Screen length (m)", 0.5, 20.0, 0.1, "%.2f", "Length of the deck."),
-    "width_m": Field("Screen width (m)", 0.3, 10.0, 0.1, "%.2f", "Width of the deck."),
-    "bulk_density": Field("Bulk density (kg/m3)", 300.0, 4000.0, 50.0, "%.0f", "Bulk density of the feed."),
-    "deck": Field("Deck (1 = top) (-)", 1, 10, 1, "", "Position of the deck from the top."),
-    "wet": Field("Wet screening", 0, 1, 1, "toggle", "Wet screening with sprays (factor E)."),
-}
-CONE_FIELDS: dict[str, Field] = {
-    "css_mm": Field("Closed-side setting CSS (mm)", 1.0, 500.0, 1.0, "%.1f",
-                    "Narrowest gap between the mantle and the bowl liner."),
-    "alpha1": Field("α1 (-)", 0.1, 1.5, 0.05, "%.2f", "d1 = α1 × CSS: smaller particles are not broken again."),
-    "alpha2": Field("α2 (-)", 0.5, 6.0, 0.1, "%.2f", "d2 = α2 × CSS + d*: larger particles are always broken again."),
-    "n": Field("Exponent n (-)", 0.5, 5.0, 0.1, "%.2f", "Shape of the classification function."),
-    "d_star": Field("d* (mm)", 0.0, 100.0, 1.0, "%.1f", "Added to d2; typical 0 mm."),
-    "K": Field("K (-)", 0.0, 1.0, 0.05, "%.2f", "Weight of the first term of the breakage function."),
-    "n1": Field("n1 (-)", 0.05, 5.0, 0.05, "%.2f", "First exponent of the breakage function."),
-    "n2": Field("n2 (-)", 0.1, 10.0, 0.1, "%.2f", "Second exponent of the breakage function."),
-}
+
+
+def library_fields(type_key: str, names: tuple[str, ...] | None = None) -> dict[str, Field]:
+    """The inputs of unit type `type_key` (all its number and toggle parameters, or `names`)."""
+    params = unit_type(type_key).params
+    return {p.name: param_field(p) for p in params
+            if (names is None and p.kind in ("float", "int", "bool")) or (names and p.name in names)}
+
+
+BANK_FIELDS = library_fields("flotation_bank", ("n_cells", "v_cell_m3", "gamma", "conc_solids_pct"))
 FIELDS: dict[str, dict[str, dict[str, Field]]] = {
     "grinding": {"feed": FEED_FIELDS,
                  "sump": {"target_percent_solids": Field(
                      "Target solids (% by mass)", 5.0, 95.0, 0.5, "%.1f",
                      "The sump adds water to reach this; none when the pulp is already wetter.")},
-                 "cyclones": CYCLONE_FIELDS, "ball mill": MILL_FIELDS},
-    "crushing": {"feed": FEED_FIELDS, "screen": SCREEN_FIELDS, "cone crusher": CONE_FIELDS},
-}
-SOLVER_FIELDS: dict[str, Field] = {
-    "damping": Field("Damping (-)", 0.05, 1.0, 0.05, "%.2f",
-                     "New guess = damping × calculated + (1 − damping) × old; 1 is plain direct substitution."),
-    "max_passes": Field("Largest number of passes (-)", 10, 5000, 10, "", "The solver stops after this many passes."),
+                 "cyclones": library_fields("cyclone_plitt"), "ball mill": library_fields("ball_mill")},
+    "crushing": {"feed": FEED_FIELDS, "screen": library_fields("screen"),
+                 "cone crusher": library_fields("cone_crusher")},
+    "fig_10_1": {"feed": FEED_FIELDS, **{unit: library_fields("splitter")
+                                        for unit in ("classifier", "rougher", "scavenger", "cleaner")}},
+    "flotation_circuit": {"feed": {name: FEED_FIELDS[name] for name in ("solids_tph", "percent_solids")},
+                          "rougher": BANK_FIELDS, "cleaner": BANK_FIELDS, "scavenger": BANK_FIELDS},
 }
 # Unit results shown in the table: (unit, result name, label, unit of the value).
 UNIT_RESULTS: dict[str, list[tuple[str, str, str, str]]] = {
@@ -123,17 +82,11 @@ UNIT_RESULTS: dict[str, list[tuple[str, str, str, str]]] = {
                  ("cone crusher", "F80", "Crusher feed F80", "mm"),
                  ("cone crusher", "P80", "Crusher product P80", "mm"),
                  ("cone crusher", "reduction_ratio", "Crusher reduction ratio", "")],
+    "fig_10_1": [],
+    "flotation_circuit": [(unit, "mass_pull_pct", f"{unit.capitalize()} mass pull", "%")
+                          for unit in ("rougher", "cleaner", "scavenger")],
 }
 
-TEX = {
-    "mix": r"m_{ij}^{\,feed} = \sum_{k} m_{ij}^{(k)}, \qquad W^{feed} = \sum_k W^{(k)}",
-    "ds": r"x^{(n+1)} = d\,F\!\left(x^{(n)}\right) + (1 - d)\,x^{(n)}",
-    "change": r"\Delta^{(n)} = \max \frac{\left|F\!\left(x^{(n)}\right) - x^{(n)}\right|}"
-              r"{\max\left(\left|F\!\left(x^{(n)}\right)\right|, \left|x^{(n)}\right|\right)} < \varepsilon",
-    "cl": r"CL = \frac{\text{recycle solids}}{\text{fresh feed solids}} \times 100\ \%",
-    "balance": r"\text{error} = \frac{\max\left|\text{feeds} + \text{water added} + \text{size change}"
-               r" - \text{products}\right|}{\text{feeds} + \text{water added}}",
-}
 NOTES = """
 - **Method (King Sec. 10.3, Eq. 10.1-10.20):** a plant is a set of units joined by streams.
   Every unit model has one feed and one to three products; where several streams enter a
@@ -160,10 +113,22 @@ NOTES = """
   the oversize goes to the cone crusher (the cone settings of the Crushers page) and back to
   the screen; the undersize is the product. The fresh feed is 150 t/h dry with the cone
   crusher test feed.
-- **Circulating load** = recycle solids (cyclone underflow, or screen oversize) over the
-  fresh feed solids.
+- **King Fig. 10.1 (splitters):** the structure of King Fig. 10.1 with pass-through mills and
+  splitters for the classifier (60 % to coarse), rougher (30 % to concentrate), scavenger
+  (20 %) and cleaner (70 %); 100 t/h at 60 % solids. It has two tear streams.
+- **Rougher-scavenger-cleaner flotation:** fresh feed, cleaner tailing and scavenger
+  concentrate go to the rougher bank (4 cells); the rougher concentrate goes to the cleaner
+  bank (3 cells) and the rougher tailing to the scavenger bank (4 cells); the products are the
+  cleaner concentrate and the scavenger tailing. Feed, minerals and rate classes of the Prompt 10
+  reference case (rate constants illustrative), cells of 20 m³, concentrates at 35 % solids and
+  the residence time from the tailing flow (King Sec. 9.8). Each rate class is its own particle
+  type, so the streams carry the rate classes round the recycles. Without entrainment in the
+  model, cleaning cannot reject non-floating gangue, so the cleaner raises recovery but not grade.
+- **Circulating load** = recycle solids (cyclone underflow, screen oversize, classifier coarse, or
+  cleaner tailing plus scavenger concentrate) over the fresh feed solids.
 - **Diagram:** dashed arrows are the tear streams; amber arrows are the streams on a
-  recycle loop.
+  recycle loop. Templates without fixed positions are laid out left to right in calculation
+  order, with the recycles routed underneath.
 """
 
 
@@ -172,31 +137,13 @@ def widget_key(template_key: str, unit: str, param: str) -> str:
     return key(f"{template_key}_{unit.replace(' ', '_')}_{param}")
 
 
-def widget_value(field: Field, value: Any) -> Any:
-    """`value` as the type of its input: bool for a toggle, int for a whole number, else float."""
-    return bool(value) if field.format == "toggle" else int(value) if not field.format else float(value)
-
-
 def example_values(template_key: str) -> dict[str, Any]:
     """Widget values of the template's settings and the solver's defaults; the stored runs are
     cleared so that the example solves at once."""
     defaults = TEMPLATES[template_key].defaults
     values = {widget_key(template_key, unit, param): widget_value(f, defaults[unit][param])
               for unit, fields in FIELDS[template_key].items() for param, f in fields.items()}
-    solver = {key(name): widget_value(SOLVER_FIELDS[name], value) for name, value in SOLVER.items()}
-    return {**values, **solver, key("ran"): {}}
-
-
-def unit_input(field: Field, widget: str) -> Any:
-    """Draw one input; returns its value as float, int or bool."""
-    label = unit_symbol(field.label)
-    if field.format == "toggle":
-        return bool(st.toggle(label, key=widget, help=field.help))
-    if not field.format:
-        return int(st.number_input(label, int(field.low), int(field.high), step=int(field.step), key=widget,
-                                   help=field.help))
-    return float(st.number_input(label, float(field.low), float(field.high), step=float(field.step),
-                                 format=field.format, key=widget, help=field.help))
+    return {**values, **solver_values(key), key("ran"): {}}
 
 
 def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
@@ -209,12 +156,6 @@ def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
             settings[unit] = {param: unit_input(f, widget_key(template_key, unit, param))
                               for param, f in fields.items()}
     return settings
-
-
-def solver_settings() -> dict[str, Any]:
-    """The Model section: damping and the largest number of passes."""
-    with section("Model", ":material/tune:"):
-        return {name: unit_input(f, key(name)) for name, f in SOLVER_FIELDS.items()}
 
 
 class Inputs(NamedTuple):
@@ -241,7 +182,7 @@ def settings() -> tuple[Inputs, bool]:
         for name in example_values(template_key):
             st.session_state[name] = st.session_state[name]
     unit_values = unit_settings(chosen)
-    solver = solver_settings()
+    solver = solver_settings(key)
     run = st.button("Run", key=key("run"), type="primary", icon=":material/play_arrow:", width="stretch",
                     help="Solve the circuit with these settings.")
     return Inputs(TEMPLATES[chosen], unit_values, solver), run
@@ -277,14 +218,18 @@ def size_values(stream: Stream, size_unit: str) -> tuple[np.ndarray, np.ndarray]
 def diagram_chart(inp: Inputs, params: dict[str, Any], result: FlowsheetResult) -> dict:
     """Chart 1: the flowsheet with every stream labelled."""
     plant, positions = inp.template.build(params["settings"])
+    routes = layout(plant).routes if inp.template.auto_layout else None
     fig, data = flowsheet_diagram(plant, result, positions, inp.template.size_unit,
-                                  title=f"Flowsheet: {inp.template.title}")
+                                  title=f"Flowsheet: {inp.template.title}", routes=routes)
     show_chart(fig, data, key=key("chart_diagram"))
     return data
 
 
-def size_chart(t: Template, result: FlowsheetResult) -> dict:
-    """Chart 2: size curves of the fresh feed, the recycle and the product."""
+def size_chart(t: Template, result: FlowsheetResult) -> dict | None:
+    """Chart 2: size curves of the fresh feed, the recycle and the product (none for a feed
+    with a single size class)."""
+    if result.streams[t.fresh_feed].grid.n < 2:
+        return None
     curves = {}
     for name, role in ((t.fresh_feed, "feed"), (t.recycle, "recycle"), (t.product, "product1")):
         x, y = size_values(result.streams[name], t.size_unit)
@@ -295,29 +240,26 @@ def size_chart(t: Template, result: FlowsheetResult) -> dict:
     return data
 
 
-def history_chart(result: FlowsheetResult) -> dict:
-    """Chart 3: the change of each pass, log axis, with the tolerance."""
-    passes = np.arange(1, result.passes + 1)
-    series = {"Largest relative change": {"y": result.changes, "role": "product1"},
-              "Tolerance": {"y": np.full(result.passes, TOLERANCE), "role": "extra", "dash": True}}
-    fig, data = line_chart(passes, series, "Pass (-)", "Largest relative change (-)", log_y=True,
-                           title="Convergence: change of the tear streams at each pass")
-    show_chart(fig, data, key=key("chart_history"))
-    return data
+def what_if_series(t: Template, values: dict[str, float], table: pd.DataFrame) -> list[tuple]:
+    """(name, what, y values, this circuit's value, unit) of the two what-if charts."""
+    if t.assay:
+        return [(f"{t.assay_label} recovery", "recovery", table["Recovery (%)"], values["recovery_pct"], "%"),
+                (f"Concentrate {t.assay_label} grade", "concentrate grade", table["Product grade (%)"],
+                 values["grade_pct"], "%")]
+    p80 = table["Product P80 (um)"] / SIZE_UNITS[t.size_unit]
+    return [("Circulating load", "circulating load", table["Circulating load (%)"],
+             values["circulating_load_pct"], "%"),
+            ("Product P80", "product P80", p80, values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit)]
 
 
 def what_if_charts(t: Template, values: dict[str, float], table: pd.DataFrame) -> list[dict]:
-    """Charts 4 and 5: circulating load and product P80 against the fresh feed rate."""
-    rate = table["Fresh feed (t/h)"]
-    p80 = table["Product P80 (um)"] / SIZE_UNITS[t.size_unit]
+    """Charts 4 and 5: circulating load and product P80 (or recovery and grade) against the
+    fresh feed rate."""
     charts = []
-    for name, what, y, here, unit in (
-            ("Circulating load", "circulating load", table["Circulating load (%)"],
-             values["circulating_load_pct"], "%"),
-            ("Product P80", "product P80", p80, values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit)):
+    for name, what, y, here, unit in what_if_series(t, values, table):
         series = {name: {"y": y, "role": "product1"},
                   "This circuit": {"x": [values["fresh_tph"]], "y": [here], "role": "extra", "markers": True}}
-        fig, data = line_chart(rate, series, "Fresh feed rate (t/h)", f"{name} ({unit})",
+        fig, data = line_chart(table["Fresh feed (t/h)"], series, "Fresh feed rate (t/h)", f"{name} ({unit})",
                                title=f"What if: {what} against the fresh feed rate")
         show_chart(fig, data, key=key(f"chart_what_if_{len(charts)}"))
         charts.append(data)
@@ -327,7 +269,8 @@ def what_if_charts(t: Template, values: dict[str, float], table: pd.DataFrame) -
 def unit_table(t: Template, result: FlowsheetResult) -> pd.DataFrame:
     """The main results of each unit."""
     return pd.DataFrame([{"Unit": unit, "Quantity": label, "Value": float(result.unit_results[unit][name]),
-                          "Unit of value": u} for unit, name, label, u in UNIT_RESULTS[t.key]])
+                          "Unit of value": u} for unit, name, label, u in UNIT_RESULTS[t.key]],
+                        columns=["Unit", "Quantity", "Value", "Unit of value"])
 
 
 def headline(t: Template, result: FlowsheetResult) -> dict[str, float]:
@@ -337,11 +280,15 @@ def headline(t: Template, result: FlowsheetResult) -> dict[str, float]:
 
 def result_rows(t: Template, result: FlowsheetResult, values: dict[str, float]) -> list[tuple]:
     """The circuit's results, for the report and Excel."""
-    rows = [("Product", values["product_tph"], "t/h"),
-            ("Circulating load", values["circulating_load_pct"], "%"),
-            ("Product P80", values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit),
-            ("Passes", values["passes"], ""), ("Balance error", values["balance_error"], ""),
-            ("Tear streams", ", ".join(result.tears), ""), ("Calculation order", ", ".join(result.order), "")]
+    rows = [("Product", values["product_tph"], "t/h"), ("Recycle", values["recycle_tph"], "t/h"),
+            ("Circulating load", values["circulating_load_pct"], "%")]
+    if t.assay:
+        rows += [(f"Product {t.assay_label} grade", values["grade_pct"], "%"),
+                 (f"{t.assay_label} recovery", values["recovery_pct"], "%"),
+                 (f"Tailing {t.assay_label} grade", values["tailing_grade_pct"], "%")]
+    rows += [("Product P80", values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit),
+             ("Passes", values["passes"], ""), ("Balance error", values["balance_error"], ""),
+             ("Tear streams", ", ".join(result.tears), ""), ("Calculation order", ", ".join(result.order), "")]
     return rows + [(label, float(result.unit_results[unit][name]), u)
                    for unit, name, label, u in UNIT_RESULTS[t.key]]
 
@@ -361,31 +308,33 @@ def input_rows(inp: Inputs, params: dict[str, Any]) -> list[tuple]:
 def equations(t: Template, result: FlowsheetResult, values: dict[str, float],
               solver: dict[str, Any]) -> list[dict]:
     """The engine's steps with their numbers."""
-    return [
-        {"label": "Mixing where several streams enter a unit (King Sec. 10.3)", "latex": TEX["mix"],
-         "values": {"Tear streams": ", ".join(result.tears), "Calculation order": " → ".join(result.order)}},
-        {"label": "Direct substitution on the tear streams (King Eq. 10.19), with damping d",
-         "latex": TEX["ds"], "values": {"Damping d": solver["damping"], "Passes": result.passes}},
-        {"label": "Change of a pass and the stopping rule", "latex": TEX["change"],
-         "values": {"Last change": result.changes[-1], "Tolerance ε": TOLERANCE}},
-        {"label": "Circulating load", "latex": TEX["cl"],
-         "values": {"Recycle": (result.streams[t.recycle].solids_tph, "t/h"),
-                    "Fresh feed": (values["fresh_tph"], "t/h"),
-                    "Circulating load": (values["circulating_load_pct"], "%")}},
-        {"label": "Plant balance", "latex": TEX["balance"],
-         "values": {"Water added": (result.water_added_tph, "t/h"), "Balance error": values["balance_error"]}},
-    ]
+    load = {"label": "Circulating load", "latex": TEX["cl"],
+            "values": {"Recycle": (values["recycle_tph"], "t/h"), "Fresh feed": (values["fresh_tph"], "t/h"),
+                       "Circulating load": (values["circulating_load_pct"], "%")}}
+    return [*engine_equations(result, solver["damping"]), load, balance_equation(result)]
 
 
 def cards(t: Template, values: dict[str, float]) -> None:
-    """The five result cards."""
+    """The five result cards (concentrate, grade, recovery, recycle and passes for a template
+    with an assay)."""
+    passes = Kpi("Passes", values["passes"], help="Passes of direct substitution until the tear streams settled.")
+    if t.assay:
+        kpi_row([
+            Kpi("Concentrate", values["product_tph"], "t/h", f"Solids in the {t.product}."),
+            Kpi(f"{t.assay_label} grade", values["grade_pct"], "%", f"{t.assay_label} assay of the {t.product}."),
+            Kpi(f"{t.assay_label} recovery", fmt_pct(values["recovery_pct"] / 100.0),
+                help=f"Share of the {t.assay_label} in the fresh feed that reaches the {t.product}."),
+            Kpi("Recycle", values["recycle_tph"], "t/h",
+                f"Solids in the {', '.join((t.recycle, *t.more_recycles))}."),
+            passes])
+        return
     kpi_row([
         Kpi("Product", values["product_tph"], "t/h", f"Solids in the {t.product}."),
         Kpi("Circulating load", fmt_pct(values["circulating_load_pct"] / 100.0),
             help=f"{t.recycle.capitalize()} solids over the fresh feed solids."),
         Kpi("Product P80", values["product_p80_um"] / SIZE_UNITS[t.size_unit], t.size_unit,
             "Size that 80 % of the product passes."),
-        Kpi("Passes", values["passes"], help="Passes of direct substitution until the tear streams settled."),
+        passes,
         Kpi("Balance error", fmt(values["balance_error"]),
             help="Largest imbalance of feeds, water added, size change and products, over the flow in."),
     ])
@@ -413,17 +362,13 @@ def solve(inp: Inputs, params: dict[str, Any]) -> tuple[FlowsheetResult, pd.Data
     return result, table
 
 
-def show_tables(t: Template, result: FlowsheetResult, values: dict[str, float],
-                tables: dict[str, pd.DataFrame]) -> None:
-    """Table tab: the results, then each table."""
-    st.markdown("**Results**")
-    st.dataframe(values_table({n: (v, u) for n, v, u in result_rows(t, result, values)}), hide_index=True,
-                 width="content")
-    for name, table in tables.items():
-        shown = table.rename(columns=unit_symbol)
-        st.markdown(f"**{name}**")
-        st.dataframe(fmt_table(shown, {c: "percent" for c in shown.columns if c.endswith("(%)")}),
-                     hide_index=True, width="stretch")
+def result_tables(t: Template, result: FlowsheetResult, what_if_table: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """The tables of the Table tab, the report and Excel."""
+    shown = what_if_table.assign(**{"Product P80 (um)": what_if_table["Product P80 (um)"]
+                                    / SIZE_UNITS[t.size_unit]}).rename(
+        columns={"Product P80 (um)": f"Product P80 ({t.size_unit})"})
+    return {"Streams": streams_table(result, t.size_unit), "Units": unit_table(t, result), "What if feed rate": shown,
+            "Passes": passes_table(result)}
 
 
 def show_results(inp: Inputs, run: bool) -> None:
@@ -444,19 +389,13 @@ def show_results(inp: Inputs, run: bool) -> None:
     cards(t, values)
     tabs = result_tabs()
     with tabs.charts:
-        charts = [diagram_chart(inp, params, result), size_chart(t, result), history_chart(result),
-                  *what_if_charts(t, values, what_if_table)]
-    streams = stream_table(result)
-    streams["P80 (um)"] = streams["P80 (um)"] / SIZE_UNITS[t.size_unit]
-    streams = streams.rename(columns={"P80 (um)": f"P80 ({t.size_unit})"})
-    what_if_table = what_if_table.assign(**{"Product P80 (um)": what_if_table["Product P80 (um)"]
-                                            / SIZE_UNITS[t.size_unit]}).rename(
-        columns={"Product P80 (um)": f"Product P80 ({t.size_unit})"})
-    tables = {"Streams": streams, "Units": unit_table(t, result), "What if feed rate": what_if_table,
-              "Passes": pd.DataFrame({"Pass": np.arange(1, result.passes + 1), "Change": result.changes})}
+        charts = [diagram_chart(inp, params, result), size_chart(t, result),
+                  history_chart(result, key("chart_history")), *what_if_charts(t, values, what_if_table)]
+        charts = [c for c in charts if c is not None]
+    tables = result_tables(t, result, what_if_table)
     equation_items = equations(t, result, values, params["solver"])
     with tabs.table:
-        show_tables(t, result, values, tables)
+        show_tables(values_table({n: (v, u) for n, v, u in result_rows(t, result, values)}), tables)
     with tabs.equations:
         show_equations(equation_items)
     with tabs.notes:
@@ -472,10 +411,12 @@ def show_results(inp: Inputs, run: bool) -> None:
 
 
 page_header(TITLE, PURPOSE, KING_REF, "Plant", ":material/account_tree:")
-(templates_tab,) = st.tabs([":material/view_module: Templates"])
+templates_tab, builder_tab = st.tabs([":material/view_module: Templates", ":material/construction: Builder"])
 with templates_tab:
     settings_box, results_column = settings_panel()
     with settings_box:
         inputs, run_pressed = settings()
     with results_column:
         show_results(inputs, run_pressed)
+with builder_tab:
+    show_builder(CHECK_IDS, NOTES)

@@ -398,6 +398,16 @@ register(Check(
          "Karra screen (16 mm aperture, 2.4 m x 6.0 m) closed with the cone crusher of Prompt 6.",
     compute=lambda: _circulating_load("crushing"),
 ))
+register(Check(
+    id="RG-7.3", title="Rougher-scavenger-cleaner flotation circuit", source="King Sec. 9.8 and 10.3", page="",
+    quantity="Cu recovery to the cleaner concentrate", unit="%", book_value=None,
+    expected=89.98, tolerance=0.002,
+    note="Reference value computed for this project; the rate constants are illustrative, not from the book. "
+         "The feed of RG-9.1 (100 t/h at 30 % solids) with the cleaner tailing and scavenger concentrate goes "
+         "to a rougher of 4 cells; cleaner 3 cells, scavenger 4 cells, all of 20 m3 with concentrates at 35 % "
+         "solids. The final concentrate is 8.429 t/h at 11.09 % Cu.",
+    compute=lambda: summary("flotation_circuit", solve_template("flotation_circuit"))["recovery_pct"],
+))
 
 
 # Dense-medium separation, King Sec. 2.7 and 7.2: the coal of King Table 10.6.

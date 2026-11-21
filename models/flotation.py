@@ -19,6 +19,7 @@ RESIDENCE_MODES: tuple[str, ...] = ("tailing", "feed")
 TAU_TOLERANCE = 1e-12  # m3/min, the change of the tailing flow that ends the iteration
 MAX_ITERATIONS = 500
 FRACTION_TOLERANCE = 1e-6  # rate-class fractions and feed fractions must add to 1 within this
+WATER_ROUNDING = (1e-9, 1e-12)  # a tailing water below 0 by less than 1e-9 x feed water + 1e-12 t/h is 0
 
 
 @dataclass(frozen=True)
@@ -137,12 +138,18 @@ def _split(feed: Sequence[np.ndarray], minerals: Sequence[Mineral], tau: float,
 
 
 def _waters(conc: Sequence[np.ndarray], feed_water: float, conc_solids_pct: float) -> tuple[float, float]:
-    """Concentrate and tailing water (t/h), King (2012) Eq. 9.129-9.131."""
+    """Concentrate and tailing water (t/h), King (2012) Eq. 9.129-9.131.
+
+    A feed at the concentrate % solids gives a tailing at it too, so its water can come out a
+    rounding error below 0; a shortfall within WATER_ROUNDING counts as 0.
+    """
     conc_water = sum(float(c.sum()) for c in conc) * (100.0 - conc_solids_pct) / conc_solids_pct
     tail_water = feed_water - conc_water
-    if tail_water < 0:
+    if tail_water < -(WATER_ROUNDING[0] * feed_water + WATER_ROUNDING[1]):
         raise ValueError(f"The concentrate is set too wet: at {conc_solids_pct:g} % solids it takes more water "
                          "than the feed brings, so set a higher concentrate % solids.")
+    if tail_water < 0:
+        return feed_water, 0.0
     return conc_water, tail_water
 
 

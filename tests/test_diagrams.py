@@ -6,7 +6,8 @@ import math
 import numpy as np
 import pytest
 
-from models.templates import crushing_circuit, grinding_circuit
+from models.builder import layout
+from models.templates import crushing_circuit, flotation_circuit, grinding_circuit
 from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, flowsheet_diagram,
                          flowsheet_geometry, mill_section, mill_section_geometry, segment_angle)
 from ui.theme import COLORS
@@ -139,3 +140,16 @@ def test_dashed_arrow_is_a_dashed_line_with_a_head(grinding_drawing: dict) -> No
     fig = drawing_figure(grinding_drawing)
     assert [s.line.dash for s in fig.layout.shapes if s.type == "line"] == ["dash"]
     assert not fig.layout.xaxis.visible
+
+
+def test_routed_recycles_run_under_the_units() -> None:
+    plant, positions = flotation_circuit()
+    lay = layout(plant)
+    data = flowsheet_diagram(plant, plant.solve(), positions, routes=lay.routes)[1]
+    arrow = next(a for a in data["arrows"] if a["name"] == "scavenger concentrate")
+    assert len(arrow["x"]) == 4 and arrow["x"][0] == arrow["x"][1] and arrow["x"][2] == arrow["x"][3]
+    assert max(arrow["y"][1:3]) < -0.25 and arrow["color"] == COLORS["recycle"]  # below the boxes
+    assert data["y_range"][0] < min(arrow["y"])
+    label = next(l for l in data["labels"] if l["text"].startswith("scavenger concentrate"))
+    assert label["valign"] == "top" and label["y"] < arrow["y"][1]
+    drawing_figure(data)  # the polyline draws

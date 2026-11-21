@@ -118,9 +118,13 @@ def draw_donut(ax: Axes, data: Mapping[str, Any]) -> None:
 
 
 def _arrow(ax: Axes, arrow: Mapping[str, Any]) -> None:
-    """An arrow from (x[0], y[0]) to (x[1], y[1]); dashed arrows keep a solid head."""
-    (x0, x1), (y0, y1) = arrow["x"], arrow["y"]
+    """An arrow along the points (x, y) with its head at the last point; dashed arrows keep a
+    solid head."""
     color = mpl_color(arrow["color"])
+    style = DASHES.get(arrow.get("dash", "solid"), "-")
+    if len(arrow["x"]) > 2:
+        ax.plot(arrow["x"][:-1], arrow["y"][:-1], style, color=color, linewidth=LINE_WIDTH)
+    (x0, x1), (y0, y1) = arrow["x"][-2:], arrow["y"][-2:]
     ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
                 arrowprops={"arrowstyle": "-|>", "color": color, "lw": LINE_WIDTH,
                             "linestyle": DASHES.get(arrow.get("dash", "solid"), "-"),
