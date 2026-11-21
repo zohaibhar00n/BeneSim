@@ -23,6 +23,7 @@ from ui.state import page_key
 
 PAGE = "grinding"
 TITLE = "Grinding mill"
+PURPOSE = "Mill power, ball-mill product and Bond energy"
 KING_REF = "King Sec. 5.7 and Example 10.3"
 FEED = page_key(PAGE, "feed")
 TOOLS = {"power": "Mill power", "product": "Ball-mill product", "bond": "Bond energy"}
@@ -798,14 +799,14 @@ def finish(tool: str, inputs: list[tuple], rows: list[tuple], tables: dict[str, 
     """The actions and the footer of a tool."""
     seconds = time.perf_counter() - start
     page_actions(PAGE, f"{TITLE}: {TOOLS[tool].lower()}", REFS[tool], inputs, rows, tables=tables,
-                 charts=charts, check_ids=CHECKS[tool], equations=equations, sheets=tables)
+                 charts=charts, check_ids=CHECKS[tool], equations=equations, sheets=tables, purpose=PURPOSE)
     status_footer(model, REFS[tool], seconds, extra)
 
 
 SETTINGS = {"power": power_settings, "product": product_settings, "bond": bond_settings}
 RESULTS = {"power": show_power, "product": show_product, "bond": show_bond}
 
-page_header(TITLE, "Mill power, ball-mill product and Bond energy", KING_REF, "Comminution",
+page_header(TITLE, PURPOSE, KING_REF, "Comminution",
             ":material/settings:")
 start_session()
 st.session_state.setdefault(key("tool"), "power")

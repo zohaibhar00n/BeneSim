@@ -70,6 +70,9 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/dewatering.py", "Thickening and filtration", ":material/filter_alt:", "Separation",
              summary="Thickener area and underflow from batch settling; filter constants and drum output.",
              chapter=6),
+    PageInfo("app_pages/report.py", "Report", ":material/description:", "Evidence",
+             summary="Build the Word report in the UET CEP format and the Excel workbook.", tool=False,
+             main=True),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

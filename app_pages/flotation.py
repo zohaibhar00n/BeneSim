@@ -18,6 +18,7 @@ from ui.state import page_key
 
 PAGE = "flotation"
 TITLE = "Flotation"
+PURPOSE = "Recovery and grade from batch tests and banks of cells"
 KING_REF = "King Sec. 9.8, Eq. 9.113-9.131"
 TOOLS = {"batch": "Batch test", "bank": "Bank of cells"}
 CHECK_IDS = {"batch": [], "bank": ["RG-9.1"]}
@@ -202,7 +203,7 @@ def batch_results(table: pd.DataFrame) -> None:
         check_panel(CHECK_IDS["batch"])
     inputs = [(f"t = {fmt(ti)} min", 100.0 * ri, "%") for ti, ri in zip(t, r)]
     page_actions(PAGE, f"{TITLE}: batch test", KING_REF, inputs, batch_rows(fit), tables=tables, charts=charts,
-                 check_ids=CHECK_IDS["batch"], equations=steps, sheets=tables)
+                 check_ids=CHECK_IDS["batch"], equations=steps, sheets=tables, purpose=PURPOSE)
     status_footer("First-order batch flotation, least-squares fit", KING_REF, time.perf_counter() - start)
 
 
@@ -485,12 +486,12 @@ def bank_results(table: pd.DataFrame, settings: dict[str, Any]) -> None:
     with tabs.check:
         check_panel(CHECK_IDS["bank"])
     page_actions(PAGE, f"{TITLE}: bank of cells", KING_REF, bank_input_rows(inp), bank_rows(r), tables=tables,
-                 charts=charts, check_ids=CHECK_IDS["bank"], equations=steps, sheets=tables)
+                 charts=charts, check_ids=CHECK_IDS["bank"], equations=steps, sheets=tables, purpose=PURPOSE)
     status_footer("Perfectly mixed cells in series", KING_REF, time.perf_counter() - start,
                   f"residence time from the {RESIDENCE[inp.residence].lower()}")
 
 
-page_header(TITLE, "Recovery and grade from batch tests and banks of cells", KING_REF, "Separation",
+page_header(TITLE, PURPOSE, KING_REF, "Separation",
             ":material/bubble_chart:")
 start_session()
 tool = st.segmented_control("Calculation", list(TOOLS), format_func=TOOLS.get, required=True, key=key("tool"),

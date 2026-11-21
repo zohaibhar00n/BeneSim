@@ -24,6 +24,7 @@ from ui.state import page_key
 
 PAGE = "crushers"
 TITLE = "Crushers"
+PURPOSE = "Product size from a jaw, gyratory or cone crusher"
 KING_REF = "King Sec. 5.5-5.6, Eq. 5.11 and 5.35-5.53"
 FEED = page_key(PAGE, "feed")
 CHECK_IDS = ["EX-5.2", "RG-5.1", "RG-5.2"]
@@ -540,13 +541,13 @@ def show_results(inp: Inputs) -> None:
         check_panel(CHECK_IDS)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, KING_REF, input_rows(inp), result_rows(inp, streams, r), tables=tables,
-                 charts=charts, check_ids=CHECK_IDS, equations=equations, sheets=tables)
+                 charts=charts, check_ids=CHECK_IDS, equations=equations, sheets=tables, purpose=PURPOSE)
     model = "Cone crusher, classification and breakage" if inp.cone else \
         f"Jaw or gyratory crusher, {JAW_MODELS[inp.jaw_model]}"
     status_footer(model, KING_REF, seconds, f"{inp.setting_name} {fmt(inp.setting, 'mm')}")
 
 
-page_header(TITLE, "Product size from a jaw, gyratory or cone crusher", KING_REF, "Comminution",
+page_header(TITLE, PURPOSE, KING_REF, "Comminution",
             ":material/hardware:")
 settings_box, results_column = settings_panel()
 with settings_box:

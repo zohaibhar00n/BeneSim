@@ -1,0 +1,189 @@
+"""Report figures: redraw a stored chart (the `data` of ui/charts.py or ui/diagrams.py) with
+matplotlib as a PNG, 6 in wide at 200 dpi, in the app's stream colours."""
+
+import io
+import re
+from collections.abc import Mapping
+from typing import Any
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
+from matplotlib.axes import Axes  # noqa: E402
+from matplotlib.figure import Figure  # noqa: E402
+from matplotlib.patches import Polygon  # noqa: E402
+
+WIDTH_IN = 6.0
+DPI = 200
+XY_HEIGHT_IN = 3.8  # height of line and bar charts
+DONUT_HEIGHT_IN = 4.0
+MAX_DRAWING_HEIGHT_IN = 7.0
+REPORT_FONT = "Times New Roman"
+FONT_SIZE = 10
+TITLE_SIZE = 11
+TITLE_PAD, TITLE_PAD_LEGEND = 8, 28  # points above the plot, without and with a legend
+LINE_WIDTH = 1.8
+MARKER_SIZE = 5
+DONUT_HOLE = 0.6
+DASHES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-."}
+ALIGN = {"left": "left", "center": "center", "right": "right"}
+VALIGN = {"top": "top", "middle": "center", "bottom": "bottom"}
+
+
+def report_font() -> str:
+    """Times New Roman when it is installed (it is on Windows), otherwise the serif family."""
+    names = {f.name for f in font_manager.fontManager.ttflist}
+    return REPORT_FONT if REPORT_FONT in names else "serif"
+
+
+def mpl_color(color: str) -> str | tuple[float, float, float, float]:
+    """A matplotlib colour from a stored colour: "#RRGGBB" as it is, "rgba(r, g, b, a)" as a tuple."""
+    match = re.fullmatch(r"rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)", color)
+    if not match:
+        return color
+    r, g, b, a = (float(v) for v in match.groups())
+    return r / 255.0, g / 255.0, b / 255.0, a
+
+
+def plain_text(text: str) -> str:
+    """Chart text without the HTML line breaks and tags of Plotly labels."""
+    return re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", text))
+
+
+def _legend_on_top(ax: Axes, count: int) -> None:
+    """A legend above the plot area, as in the app; none for a single series."""
+    if count > 1:
+        ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.02), ncol=min(count, 3), frameon=False,
+                  fontsize=FONT_SIZE - 1)
+
+
+def _axes_titles(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Axis titles (with units), log axes and the light grid of the app."""
+    ax.set_xlabel(plain_text(data.get("x_title", "")))
+    ax.set_ylabel(plain_text(data.get("y_title", "")))
+    if data.get("log_x"):
+        ax.set_xscale("log")
+    if data.get("log_y"):
+        ax.set_yscale("log")
+    ax.grid(True, which="major", alpha=0.3)
+
+
+def _numbers(values: list[Any]) -> list[float]:
+    """Stored numbers with None (a missing value) as NaN, so matplotlib leaves a gap."""
+    return [float("nan") if v is None else float(v) for v in values]
+
+
+def draw_line(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Lines or markers of each series, in their stored colours and dashes."""
+    for s in data["series"]:
+        if s.get("mode") == "markers":
+            ax.plot(_numbers(s["x"]), _numbers(s["y"]), "o", color=mpl_color(s["color"]),
+                    markersize=MARKER_SIZE, label=s["name"])
+        else:
+            ax.plot(_numbers(s["x"]), _numbers(s["y"]), DASHES.get(s.get("dash", "solid"), "-"),
+                    color=mpl_color(s["color"]), linewidth=LINE_WIDTH, label=s["name"])
+    _axes_titles(ax, data)
+    _legend_on_top(ax, len(data["series"]))
+
+
+def draw_bar(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Grouped bars: one bar per series side by side at each label."""
+    series = data["series"]
+    labels = [str(x) for x in series[0]["x"]] if series else []
+    width = 0.8 / max(len(series), 1)
+    for k, s in enumerate(series):
+        positions = [i + (k - (len(series) - 1) / 2.0) * width for i in range(len(s["x"]))]
+        ax.bar(positions, _numbers(s["y"]), width=width, color=mpl_color(s["color"]), label=s["name"])
+    ax.set_xticks(range(len(labels)), labels, rotation=30 if len(labels) > 4 else 0,
+                  ha="right" if len(labels) > 4 else "center")
+    _axes_titles(ax, {**data, "log_x": False})
+    ax.grid(False, axis="x")
+    _legend_on_top(ax, len(series))
+
+
+def draw_donut(ax: Axes, data: Mapping[str, Any]) -> None:
+    """A donut of shares with the value on each slice and a legend on top."""
+    colors = [mpl_color(c) for c in data["colors"]]
+    values = _numbers(data["values"])
+    total = sum(values)
+    wedges, _, _ = ax.pie(values, colors=colors, startangle=90, counterclock=False,
+                          wedgeprops={"width": 1.0 - DONUT_HOLE}, pctdistance=1.0 - (1.0 - DONUT_HOLE) / 2.0,
+                          autopct=lambda share: f"{share * total / 100.0:.0f}",
+                          textprops={"color": "white"})
+    ax.legend(wedges, data["labels"], loc="lower left", bbox_to_anchor=(0.0, 1.02),
+              ncol=min(len(wedges), 4), frameon=False, fontsize=FONT_SIZE - 1)
+    ax.set_aspect("equal")
+
+
+def _arrow(ax: Axes, arrow: Mapping[str, Any]) -> None:
+    """An arrow from (x[0], y[0]) to (x[1], y[1]); dashed arrows keep a solid head."""
+    (x0, x1), (y0, y1) = arrow["x"], arrow["y"]
+    color = mpl_color(arrow["color"])
+    ax.annotate("", xy=(x1, y1), xytext=(x0, y0),
+                arrowprops={"arrowstyle": "-|>", "color": color, "lw": LINE_WIDTH,
+                            "linestyle": DASHES.get(arrow.get("dash", "solid"), "-"),
+                            "shrinkA": 0, "shrinkB": 0})
+
+
+def draw_drawing(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Polygons, dimension lines, arrows and labels to scale (equal axes)."""
+    for shape in data["polygons"]:
+        ax.add_patch(Polygon(list(zip(shape["x"], shape["y"])), closed=True, linewidth=1.5,
+                             facecolor=mpl_color(shape["fill"]), edgecolor=mpl_color(shape["line"])))
+    for line in data["lines"]:
+        ax.plot(line["x"], line["y"], DASHES.get(line.get("dash", "solid"), "-"),
+                color=mpl_color(line["color"]), linewidth=1.0)
+    for arrow in data["arrows"]:
+        _arrow(ax, arrow)
+    for label in data["labels"]:
+        ax.text(label["x"], label["y"], plain_text(label["text"]), fontsize=FONT_SIZE - 2,
+                ha=ALIGN.get(label.get("align", "left"), "left"),
+                va=VALIGN.get(label.get("valign", "middle"), "center"))
+    ax.set_xlim(*data["x_range"])
+    ax.set_ylim(*data["y_range"])
+    ax.set_aspect("equal")
+    if data.get("axes", True):
+        _axes_titles(ax, data)
+        ax.grid(False)
+    else:
+        ax.axis("off")
+
+
+DRAW = {"line": draw_line, "bar": draw_bar, "donut": draw_donut, "drawing": draw_drawing}
+
+
+def figure_height(data: Mapping[str, Any]) -> float:
+    """Figure height in inches: fixed for charts, from the drawing's x and y ranges for drawings."""
+    if data["kind"] == "donut":
+        return DONUT_HEIGHT_IN
+    if data["kind"] != "drawing":
+        return XY_HEIGHT_IN
+    (x0, x1), (y0, y1) = data["x_range"], data["y_range"]
+    return min(MAX_DRAWING_HEIGHT_IN, max(XY_HEIGHT_IN, WIDTH_IN * (y1 - y0) / (x1 - x0)))
+
+
+def chart_figure(data: Mapping[str, Any]) -> Figure:
+    """The matplotlib figure of a stored chart (kinds: line, bar, donut, drawing)."""
+    kind = data.get("kind")
+    if kind not in DRAW:
+        raise ValueError(f"Chart kind must be one of {', '.join(DRAW)}; got '{kind}'.")
+    with plt.rc_context({"font.family": report_font(), "font.size": FONT_SIZE}):
+        fig, ax = plt.subplots(figsize=(WIDTH_IN, figure_height(data)), dpi=DPI)
+        DRAW[kind](ax, data)
+        pad = TITLE_PAD_LEGEND if ax.get_legend() else TITLE_PAD
+        ax.set_title(plain_text(data.get("title", "")), fontsize=TITLE_SIZE, loc="left", pad=pad)
+        fig.tight_layout()
+    return fig
+
+
+def chart_png(data: Mapping[str, Any]) -> bytes:
+    """PNG bytes of a stored chart, 6 in wide at 200 dpi."""
+    fig = chart_figure(data)
+    buffer = io.BytesIO()
+    try:
+        fig.savefig(buffer, format="png", dpi=DPI)
+    finally:
+        plt.close(fig)
+    return buffer.getvalue()

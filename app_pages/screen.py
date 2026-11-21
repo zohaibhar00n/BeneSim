@@ -23,6 +23,7 @@ from ui.state import page_key
 
 PAGE = "screen"
 TITLE = "Vibrating screen"
+PURPOSE = "Undersize, oversize and efficiency of a vibrating screen"
 KING_REF = "King Sec. 4.2, Karra model, Eq. 4.30-4.48"
 FEED = page_key(PAGE, "feed")
 BOOK_FEED = "King Table 10.1"
@@ -418,12 +419,12 @@ def show_results(inp: Inputs) -> None:
     tables = {"Size classes": classes, "Streams": stream_table(inp, streams), "What if width": widths}
     page_actions(PAGE, TITLE, KING_REF, input_rows(inp), result_rows(inp, streams, r), tables=tables,
                  charts=charts, check_ids=CHECK_IDS, equations=equations(inp, streams, r),
-                 sheets=tables)
+                 sheets=tables, purpose=PURPOSE)
     status_footer("Karra vibrating screen", KING_REF, seconds,
                   "imperial units" if inp.imperial else "metric units")
 
 
-page_header(TITLE, "Undersize, oversize and efficiency of a vibrating screen", KING_REF,
+page_header(TITLE, PURPOSE, KING_REF,
             "Classification", ":material/grid_on:")
 settings_box, results_column = settings_panel()
 with settings_box:

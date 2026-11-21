@@ -138,13 +138,14 @@ def page_actions(page: str, title: str, king_ref: str, inputs: RowsInput | None,
                  charts: Sequence[Mapping[str, Any]] | None = None,
                  check_ids: Sequence[str] | None = None,
                  equations: Sequence[Mapping[str, Any]] | None = None,
-                 sheets: Mapping[str, pd.DataFrame] | None = None) -> None:
+                 sheets: Mapping[str, pd.DataFrame] | None = None, purpose: str = "") -> None:
     """One row of actions: "Add to report", "Save case" and "Download Excel".
 
-    The Excel file holds the inputs (first sheet), the results and then `sheets`.
+    The report item stores `purpose` (the page's one-line purpose) for the report's Purpose
+    section. The Excel file holds the inputs (first sheet), the results and then `sheets`.
     """
     item = make_report_item(page, title, king_ref, inputs, results, tables, charts, equations,
-                            check_ids)
+                            check_ids, purpose)
     with st.container(horizontal=True, gap="small"):
         add_to_report_button(item, key=page_key(page, "add_report"))
         with st.popover("Save case", icon=":material/bookmark:"):

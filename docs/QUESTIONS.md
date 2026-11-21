@@ -457,3 +457,34 @@ written down so you can change it.
      (26109 s/m6 against the book's graph reading 2.54e4, Pass within 3 %) and names the intercept in
      its note (17030 against 17160); EX-6.2b shows "Differs, explained" (alpha 1.671e10 against the
      book's 1.02e11). Home now counts 8 of 24 checks passed (plus 5 explained and 11 reference).
+
+## P12 - report generator (unattended choices)
+134. **Purpose of an item.** The prompt asks for a Purpose paragraph but names no source. Each tool page
+     now stores its header sentence (a PURPOSE constant) in the report item; the paragraph is that
+     sentence plus "Book reference: <the page's King reference>".
+135. **Equation paragraphs.** Each report item's equation now stores "king", the "(King ...)" part of its
+     label. The paragraph above an equation reads "King Eq. 4.43: Cut size"; a label without a King
+     number (for example "Oversize factor B") is shown as it is.
+136. **Results in Word.** The Results section has the results table and the figures, as the prompt lists.
+     The other stored tables (size distributions, what-if tables) go to the Excel workbook only, to keep
+     the Word report readable.
+137. **Markup escaping.** uet_builder has no escape character. A literal "*" is replaced by the look-alike
+     asterisk operator (U+2217) only when the builder would read it as bold or italic; "^{...}" and
+     "_{...}" are left as superscripts and subscripts, which is what they mean in BeneSim's labels.
+138. **Report page.** It is a non-tool page (like Help) in the Evidence section, with a link in the Home hero;
+     it calculates nothing, so it has no Load book example button and no result tabs. It keeps the
+     two-column layout, with four cards (items, figures, equations, book checks passed).
+139. **Building.** "Build Word report" and "Build Excel workbook" run inside st.status; the download button
+     that follows keeps the last file of the session (its help text gives the build time). Build again
+     after changing the items or the cover. The abstract is prefilled once; "Write the abstract again
+     from the facts" refreshes it.
+140. **Logos.** assets/uet_logo.png and assets/dept_logo.png do not exist yet; copy the two logos there to
+     have them used by default. An uploaded image replaces its default; an earlier report gives both.
+141. **Excel styling.** ui/export.py imports streamlit, so reports/ cannot use it. Its styling (sheet
+     names, number formats, bold grey header) moved to reports/excel_report.py, and ui/export.py now
+     imports it; every public name of ui/export.py is kept.
+142. **Pandoc and LibreOffice.** Pandoc is installed on this computer, so equations become Word equations;
+     LibreOffice is not, so the page numbers of the contents show 00 until Word updates the fields.
+143. **Comparison with the Book.** Each of the item's checks is one bullet: ID and badge text, quantity,
+     book and BeneSim values with units, and the check's note. The Book Checks table shows "–" as the
+     book value of reference checks.

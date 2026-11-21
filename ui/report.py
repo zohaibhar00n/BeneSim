@@ -1,5 +1,6 @@
-"""The report store: results that pages add for the Word report (built in a later prompt)."""
+"""The report store: results that pages add for the Word report (reports/word_report.py)."""
 
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from typing import Any
@@ -10,6 +11,7 @@ import streamlit as st
 from ui.state import to_plain
 
 REPORT_KEY = "report_items"
+KING_IN_LABEL = re.compile(r"\((King [^)]*)\)")
 
 # Inputs and results: [(name, value, unit), ...], [{"name", "value", "unit"}, ...]
 # or {name: (value, unit)}.
@@ -41,21 +43,32 @@ def rows_frame(items: RowsInput | None) -> pd.DataFrame:
                          "Unit": [r["unit"] for r in rows]})
 
 
+def king_number(label: str) -> str:
+    """The King reference in an equation label, e.g. "Cut size (King Eq. 4.43)" ->
+    "King Eq. 4.43"; empty when the label names none."""
+    match = KING_IN_LABEL.search(label)
+    return match.group(1) if match else ""
+
+
 def make_report_item(page: str, title: str, king_ref: str, inputs: RowsInput | None,
                      results: RowsInput | None, tables: Mapping[str, pd.DataFrame] | None = None,
                      charts: Sequence[Mapping[str, Any]] | None = None,
                      equations: Sequence[Mapping[str, Any]] | None = None,
-                     check_ids: Sequence[str] | None = None) -> dict[str, Any]:
-    """Collect one page's results as a plain, JSON-safe dict for the report."""
+                     check_ids: Sequence[str] | None = None, purpose: str = "") -> dict[str, Any]:
+    """Collect one page's results as a plain, JSON-safe dict for the report.
+
+    Each equation ({"label", "latex", "values"}) gets "king", the King number in its label.
+    """
     item = {
         "page": page,
         "title": title,
+        "purpose": purpose,
         "king_ref": king_ref,
         "inputs": as_rows(inputs),
         "results": as_rows(results),
         "tables": dict(tables or {}),
         "charts": list(charts or []),
-        "equations": list(equations or []),
+        "equations": [{**eq, "king": king_number(eq.get("label", ""))} for eq in equations or []],
         "check_ids": list(check_ids or []),
         "time": datetime.now().isoformat(timespec="seconds"),
     }

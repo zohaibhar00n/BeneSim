@@ -20,6 +20,7 @@ from ui.state import page_key
 
 PAGE = "dense_medium"
 TITLE = "Dense-medium separation"
+PURPOSE = "Clean-coal yield and ash at a cut density"
 KING_REF = "King Sec. 2.7 and 7.2, Table 7.1, Table 10.6"
 CHECK_IDS = ["T-10.6", "RG-8.1"]
 COAL = load_table_10_6()
@@ -387,12 +388,12 @@ def show_results(inp: Inputs) -> None:
         check_panel(CHECK_IDS)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, KING_REF, input_rows(inp), result_rows(inp, r), tables=tables, charts=charts,
-                 check_ids=CHECK_IDS, equations=steps, sheets=tables)
+                 check_ids=CHECK_IDS, equations=steps, sheets=tables, purpose=PURPOSE)
     status_footer(f"{FORMS[inp.form]} partition curve (form {inp.form})", KING_REF, seconds,
                   f"cut point by size: {inp.separator}" if inp.separator else "")
 
 
-page_header(TITLE, "Clean-coal yield and ash at a cut density", KING_REF, "Separation", ":material/layers:")
+page_header(TITLE, PURPOSE, KING_REF, "Separation", ":material/layers:")
 settings_box, results_column = settings_panel()
 with settings_box:
     inputs = settings()

@@ -21,6 +21,7 @@ from ui.state import page_key
 
 PAGE = "flowsheet"
 TITLE = "Flowsheet studio"
+PURPOSE = "Solve whole circuits with recycle streams"
 KING_REF = "King Sec. 10.3"
 CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2"]
 TOLERANCE = 1e-10
@@ -464,12 +465,13 @@ def show_results(inp: Inputs, run: bool) -> None:
         check_panel(CHECK_IDS)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, t.king_ref, input_rows(inp, params), result_rows(t, result, values),
-                 tables=tables, charts=charts, check_ids=CHECK_IDS, equations=equation_items, sheets=tables)
+                 tables=tables, charts=charts, check_ids=CHECK_IDS, equations=equation_items, sheets=tables,
+                 purpose=PURPOSE)
     status_footer("Sequential modular, direct substitution", t.king_ref, seconds,
                   f"tear streams: {', '.join(result.tears)}")
 
 
-page_header(TITLE, "Solve whole circuits with recycle streams", KING_REF, "Plant", ":material/account_tree:")
+page_header(TITLE, PURPOSE, KING_REF, "Plant", ":material/account_tree:")
 (templates_tab,) = st.tabs([":material/view_module: Templates"])
 with templates_tab:
     settings_box, results_column = settings_panel()

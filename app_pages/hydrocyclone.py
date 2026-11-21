@@ -22,6 +22,7 @@ from ui.state import page_key
 
 PAGE = "hydrocyclone"
 TITLE = "Hydrocyclone"
+PURPOSE = "Cut size, sharpness and water split of a hydrocyclone battery"
 KING_REF = "King Sec. 4.6, Eq. 4.145-4.176"
 FEED = page_key(PAGE, "feed")
 BOOK_FEED = "King Fig. 10.8"
@@ -488,12 +489,12 @@ def show_results(inp: Inputs) -> None:
         check_panel(CHECK_IDS)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, KING_REF, input_rows(inp), result_rows(inp, streams, r), tables=tables,
-                 charts=charts, check_ids=CHECK_IDS, equations=equations, sheets=tables)
+                 charts=charts, check_ids=CHECK_IDS, equations=equations, sheets=tables, purpose=PURPOSE)
     model = "Plitt hydrocyclone" if inp.plitt else f"{CURVES[inp.curve].name} partition curve"
     status_footer(model, KING_REF, seconds, f"{inp.n_cyclones} cyclones" if inp.plitt else "")
 
 
-page_header(TITLE, "Cut size, sharpness and water split of a hydrocyclone battery", KING_REF,
+page_header(TITLE, PURPOSE, KING_REF,
             "Classification", ":material/cyclone:")
 settings_box, results_column = settings_panel()
 with settings_box:

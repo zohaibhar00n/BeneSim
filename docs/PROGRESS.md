@@ -14,8 +14,9 @@
 | P09 | done | 2026-11-20 | 581 passed | Washability and dense-medium partition curves (models/dense_medium.py: composite washability, cumulative floats and sinks, King Table 7.1 forms 1-9, short circuits Eq. 7.6, Gottfried-Jacobsen cut point by size Eq. 7.53-7.54, organic efficiency), King Tables 10.6 and 7.5 data, Dense-medium separation page, checks T-10.6 and RG-8.1 |
 | P10 | done | 2026-11-20 | 614 passed | Flotation (models/flotation.py: batch test fit Eq. 9.113-9.114, perfectly mixed cell Eq. 9.125 with the residence time from the tailing flow Eq. 9.122-9.124 and water Eq. 9.129-9.131, bank of cells, size factor Eq. 9.126 and 9.128), Flotation page (batch test and bank of cells), check RG-9.1 |
 | P11 | done | 2026-11-21 | 654 passed | Thickening and filtration (models/dewatering.py: Richardson-Zaki Eq. 6.16 and extended Wilhelm-Naide Eq. 6.19 settling, batch flux Eq. 6.1, maximum feed flux Eq. 6.21-6.25, rating and design Eq. 6.27-6.29, underflow % solids, filter test Eq. 6.55-6.57, rotary drum Eq. 6.58), King Example 6.2 data, Thickening and filtration page, checks RG-10.1, EX-6.2a and EX-6.2b; Gate B (docs/GATE_B.md) |
+| P12 | done | 2026-11-21 | 676 passed | Report generator in the UET CEP format: report figures redrawn with matplotlib (reports/figures.py), the kit's uet_builder (reports/uet_builder.py), Word report (reports/word_report.py: cover, acknowledgement, abstract from facts, contents, a chapter per item, Book Checks, References), report workbook (reports/excel_report.py, ui/export styling moved there), purpose and King numbers stored in report items, Report page |
 
-Last test run (P11): `654 passed in 365.67s`
+Last test run (P12): `676 passed in 438.92s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -99,6 +100,12 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
 - P11: coal refuse 2 has no test value (CI 30.09 kg/m³, fmax 0.02125 kg/(m² s)); please check it against
   King Fig. 6.5. A design target below the underflow at fmax is an error (598.8 kg/m³ for the gold ore).
   The other unattended choices are in docs/QUESTIONS.md, items 125-133.
+- P12: the default cover logos are assets/uet_logo.png and assets/dept_logo.png, which do not exist yet: copy the
+  two logos there, or upload them (or an earlier report) on the Report page. Without them the report warns "no logos".
+- P12: Pandoc is installed here, so equations become Word equations; LibreOffice is not, so the contents show page
+  00 until Word updates the fields (click Yes when Word asks). The Word Results section has the results table and
+  the figures; the other stored tables go to the Excel workbook. The other choices are in docs/QUESTIONS.md,
+  items 134-143.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -196,3 +203,12 @@ velocity on log axes and the area against the target underflow. Switch **Calcula
 King Example 6.2 gives slope 26,110 s/m⁶, intercept 17,030 s/m³, α 1.671e10 m/kg and Rm 4.087e11 1/m, and
 the reference drum (2 m by 3 m, 120°, 1 rev/min, 60 kPa) gives 3.318 m³/h of filtrate and 39.82 kg/h of
 cake. The Book check tab shows RG-10.1, or EX-6.2a and EX-6.2b.
+
+## P12 - how to try the Report page
+Open a tool, for example **Classification > Vibrating screen**, press **Load book example** and then **Add to
+report**; do the same on one or two other tools. Open **Evidence > Report**: the items are listed with Include, Up,
+Down and Remove, and the cards count items, figures, equations and book checks passed. Fill in the **Cover details**
+(course, code, title, supervisor, students, date), upload the UET and department logos (or an earlier report in this
+format), edit the Introduction, Acknowledgement and Abstract, and open **Planned outline** to see the chapters. Press
+**Build Word report** and then **Download BeneSim_CEP_Report.docx**; when Word asks to update the fields, click Yes.
+**Build Excel workbook** gives BeneSim_results.xlsx with a sheet per item and a Checks sheet.

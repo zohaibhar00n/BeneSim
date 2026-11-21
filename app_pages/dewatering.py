@@ -24,6 +24,7 @@ from ui.state import page_key
 
 PAGE = "dewatering"
 TITLE = "Thickening and filtration"
+PURPOSE = "Thickener area and underflow; filter constants and drum filter output"
 KING_REF = "King Sec. 6.1-6.3"
 TOOLS = {"thickener": "Thickener", "filter": "Filter"}
 CHECK_IDS = {"thickener": ["RG-10.1"], "filter": ["EX-6.2a", "EX-6.2b"]}
@@ -414,7 +415,8 @@ def thickener_results(s: dict[str, Any]) -> None:
     with tabs.check:
         check_panel(CHECK_IDS["thickener"])
     page_actions(PAGE, f"{TITLE}: thickener", KING_REF, thickener_input_rows(inp, s), rows, tables=tables,
-                 charts=charts, check_ids=CHECK_IDS["thickener"], equations=steps, sheets=tables)
+                 charts=charts, check_ids=CHECK_IDS["thickener"], equations=steps, sheets=tables,
+                 purpose=PURPOSE)
     status_footer(f"Batch flux theory, {MODEL_TYPES[s['model_type']]} settling", KING_REF,
                   time.perf_counter() - start, MODES[inp.mode].split(" (")[0].lower())
 
@@ -583,7 +585,7 @@ def filter_results(table: pd.DataFrame) -> None:
     with tabs.check:
         check_panel(CHECK_IDS["filter"])
     page_actions(PAGE, f"{TITLE}: filter", KING_REF, filter_input_rows(inp), rows, tables=tables, charts=charts,
-                 check_ids=CHECK_IDS["filter"], equations=steps, sheets=tables)
+                 check_ids=CHECK_IDS["filter"], equations=steps, sheets=tables, purpose=PURPOSE)
     status_footer("Constant-pressure filtration and rotary drum", KING_REF, time.perf_counter() - start)
 
 
@@ -598,7 +600,7 @@ def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame]) -> None:
         st.dataframe(fmt_table(table.rename(columns=unit_symbol)), hide_index=True, width="stretch")
 
 
-page_header(TITLE, "Thickener area and underflow; filter constants and drum filter output", KING_REF,
+page_header(TITLE, PURPOSE, KING_REF,
             "Separation", ":material/filter_alt:")
 start_session()
 tool = st.segmented_control("Calculation", list(TOOLS), format_func=TOOLS.get, required=True, key=key("tool"),

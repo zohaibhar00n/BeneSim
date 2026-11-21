@@ -18,6 +18,7 @@ from ui.state import page_key
 
 PAGE = "size_analysis"
 TITLE = "Size analysis"
+PURPOSE = "Fit a sieve analysis and find D50 and D80"
 KING_REF = "King Ch. 2, Eq. 2.1-2.21"
 FEED = page_key(PAGE, "feed")
 EXAMPLE = "King Table 2.1"
@@ -222,12 +223,13 @@ def show_results(stream: Stream | None, points: tuple[np.ndarray, np.ndarray] | 
               *[(name, value, unit) for name, (value, unit) in feed_summary(stream).items()][:4]]
     tables = {"Sieve data": data_df, "Size classes": by_size, "Ranked fits": fit_df}
     page_actions(PAGE, TITLE, KING_REF, inputs, results_rows(d50, d80, ranked), tables=tables,
-                 charts=charts, check_ids=CHECK_IDS, equations=equations(models), sheets=tables)
+                 charts=charts, check_ids=CHECK_IDS, equations=equations(models), sheets=tables,
+                 purpose=PURPOSE)
     status_footer("Rosin-Rammler, log-normal, logistic and Gates-Gaudin-Schuhmann fits", KING_REF,
                   seconds)
 
 
-page_header(TITLE, "Fit a sieve analysis and find D50 and D80", KING_REF, "Particles",
+page_header(TITLE, PURPOSE, KING_REF, "Particles",
             ":material/bar_chart:")
 settings, results = settings_panel()
 with settings:

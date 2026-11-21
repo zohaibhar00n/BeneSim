@@ -18,6 +18,7 @@ from ui.state import page_key
 
 PAGE = "settling"
 TITLE = "Settling velocity"
+PURPOSE = "How fast a particle settles in a fluid"
 KING_REF = "King Sec. 4.5, Eq. 4.89-4.134"
 CHECK_IDS = ["EX-4.1", "EX-4.1b", "EX-4.2", "EX-4.3", "EX-4.4"]
 MODES = {"velocity": "Velocity from size", "size": "Size from velocity"}
@@ -383,11 +384,11 @@ def show_results(inp: Inputs) -> None:
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, KING_REF, input_rows(inp), result_rows(r),
                  tables={"Methods": methods}, charts=charts, check_ids=CHECK_IDS,
-                 equations=equations(inp, r), sheets={"Methods": methods})
+                 equations=equations(inp, r), sheets={"Methods": methods}, purpose=PURPOSE)
     status_footer(str(r["method"]), KING_REF, seconds)
 
 
-page_header(TITLE, "How fast a particle settles in a fluid", KING_REF, "Particles",
+page_header(TITLE, PURPOSE, KING_REF, "Particles",
             ":material/south:")
 settings_box, results_column = settings_panel()
 with settings_box:
