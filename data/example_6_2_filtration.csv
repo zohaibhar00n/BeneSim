@@ -1,0 +1,14 @@
+# King (2012) Example 6.2: constant-pressure filter test (frame 0.40 m x 0.40 m, 12 kg of solids per m3 of water, viscosity 0.001 Pa s, dP 1.5e5 Pa). The book prints the 11th volume as 0.28, a misprint for 0.22.
+time_s,volume_m3
+357,0.02
+716,0.04
+1107,0.06
+1504,0.08
+1966,0.10
+2431,0.12
+2924,0.14
+3414,0.16
+3922,0.18
+4450,0.20
+4994,0.22
+5570,0.24

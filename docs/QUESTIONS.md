@@ -423,3 +423,37 @@ written down so you can change it.
 124. **Check RG-9.1.** One reference check on the Cu recovery (89.90 %); the 11.28 % Cu grade is in
      its note and in the tests. Home now counts 7 of 21 checks passed (plus 4 explained and 10
      reference).
+
+## P11 - thickening and filtration (unattended choices)
+
+125. **Lowest target underflow.** Design needs CM > CI, so the target underflow must lie above
+     CI - psi(CI)/psi'(CI), the underflow at the maximum feed flux (598.8 kg/m3 for the gold ore,
+     735.8 for coal refuse 1, 131.5 for coal refuse 2), and below the model's largest concentration.
+     A target outside this range is a plain error (lowest_underflow). The prompt names no rule here.
+126. **Search range of Wilhelm-Naide curves.** Eq. 6.19 has no natural end, so roots are searched up
+     to 10 c0 (Richardson-Zaki: up to 1/rF). The root finder brackets on a geometric grid of 2,000
+     points, then uses Brent's method; derivatives use central differences with a step of 1e-4 C.
+127. **Coal refuse 2.** The prompt gives no test value for it. BeneSim finds its flux maximum at 16.4
+     kg/m3, CI 30.09 kg/m3 and fmax 0.02125 kg/(m2 s) (1.836 t/(m2 day)); 100 t/h on 600 m2 is
+     overloaded for it. Please check these against King Fig. 6.5.
+128. **Units on the page.** Fluxes show in t/(m2 day); settling constants in mm/s; rF in m3/t (0.973
+     m3/t = 0.973e-3 m3/kg); solid density in t/m3; viscosity in mPa s; pressures in kPa; the drum
+     angle in degrees and its speed in rev/min. They are converted to SI at the inputs. The error of
+     an overloaded thickener names the fluxes in kg/(m2 s), as the model does.
+129. **Data set and own parameters.** Choosing a data set writes its constants into the model inputs,
+     which are then locked; "Own parameters" unlocks them (starting from the last data set). A
+     Wilhelm-Naide term with a = 0 is left out, so two-term data sets have a3 = 0.
+130. **Thickener cards.** Design: fmax, area, diameter, CM and q. Rating: fmax, CD, underflow %
+     solids, CM and q. The minimum area (solids/fmax) is in the help of the fmax card and in the Table
+     tab. q shows in m/s in scientific notation (7.884e-5 m/s).
+131. **Filter cards and drum.** Five cards: slope, intercept, alpha, Rm and the drum filtrate; the dry
+     cake is in the card's help, the Table tab and the drum what-if (0.1 to 5 rev/min). The drum uses
+     alpha and Rm of the test at the drum's own pressure drop (the prompt's k1 and k2). The example
+     drum is the prompt's reference drum (2 m by 3 m, 120 degrees, 1 rev/min, 60 kPa).
+132. **Scientific notation.** ui/format.py has a new fmt_sci (4 significant figures, "1.671e10"),
+     used for alpha, Rm and q; results of 1e9 and more in the Table tab use it too. unit_symbol now also
+     writes s/m6 as s/m⁶.
+133. **Checks.** RG-10.1 is a reference value (fmax 0.09455 kg/(m2 s)); EX-6.2a compares the slope
+     (26109 s/m6 against the book's graph reading 2.54e4, Pass within 3 %) and names the intercept in
+     its note (17030 against 17160); EX-6.2b shows "Differs, explained" (alpha 1.671e10 against the
+     book's 1.02e11). Home now counts 8 of 24 checks passed (plus 5 explained and 11 reference).

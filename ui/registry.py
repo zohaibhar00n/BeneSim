@@ -67,6 +67,9 @@ PAGES: list[PageInfo] = [
              summary="Clean-coal yield and ash at a cut density, from coal washability.", chapter=7),
     PageInfo("app_pages/flotation.py", "Flotation", ":material/bubble_chart:", "Separation",
              summary="Rate constants from batch tests; recovery and grade of a bank of cells.", chapter=9),
+    PageInfo("app_pages/dewatering.py", "Thickening and filtration", ":material/filter_alt:", "Separation",
+             summary="Thickener area and underflow from batch settling; filter constants and drum output.",
+             chapter=6),
     PageInfo("app_pages/help.py", "Help", ":material/help:", "Evidence",
              summary="How a page works, units, glossary and references.", tool=False, main=True),
 ]

@@ -22,6 +22,7 @@ from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CO
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
 from models.dense_medium import composite_washability, load_table_10_6, separate, washability_curves
+from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_example_6_2, max_feed_flux
 from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
@@ -457,4 +458,46 @@ register(Check(
          "gamma 1 and a concentrate at 35 % solids gives 89.90 % Cu recovery in a concentrate of "
          "11.28 % Cu.",
     compute=_flotation_recovery,
+))
+
+
+# Thickening and filtration, King Sec. 6.1-6.3: the gold ore of Fig. 6.5 and Example 6.2.
+
+
+def _gold_ore_fmax() -> float:
+    """Maximum feed flux in kg/(m2 s) of the flocculated gold ore (numerical tangent at CI)."""
+    return max_feed_flux(DATA_SETS["gold_ore"].model)[1]
+
+
+def _example_6_2_fit(name: str) -> float:
+    """One constant of the Example 6.2 filter test fit."""
+    data = load_example_6_2()
+    return getattr(fit_filter_test(data["time_s"], data["volume_m3"], **EXAMPLE_6_2), name)
+
+
+register(Check(
+    id="RG-10.1", title="Thickener: maximum feed flux", source="King Sec. 6.2, Fig. 6.5", page="",
+    quantity="Maximum feed flux fmax of the flocculated gold ore", unit="kg/(m2 s)", book_value=None,
+    expected=0.09455, tolerance=0.001,
+    note="Reference value computed for this project: Richardson-Zaki settling (vTF 0.778 mm/s, rF "
+         "0.973e-3 m3/kg, n 4.65) gives CI 363.8 kg/m3 and fmax 0.09455 kg/(m2 s) = 8.169 t/(m2 day), "
+         "by the closed form (Eq. 6.22-6.25) and by the numerical tangent (Eq. 6.21) alike.",
+    compute=_gold_ore_fmax,
+))
+register(Check(
+    id="EX-6.2a", title="Filter test: straight line of t/V against V", source="King Example 6.2", page="",
+    quantity="Slope of t/V against V", unit="s/m6", book_value=2.54e4, expected=26109, tolerance=0.03,
+    note="A least-squares line through the 12 points (the 11th volume read as 0.22, not the misprinted "
+         "0.28) gives slope 26109 s/m6 and intercept 17030 s/m3; the book reads 2.54e4 and 17160 from "
+         "its graph (2.8 % and 0.8 % apart, within 3 %).",
+    compute=lambda: _example_6_2_fit("slope"),
+))
+register(Check(
+    id="EX-6.2b", title="Filter test: specific cake resistance", source="King Example 6.2", page="",
+    quantity="Specific cake resistance alpha", unit="m/kg", book_value=1.02e11, expected=1.671e10,
+    tolerance=0.005,
+    note="BeneSim uses k1 = 2 Ac^2 x slope (Eq. 6.57) with Ac = 0.16 m2: k1 1336.8 and alpha 1.671e10 m/kg "
+         "(Rm 4.087e11 1/m). The book computes k1 = 8.13e3 and alpha = 1.02e11 by multiplying the slope "
+         "by the area instead of the area squared.",
+    compute=lambda: _example_6_2_fit("alpha"),
 ))

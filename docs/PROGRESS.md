@@ -13,8 +13,9 @@
 | P08 | done | 2026-11-20 | 500 passed | Flowsheet engine (models/flowsheet.py: sequential modular method, smallest tear set, direct substitution with damping, plant balance), splitter and sump, grinding and crushing circuit templates (models/templates.py), flowsheet diagram (ui/diagrams.py), Flowsheet studio page, checks FIG-10.1, RG-7.1 and RG-7.2; Gate A (docs/GATE_A.md) |
 | P09 | done | 2026-11-20 | 581 passed | Washability and dense-medium partition curves (models/dense_medium.py: composite washability, cumulative floats and sinks, King Table 7.1 forms 1-9, short circuits Eq. 7.6, Gottfried-Jacobsen cut point by size Eq. 7.53-7.54, organic efficiency), King Tables 10.6 and 7.5 data, Dense-medium separation page, checks T-10.6 and RG-8.1 |
 | P10 | done | 2026-11-20 | 614 passed | Flotation (models/flotation.py: batch test fit Eq. 9.113-9.114, perfectly mixed cell Eq. 9.125 with the residence time from the tailing flow Eq. 9.122-9.124 and water Eq. 9.129-9.131, bank of cells, size factor Eq. 9.126 and 9.128), Flotation page (batch test and bank of cells), check RG-9.1 |
+| P11 | done | 2026-11-21 | 654 passed | Thickening and filtration (models/dewatering.py: Richardson-Zaki Eq. 6.16 and extended Wilhelm-Naide Eq. 6.19 settling, batch flux Eq. 6.1, maximum feed flux Eq. 6.21-6.25, rating and design Eq. 6.27-6.29, underflow % solids, filter test Eq. 6.55-6.57, rotary drum Eq. 6.58), King Example 6.2 data, Thickening and filtration page, checks RG-10.1, EX-6.2a and EX-6.2b; Gate B (docs/GATE_B.md) |
 
-Last test run (P10): `614 passed in 93.64s`
+Last test run (P11): `654 passed in 365.67s`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -91,6 +92,13 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
 - P10: three size-factor values differ from the prompt in the 4th decimal (0.7755 against 0.7757 at
   10 µm), and the batch data rounded to 5 decimals fit back within 1e-5, not 1e-6 (data made exactly
   fit within 1e-6). The other unattended choices are in docs/QUESTIONS.md, items 116-124.
+- P11: RG-10.1 (fmax 0.09455 kg/(m² s) = 8.169 t/(m² day) for the gold ore) is a reference value;
+  EX-6.2a passes (slope 26109 against the book's 2.54e4, within 3 %); EX-6.2b shows "Differs, explained":
+  BeneSim's α is 1.671e10 m/kg, the book's 1.02e11 multiplies by the area instead of the area squared.
+  Home now counts 8 of 24 checks passed (plus 5 explained and 11 reference).
+- P11: coal refuse 2 has no test value (CI 30.09 kg/m³, fmax 0.02125 kg/(m² s)); please check it against
+  King Fig. 6.5. A design target below the underflow at fmax is an error (598.8 kg/m³ for the gold ore).
+  The other unattended choices are in docs/QUESTIONS.md, items 125-133.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -177,3 +185,14 @@ of cells or the froth transmission γ; the Charts tab shows cumulative recovery 
 the grade-recovery curve, the what-if of 1 to 12 cells at the same total volume and the size factor Φ
 for galena. Switch **Calculation** to **Batch test** to fit R∞ and K to a table of time and recovery
 (the example gives R∞ 90.0 % and K 0.8000 1/min). The Book check tab shows RG-9.1.
+
+## P11 - how to try the Thickening and filtration tool
+Open the app and choose **Separation > Thickening and filtration**, then press **Load book example**:
+100 t/h of the flocculated gold ore of King Fig. 6.5 thickened to 700 kg/m³ needs 503.3 m² (25.31 m
+across), with fmax 8.169 t/(m² day) and CM 586.9 kg/m³. Switch the mode to **Rating** to see 600 m² give
+722.2 kg/m³ (49.8 % solids), pick a coal refuse data set, or choose **Own parameters** to type your
+constants; the Charts tab shows the flux curve with the operating line and CI, CM and CD, the settling
+velocity on log axes and the area against the target underflow. Switch **Calculation** to **Filter**:
+King Example 6.2 gives slope 26,110 s/m⁶, intercept 17,030 s/m³, α 1.671e10 m/kg and Rm 4.087e11 1/m, and
+the reference drum (2 m by 3 m, 120°, 1 rev/min, 60 kPa) gives 3.318 m³/h of filtrate and 39.82 kg/h of
+cake. The Book check tab shows RG-10.1, or EX-6.2a and EX-6.2b.

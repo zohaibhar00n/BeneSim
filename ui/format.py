@@ -16,7 +16,7 @@ _UNIT_WORDS: dict[str, str] = {
     "deg": "°",
     "m/s2": "m/s²",
 }
-_SUPERSCRIPTS: dict[str, str] = {"2": "²", "3": "³"}
+_SUPERSCRIPTS: dict[str, str] = {"2": "²", "3": "³", "6": "⁶"}
 
 
 def unit_symbol(unit: str) -> str:
@@ -24,7 +24,7 @@ def unit_symbol(unit: str) -> str:
     "lb/ft3" -> "lb/ft³"."""
     for word, symbol in _UNIT_WORDS.items():
         unit = re.sub(rf"\b{word}\b", symbol, unit)
-    return re.sub(r"(m|ft)([23])\b", lambda m: m.group(1) + _SUPERSCRIPTS[m.group(2)], unit)
+    return re.sub(r"(m|ft)([236])\b", lambda m: m.group(1) + _SUPERSCRIPTS[m.group(2)], unit)
 
 
 def _join(number: str, unit: str) -> str:
@@ -73,6 +73,15 @@ def fmt_fixed(value: float | None, decimals: int, unit: str = "") -> str:
     if _is_missing(value):
         return _join(MISSING, unit)
     return _join(f"{value:,.{decimals}f}", unit)
+
+
+def fmt_sci(value: float | None, unit: str = "", sig: int = 4) -> str:
+    """Format a number in scientific notation with `sig` significant figures, for very large
+    or small constants, e.g. fmt_sci(1.671e10, "m/kg") -> "1.671e10 m/kg"."""
+    if _is_missing(value):
+        return _join(MISSING, unit)
+    mantissa, exponent = f"{float(value):.{sig - 1}e}".split("e")
+    return _join(f"{mantissa}e{int(exponent)}", unit)
 
 
 def fmt_pct(fraction: float | None, decimals: int = 1) -> str:

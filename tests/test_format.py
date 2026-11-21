@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
+from ui.format import fmt, fmt_fixed, fmt_pct, fmt_sci, fmt_table, unit_symbol
 
 MICRO = "µ"
 
@@ -55,3 +55,13 @@ def test_fmt_table_formats_display_only() -> None:
     html = fmt_table(df, {"Recovery": "pct"}).to_html()
     assert "1,074" in html and "89.9 %" in html
     assert df["Size (um)"].iloc[0] == 1074.2  # the numbers themselves are unchanged
+
+
+def test_fmt_sci() -> None:
+    assert fmt_sci(1.671004e10, "m/kg") == "1.671e10 m/kg"
+    assert fmt_sci(7.0143e-5, "m/s") == "7.014e-5 m/s"
+    assert fmt_sci(None) == "–"
+
+
+def test_unit_symbol_sixth_power() -> None:
+    assert unit_symbol("s/m6") == "s/m⁶"
