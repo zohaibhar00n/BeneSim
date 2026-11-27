@@ -573,3 +573,39 @@ written down so you can change it.
 165. **P14 - stream table formats.** The Streams tab uses st.column_config for the headers with unit symbols and the
      help texts, and the Styler of ui/format.py (fmt_table) for the numbers, so that every number still goes through
      ui/format.py (4 significant figures, thousands separators, % with 1 decimal).
+166. **P15 - "largest adjustment 0.428 % points".** It is the largest change of a class fraction (adjusted minus
+     measured, in % points) over the three streams; the largest change of the cumulative % passing is 0.221.
+     `SizeBalance.largest_adjustment_pct` uses the class fractions, which gives the prompt's 0.428.
+167. **P15 - negative adjusted fractions.** The method B adjustment can make a product's class fraction slightly
+     negative (the demo overflow in the class 4750 to 3350 um), and that is why c goes above 1 there (the hollow
+     point). The adjusted values are kept as they are (no clipping), so the balances still close exactly; their %
+     passing is the plain cumulative sum. Only a negative reconciled feed fraction raises ValueError, because the
+     model needs a real feed stream.
+168. **P15 - full constants.** The fit uses efficiency_rr of models/cyclone.py (0.693 = ln 2) and SI comes from
+     si_from_lam (1.572 = 1.5725), as everywhere else in BeneSim (QUESTIONS on Prompt 5). Only with the same
+     curve as cyclone_plitt does the noise-free survey give kL = 0.362 within 1e-6. SI of the demo is 0.1282
+     (0.1283 with 1.572), within the 0.5 % of the test.
+169. **P15 - S(kS = 1).** It is computed with plitt_water_split (King Eq. 4.161) on the reconciled feed's phi, the
+     same equation that cyclone_plitt uses; cyclone_plitt with kS = 1 itself could stop with Rf outside 0 to 1. The
+     d50c and lam of the model come from cyclone_plitt with the calibrated kS, as the prompt says.
+170. **P15 - fit start.** d50c starts from a linear interpolation in ln(d) between the first two neighbouring sizes
+     (from fine to coarse) whose corrected values bracket 0.5; when none do, the geometric mean of the sizes.
+     Points outside 0 to 1 stay in the fit when their class has f' >= 0.005 (the prompt only flags them).
+171. **P15 - flow reconciliation defaults.** The grinding template starts from the survey of the prompt's test
+     (160.0, 395.0, 560.0, 380.0, 166.0 t/h; that is the "Load book example"); the other templates and the Builder
+     flowsheet start from their simulated solids flows (J = 0). Sigma starts at 2 % of each value; a stream
+     simulated at 0 t/h (the cleaner tailing of the flotation template) gets 0.01 t/h, since sigma must be above
+     0. The single-node example keeps the test's sigma 2, 1, 1. Sigma does not follow later edits of a measured
+     value: the user edits both columns.
+172. **P15 - cards.** The cyclone mode lists nine cards; they are shown in two rows (five, then four), each row
+     within the 3 to 5 cards of the PAGE RULES. The flow mode has five cards: J (green or red), the 95 % value, the
+     test result, the largest adjustment and the largest standardised adjustment.
+173. **P15 - calibrated cyclone.** "Use calibrated cyclone" stores kS, kD and kL under the session key
+     "calibrated_cyclone". The Hydrocyclone page (Plitt model, Model section) and the Cyclones expander of the
+     grinding template show a "Calibration factors" choice (Entered values | Calibrated from survey) only once a
+     calibration is stored; with the survey chosen, the three factor inputs are replaced by the stored values. The
+     dimensions of the other page are not changed.
+174. **P15 - paste.** "Use pasted data" reads lines of four numbers (mesh in um, feed, underflow, overflow % passing)
+     separated by commas, semicolons, tabs or spaces and skips the other lines (models/calibrate.parse_survey_text).
+175. **P15 - check CAL-1.** A check has one number, so CAL-1 computes 1 + the largest relative error of kS, kD and kL
+     and expects 1 within 1e-6.

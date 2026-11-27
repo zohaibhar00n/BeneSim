@@ -79,8 +79,9 @@ def draw_line(ax: Axes, data: Mapping[str, Any]) -> None:
     """Lines or markers of each series, in their stored colours and dashes."""
     for s in data["series"]:
         if s.get("mode") == "markers":
+            face = "none" if s.get("symbol") == "circle-open" else mpl_color(s["color"])
             ax.plot(_numbers(s["x"]), _numbers(s["y"]), "o", color=mpl_color(s["color"]),
-                    markersize=MARKER_SIZE, label=s["name"])
+                    markerfacecolor=face, markersize=MARKER_SIZE, label=s["name"])
         else:
             ax.plot(_numbers(s["x"]), _numbers(s["y"]), DASHES.get(s.get("dash", "solid"), "-"),
                     color=mpl_color(s["color"]), linewidth=LINE_WIDTH, label=s["name"])

@@ -38,7 +38,7 @@ COLORS: dict[str, str] = {
 
 # Streamlit Markdown colour names for text, as in ":orange[1.57]"; orange is Streamlit's
 # amber, used for a value beyond its limit.
-TEXT_COLORS: dict[str, str] = {"warning": "orange"}
+TEXT_COLORS: dict[str, str] = {"warning": "orange", "success": "green", "error": "red"}
 
 # Colour order for chart series that have no stream role.
 SERIES_ORDER: tuple[str, ...] = ("product1", "product2", "product3", "extra", "feed")

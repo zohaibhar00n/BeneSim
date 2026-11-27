@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from models.breakage import breakage_matrix
+from models.calibrate import EXAMPLE_10_2_DIMENSIONS, Survey, calibrate_plitt
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
 from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
@@ -25,6 +26,7 @@ from models.dense_medium import composite_washability, load_table_10_6, separate
 from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_example_6_2, max_feed_flux
 from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
+from models.massbal import reconcile_flows, two_product
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
 from models.settling import (size_for_velocity, sphericity, terminal_velocity,
@@ -510,4 +512,57 @@ register(Check(
          "(Rm 4.087e11 1/m). The book computes k1 = 8.13e3 and alpha = 1.02e11 by multiplying the slope "
          "by the area instead of the area squared.",
     compute=lambda: _example_6_2_fit("alpha"),
+))
+
+
+# Mass balancing and calibration (Prompt 15): least-squares reconciliation, the two-product
+# formula and the Plitt calibration from a survey (King Sec. 10.2).
+GRINDING_SURVEY_TPH = (160.0, 395.0, 560.0, 380.0, 166.0)  # fresh feed, mill discharge, cyclone feed, U, O
+GRINDING_NODES = ((1, 1, -1, 0, 0), (0, 0, 1, -1, -1), (0, -1, 0, 1, 0))  # sump, cyclone, mill
+
+
+def _grinding_reconciled_feed() -> float:
+    """Reconciled fresh feed in t/h of the grinding-circuit survey (sigma 2 % of each flow)."""
+    x = np.array(GRINDING_SURVEY_TPH)
+    return float(reconcile_flows(x, 0.02 * x, GRINDING_NODES).reconciled[0])
+
+
+def _noise_free_factors() -> float:
+    """Largest relative error of kS, kD and kL from the noise-free Example 10.2 survey
+    (kS 2.0, kD 1.0, kL 0.362), plus 1, so that the expected value is 1."""
+    meshes, passing = read_size_csv(FIG_10_8)
+    grid = SizeGrid((6717.0, *meshes))
+    feed = Stream.from_passing(grid, np.r_[100.0, passing], 417.96, 66.9, 3.5)
+    under, over, _ = cyclone_plitt(feed, 0.38, 0.100, 0.152, 0.076, 1.281, 3.81, 3, 2.0, 1.0, 0.362)
+    survey = Survey(grid.meshes, feed.passing, under.passing, over.passing)
+    cal = calibrate_plitt(survey, (feed.percent_solids, under.percent_solids, over.percent_solids), 417.96, 3.5,
+                          EXAMPLE_10_2_DIMENSIONS)
+    return 1.0 + max(abs(cal.kS / 2.0 - 1.0), abs(cal.kD - 1.0), abs(cal.kL / 0.362 - 1.0))
+
+
+register(Check(
+    id="MB-1", title="Flow reconciliation of a grinding circuit", source="Prompt 15 A (least squares)", page="",
+    quantity="Reconciled fresh feed", unit="t/h", book_value=None, expected=163.217, tolerance=0.0001,
+    note="Reference value computed for this project: measured 160.0, 395.0, 560.0, 380.0 and 166.0 t/h "
+         "(fresh feed, mill discharge, cyclone feed, underflow, overflow) with sigma 2 % of each, nodes sump, "
+         "cyclone and mill, reconcile to 163.217, 389.057, 552.274, 389.057 and 163.217 t/h; J 4.175 is below "
+         "the 95 % value 7.8147.",
+    compute=_grinding_reconciled_feed,
+))
+register(Check(
+    id="MB-2", title="Two-product formula", source="Prompt 15 B", page="",
+    quantity="Cu recovery from f 1.039, c 11.28, t 0.1144 % Cu", unit="%", book_value=None, expected=89.90,
+    tolerance=0.0005,
+    note="Reference value computed for this project; same as the Prompt 10 bank (RG-9.1): C/F 0.082808 "
+         "(8.280 t/h of concentrate from 100 t/h) and enrichment ratio 10.857.",
+    compute=lambda: 100.0 * two_product(1.039, 11.28, 0.1144).recovery,
+))
+register(Check(
+    id="CAL-1", title="Plitt calibration from a noise-free survey", source="Prompt 15 C, King Example 10.2",
+    page="", quantity="1 + largest relative error of kS, kD and kL", unit="", book_value=None, expected=1.0,
+    tolerance=1e-6,
+    note="Reference value computed for this project: a survey made with cyclone_plitt (King Example 10.2 on "
+         "the 15-mesh grid, ore 3,500 kg/m3 assumed, kS 2.0, kD 1.0, kL 0.362) is calibrated back to kS 2.0, "
+         "kD 1.0 and kL 0.362 within 1e-6, with alpha = Rf = 0.2532 and d50c 243.7 um.",
+    compute=_noise_free_factors,
 ))

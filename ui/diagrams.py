@@ -339,14 +339,16 @@ def _unit_parts(name: str, unit: Unit, centre: Point) -> tuple[dict[str, Any], l
 
 def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
                        size_unit: str = "um", title: str = "Flowsheet",
-                       routes: Routes | None = None) -> dict[str, Any]:
+                       routes: Routes | None = None, labels: Mapping[str, str] | None = None) -> dict[str, Any]:
     """The plain drawing of a solved flowsheet: a symbol per unit at its position with its name
     under it, and an arrow per stream labelled with t/h, % solids and P80 (in `size_unit`, "um"
     or "mm"); tear streams dashed, recycle streams amber. `positions` gives (x, y) for every
     unit, feed and product; `routes` gives waypoints for streams drawn round the units (stream
-    name -> points between its two ends, models/builder.layout). "points" holds the centre of
-    every unit and the middle of every stream ({"kind", "name", "x", "y"}) for selections."""
+    name -> points between its two ends, models/builder.layout); `labels` replaces the label of
+    the streams it names (e.g. with reconciled flows). "points" holds the centre of every unit
+    and the middle of every stream ({"kind", "name", "x", "y"}) for selections."""
     routes = routes or {}
+    labels_given = labels or {}
     ends = _stream_ends(flowsheet, positions)
     missing = sorted({n for _, a, b in ends for n in (a, b)} - set(positions))
     if missing:
@@ -370,8 +372,8 @@ def flowsheet_geometry(flowsheet: Flowsheet, result: FlowsheetResult, positions:
         arrows.append({"name": name, "x": xs, "y": ys, "color": _stream_colour(name, result),
                        "dash": "dash" if name in result.tears else "solid"})
         align, valign = _side(normal)
-        labels.append({**_label(*middle, stream_label(name, result.streams[name], size_unit), align),
-                       "valign": valign})
+        text = labels_given.get(name) or stream_label(name, result.streams[name], size_unit)
+        labels.append({**_label(*middle, text, align), "valign": valign})
         marks.append({"kind": "stream", "name": name, "x": middle[0] - LABEL_GAP * normal[0],
                       "y": middle[1] - LABEL_GAP * normal[1]})
     points = [*positions.values(), *(p for route in routes.values() for p in route)]
@@ -392,13 +394,13 @@ def _hover(mark: Mapping[str, Any], result: FlowsheetResult) -> str:
 
 
 def flowsheet_diagram(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
-                      size_unit: str = "um", title: str = "Flowsheet",
-                      routes: Routes | None = None) -> tuple[go.Figure, dict[str, Any]]:
+                      size_unit: str = "um", title: str = "Flowsheet", routes: Routes | None = None,
+                      labels: Mapping[str, str] | None = None) -> tuple[go.Figure, dict[str, Any]]:
     """A solved flowsheet: unit symbols at their positions and stream arrows labelled with t/h,
-    % solids and P80; tear streams dashed, recycles in the accent colour (amber); `routes` as
-    in flowsheet_geometry. Invisible markers at every unit and stream middle carry customdata
+    % solids and P80; tear streams dashed, recycles in the accent colour (amber); `routes` and
+    `labels` as in flowsheet_geometry. Invisible markers at every unit and stream middle carry customdata
     [kind, name] for click selections. Returns (fig, data) like ui/charts.py."""
-    data = flowsheet_geometry(flowsheet, result, positions, size_unit, title, routes)
+    data = flowsheet_geometry(flowsheet, result, positions, size_unit, title, routes, labels)
     fig = drawing_figure(data)
     marks = data["points"]
     fig.add_scatter(x=[m["x"] for m in marks], y=[m["y"] for m in marks], mode="markers", showlegend=False,

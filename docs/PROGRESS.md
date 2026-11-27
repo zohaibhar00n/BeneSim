@@ -17,8 +17,9 @@
 | P12 | done | 2026-11-21 | 676 passed | Report generator in the UET CEP format: report figures redrawn with matplotlib (reports/figures.py), the kit's uet_builder (reports/uet_builder.py), Word report (reports/word_report.py: cover, acknowledgement, abstract from facts, contents, a chapter per item, Book Checks, References), report workbook (reports/excel_report.py, ui/export styling moved there), purpose and King numbers stored in report items, Report page |
 | P13 | done | 2026-11-21 | 716 passed | Flowsheet builder: unit library (models/unit_library.py: splitter, sump, Karra screen, Plitt and simple hydrocyclones, jaw and cone crushers, ball mill, dense-medium separator, flotation bank, thickener, separator by type, pass-through), builder specs with plain-word checks, JSON save and open and automatic layout (models/builder.py), templates King Fig. 10.1 (splitters) and rougher-scavenger-cleaner flotation, recycles routed underneath in the diagram, Builder tab on the Flowsheet studio page, check RG-7.3 |
 | P14 | done | 2026-11-21 | 745 passed | Plant dashboard: models/plant.py (stream summary, unit power, plant KPIs with specific energy, grade and recovery, water balance, Sankey flows), unit symbols and click-to-inspect markers in the flowsheet diagram, shared results area of the Flowsheet studio (ui/plant_results.py: Overview, Diagram with stream inspector, Sankey, Streams, Water balance, Convergence), drag-and-drop Canvas view in the Builder tab (streamlit-flow-component, ui/flowsheet_canvas.py) |
+| P15 | done | 2026-11-27 | 772 passed | Mass balancing and calibration: models/massbal.py (least-squares flow reconciliation with the chi-square test, incidence matrix of any flowsheet, two-product formula, node balance with adjusted values), models/calibrate.py (cyclone survey -> size balance, partition curve fit, water balance, Plitt kS, kD and kL), demo survey data, Mass balance page (three modes), Calibrated from survey on the Hydrocyclone page and in the grinding circuit, checks MB-1, MB-2 and CAL-1 |
 
-Last test run (P14): `745 passed`
+Last test run (P15): `772 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -119,6 +120,10 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
 - P14: the Overview cards changed (specific energy in, Passes to the footer); the page tests follow the new layout and
   still check every number (docs/QUESTIONS.md, item 158). The Canvas view was tested without a browser only: please
   try dragging a unit and drawing a connection once (item 164).
+- P15: the prompt's "largest adjustment 0.428 % points" is the change of a class fraction, not of the % passing
+  (docs/QUESTIONS.md, item 166). Adjusted product fractions may be slightly negative, which is why c goes above 1
+  in one demo class (item 167). Default sigma for a 0 t/h stream is 0.01 t/h (item 171); the cyclone results use
+  two rows of cards (item 172). MB-1, MB-2 and CAL-1 are reference values. The other choices are in items 166-175.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -243,3 +248,14 @@ solids, water or Cu flows (flotation template), **Streams** lists every stream w
 balance** shows 40.8 t/h in the feed plus 176.8 t/h added at the sump = 217.6 t/h out with the product. In the
 **Builder** tab, switch **View** to **Canvas** to drag units, draw a connection between two units or delete one with a
 right-click.
+
+## P15 - how to try the Mass balance tool
+Open **Plant > Mass balance**. **Flow reconciliation** opens on the grinding-circuit survey (160, 395, 560, 380 and 166 t/h,
+sigma 2 %): J = 4.175 is below the 95 % value 7.815 (green), the fresh feed reconciles to 163.2 t/h, and the Charts tab shows
+the standardised adjustments and the flowsheet labelled with the reconciled flows. Type 140 for the cyclone overflow (sigma
+2.8) to see J = 27.63 in red and a gross-error warning naming the overflow; choose another template, the single node or the
+Builder flowsheet under **Network**. **Node with assays** gives C/F 0.08281, 89.9 % recovery and enrichment 10.86 for the
+Prompt 10 bank, and s = 0.2375 for the three-component table. **Cyclone survey and calibration** loads the demo survey: U/F
+0.6134, d50c 250.6 µm, λ 0.7655 (SI 0.1282), α 0.2593, Rf 0.2383, kS 1.903, kD 1.043, kL 0.3566 and RMS 0.354 % points. Press
+**Use calibrated cyclone**, then open the Hydrocyclone page (or the Cyclones of the grinding circuit) and choose
+**Calibrated from survey** under Calibration factors.

@@ -11,6 +11,7 @@ import streamlit as st
 from models.cyclone import (CURVES, WATER_KG_M3, actual_partition, cyclone_plitt, cyclone_simple,
                             head_from_pressure)
 from models.stream import Stream
+from ui.calibration import factor_choice
 from ui.charts import line_chart, partition_chart, show_chart, size_curve_chart
 from ui.diagrams import cyclone_drawing
 from ui.equations import show_equations, values_table
@@ -125,6 +126,9 @@ NOTES = """
   gets its own d50c from its density, and the sum in Rf weights each type by ρmean/ρj.
 - **Simple mode:** the given curve applies to every particle type alike, and the water
   splits like the bypass (fraction α to the underflow).
+- **Calibration from a survey:** after **Use calibrated cyclone** on the Mass balance page, the
+  Model section offers **Calibrated from survey**: kS, kD and kL found there (King Sec. 10.2:
+  models show trends until they are calibrated against plant data).
 - **Limits:** Du must be smaller than Do, and Di, Do and Du smaller than Dc. Rf must lie
   between 0 and 1; otherwise the underflow volume cannot carry the solids classified to it.
 - **Book example:** King Example 10.2, three cyclones fed 417.96 t/h of solids at 66.9 %
@@ -179,8 +183,9 @@ def number(name: str) -> None:
                     help=f.help)
 
 
-def plitt_settings() -> None:
-    """Equipment, operating conditions and calibration factors of the Plitt model."""
+def plitt_settings() -> dict[str, float] | None:
+    """Equipment, operating conditions and calibration factors of the Plitt model; returns the
+    factors calibrated from a survey when they are chosen, else None."""
     with section("Equipment", ":material/cyclone:"):
         for name in DIMENSIONS:
             number(name)
@@ -192,8 +197,11 @@ def plitt_settings() -> None:
                                          help="The head in m of slurry, or the feed pressure in kPa.")
         number(head_mode)
     with section("Model", ":material/tune:"):
-        for name in FACTORS:
-            number(name)
+        calibrated = factor_choice(key("factor_source"))
+        if calibrated is None:
+            for name in FACTORS:
+                number(name)
+    return calibrated
 
 
 def simple_settings() -> None:
@@ -226,11 +234,13 @@ def settings() -> Inputs:
                                 help="Plitt: from the cyclone's size and feed head (Eq. 4.161-4.172). "
                                      "Simple: from a given cut size, sharpness and bypass.")
     feed = feed_editor(FEED, book_feeds()[BOOK_FEED], prefer_stored=True)
+    calibrated = None
     if mode == "plitt":
-        plitt_settings()
+        calibrated = plitt_settings()
     else:
         simple_settings()
-    return read_inputs(feed)
+    inp = read_inputs(feed)
+    return inp._replace(factors=calibrated) if calibrated else inp
 
 
 def suffix(feed: Stream, j: int) -> str:

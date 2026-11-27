@@ -4,7 +4,8 @@ Each chart function returns (fig, data). `data` is the plain data that was drawn
 (kind, titles, log flags and series as lists), so the report generator can redraw it.
 Series specs are either a list of y values or a dict with "y" and optional "x",
 "role" (a stream colour name from ui/theme.py, e.g. "feed", "product1", "recycle"),
-"markers" (True for book or measured data) and "dash".
+"markers" (True for book or measured data), "hollow" (True for open markers, e.g. flagged
+points) and "dash".
 """
 
 import re
@@ -18,6 +19,7 @@ from ui.format import fmt, unit_symbol
 from ui.theme import COLORS, FONT_SIZES, SERIES_ORDER
 
 SIZE_TITLE = "Particle size (um)"
+HOLLOW = "circle-open"  # marker symbol of flagged points
 
 PLOT_CONFIG: dict[str, Any] = {
     "displaylogo": False,
@@ -124,7 +126,7 @@ def _series(name: str, spec: SeriesSpec, index: int, x: Sequence[float] | None) 
     if role not in COLORS:
         raise ValueError(f"Chart series '{name}' has unknown colour role '{role}'.")
     dashed = options.get("dash", role == "recycle")
-    return {
+    series = {
         "name": name,
         "x": _plain(xs),
         "y": _plain(options["y"]),
@@ -132,6 +134,7 @@ def _series(name: str, spec: SeriesSpec, index: int, x: Sequence[float] | None) 
         "dash": "dash" if dashed else "solid",
         "mode": "markers" if options.get("markers", False) else "lines",
     }
+    return {**series, "symbol": HOLLOW} if options.get("hollow", False) else series
 
 
 def _xy_data(kind: str, title: str, x_title: str, y_title: str, series: list[dict[str, Any]],
@@ -150,7 +153,7 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
         else:
             fig.add_scatter(name=s["name"], x=s["x"], y=s["y"], mode=s["mode"],
                             line={"color": s["color"], "dash": s["dash"], "width": 2.5},
-                            marker={"color": s["color"], "size": 8})
+                            marker={"color": s["color"], "size": 8, "symbol": s.get("symbol", "circle")})
     fig.update_layout(**base_layout("x unified" if data["kind"] == "line" else "closest"))
     fig.update_layout(title_text=data["title"], showlegend=len(data["series"]) > 1)
     fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")

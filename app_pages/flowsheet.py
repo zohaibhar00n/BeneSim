@@ -14,6 +14,7 @@ from models.flowsheet import FlowsheetResult
 from models.stream import Stream
 from models.templates import TEMPLATES, Template, solve_template, summary, what_if_feed_rate
 from models.unit_library import unit_type
+from ui.calibration import factor_choice
 from ui.charts import line_chart, show_chart, size_curve_chart
 from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equations, param_field, passes_table,
                         solver_settings, solver_values, streams_table, unit_input, widget_value)
@@ -29,6 +30,7 @@ TITLE = "Flowsheet studio"
 PURPOSE = "Solve whole circuits with recycle streams"
 KING_REF = "King Sec. 10.3"
 CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
+CALIBRATED_UNIT = ("grinding", "cyclones")  # the unit that can use the factors calibrated from a survey
 
 
 def key(name: str) -> str:
@@ -122,6 +124,8 @@ NOTES = """
   the residence time from the tailing flow (King Sec. 9.8). Each rate class is its own particle
   type, so the streams carry the rate classes round the recycles. Without entrainment in the
   model, cleaning cannot reject non-floating gangue, so the cleaner raises recovery but not grade.
+- **Calibrated cyclones:** after **Use calibrated cyclone** on the Mass balance page, the Cyclones of
+  the grinding circuit offer **Calibrated from survey**: kS, kD and kL found from a cyclone survey.
 - **Circulating load** = recycle solids (cyclone underflow, screen oversize, classifier coarse, or
   cleaner tailing plus scavenger concentrate) over the fresh feed solids.
 - **Plant dashboard:** specific energy = net power of the mills / fresh feed solids; recovery =
@@ -150,14 +154,17 @@ def example_values(template_key: str) -> dict[str, Any]:
 
 
 def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
-    """The feed in the Feed section and each unit in its own expander; returns the settings."""
+    """The feed in the Feed section and each unit in its own expander; returns the settings. The
+    cyclones of the grinding circuit offer the factors calibrated from a survey, when stored."""
     settings: dict[str, dict[str, Any]] = {}
     for unit, fields in FIELDS[template_key].items():
         box = section("Feed", ":material/input:") if unit == "feed" else \
             st.expander(unit.capitalize(), icon=":material/precision_manufacturing:")
         with box:
-            settings[unit] = {param: unit_input(f, widget_key(template_key, unit, param))
-                              for param, f in fields.items()}
+            calibrated = (factor_choice(widget_key(template_key, unit, "factor_source"))
+                          if (template_key, unit) == CALIBRATED_UNIT else None) or {}
+            settings[unit] = {param: calibrated[param] if param in calibrated else
+                              unit_input(f, widget_key(template_key, unit, param)) for param, f in fields.items()}
     return settings
 
 
