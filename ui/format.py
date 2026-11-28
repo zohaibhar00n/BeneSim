@@ -3,7 +3,7 @@
 import math
 import numbers
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 import pandas as pd
 from pandas.io.formats.style import Styler
@@ -115,3 +115,27 @@ def fmt_table(df: pd.DataFrame, formats: Mapping[str, str] | None = None) -> Sty
     styles = {col: _TABLE_FORMATS[formats.get(col, "sig")] for col in numeric}
     styles.update({col: _TABLE_FORMATS[style] for col, style in formats.items() if col in df})
     return df.style.format(styles, na_rep=MISSING)
+
+
+def fmt_value(value: object) -> str:
+    """Any table value as text: numbers through fmt, True and False as Yes and No, a missing
+    value as an en dash, anything else as it is."""
+    if isinstance(value, bool):
+        return "Yes" if value else "No"
+    if isinstance(value, numbers.Real):
+        return fmt(value)
+    return MISSING if value is None else str(value)
+
+
+def _one_decimal(value: object) -> str:
+    """A value in % with one decimal; an en dash when it is not a number."""
+    return fmt_fixed(value, 1) if isinstance(value, numbers.Real) and not isinstance(value, bool) else MISSING
+
+
+def fmt_mixed_table(df: pd.DataFrame, columns: Sequence[str], percent: Sequence[str] = ()) -> Styler:
+    """A Styler for st.dataframe whose `columns` mix numbers and text (e.g. one column per saved
+    case): every cell through fmt_value, the `percent` columns (values already in %) with one
+    decimal; other numeric columns through fmt."""
+    numeric = [c for c in df.select_dtypes("number").columns if c not in (*columns, *percent)]
+    return (df.style.format(fmt_value, subset=list(columns)).format(_one_decimal, subset=list(percent))
+            .format(fmt, subset=numeric, na_rep=MISSING))

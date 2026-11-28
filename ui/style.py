@@ -4,9 +4,12 @@ Selectors are limited to data-testid attributes and the st-key-<key> classes tha
 Streamlit gives keyed containers.
 """
 
-import streamlit as st
+from collections.abc import Sequence
 
-from ui.theme import FONT_SIZES
+import streamlit as st
+from pandas.io.formats.style import Styler
+
+from ui.theme import COLORS, FONT_SIZES
 
 _CSS = f"""
 <style>
@@ -39,3 +42,10 @@ _CSS = f"""
 def apply() -> None:
     """Add BeneSim's small CSS layer to the current page."""
     st.html(_CSS)
+
+
+def highlight_rows(styler: Styler, rows: Sequence[bool]) -> Styler:
+    """Give the table rows marked True an amber background (e.g. changed inputs)."""
+    marks = list(rows)
+    style = f"background-color: {COLORS['changed']}"
+    return styler.apply(lambda row: [style if marks[row.name] else ""] * len(row), axis=1)

@@ -2,8 +2,8 @@
 inputs that show metric or imperial units.
 
 A page calls feed_editor(key, default) inside its settings panel. The editor offers the
-book feeds in data/, a feed stored by another page (st.session_state["feed"]) and the
-user's own data, typed, edited or pasted from Excel. With imperial=True it shows mesh
+book feeds in data/, the feeds stored by pages and the Library (st.session_state["feeds"],
+the latest also in st.session_state["feed"]) and the user's own data, typed, edited or pasted from Excel. With imperial=True it shows mesh
 sizes in inches, the solids rate in short t/h and the density in lb/ft3; the Stream it
 returns is always metric.
 """
@@ -27,6 +27,7 @@ from ui.state import page_key
 
 FEED_KEY = "feed"
 FEED_SOURCE_KEY = "feed_source"
+FEEDS_KEY = "feeds"  # the feed library: name -> {"stream": Stream, "source": text}
 OWN_DATA = "Own data"
 MESH, VALUE = "mesh_um", "value"
 PAN_WORDS = ("", "pan")
@@ -188,10 +189,44 @@ def is_book_feed(key: str, name: str) -> bool:
             and _same_points(points, book_feeds()[name]))
 
 
+def stored_feeds() -> dict[str, dict[str, Any]]:
+    """The feed library of this session: name -> {"stream": Stream, "source": text}."""
+    return st.session_state.setdefault(FEEDS_KEY, {})
+
+
+def keep_feed(name: str, stream: Stream, source: str) -> None:
+    """Put `stream` into the feed library under `name` (a feed of that name is replaced)."""
+    if not name.strip():
+        raise ValueError("The feed needs a name, e.g. 'Plant feed March'.")
+    stored_feeds()[name.strip()] = {"stream": stream, "source": source}
+
+
+def rename_feed(old: str, new: str) -> None:
+    """Rename a stored feed; ValueError for an empty name or one that is taken."""
+    feeds, new = stored_feeds(), new.strip()
+    if not new:
+        raise ValueError("The new feed name is empty: type a name.")
+    if new != old and (new in feeds or new in book_feeds()):
+        raise ValueError(f"A feed called '{new}' exists already: choose another name.")
+    st.session_state[FEEDS_KEY] = {new if name == old else name: feed for name, feed in feeds.items()}
+    if st.session_state.get(FEED_SOURCE_KEY) == old:
+        st.session_state[FEED_SOURCE_KEY] = new
+
+
+def delete_feed(name: str) -> None:
+    """Take a stored feed out of the library (and out of the editors' Stored feed choice)."""
+    stored_feeds().pop(name, None)
+    if st.session_state.get(FEED_SOURCE_KEY) == name:
+        st.session_state.pop(FEED_KEY, None)
+        st.session_state.pop(FEED_SOURCE_KEY, None)
+
+
 def store_feed(stream: Stream, source: str) -> None:
-    """Keep `stream` in st.session_state["feed"] for the other tools and confirm with a toast."""
+    """Keep `stream` in st.session_state["feed"] and in the feed library (named `source`) for
+    the other tools, and confirm with a toast."""
     st.session_state[FEED_KEY] = stream
     st.session_state[FEED_SOURCE_KEY] = source
+    keep_feed(source, stream, f"Stored by a page ({source})")
     st.toast(f"Feed stored: other tools list it as Stored feed ({source})",
              icon=":material/check_circle:")
 
@@ -305,11 +340,24 @@ def _specs(key: str, default: FeedSpec, extra: Sequence[FeedSpec] = ()) -> dict[
     return specs
 
 
-def _stored_label() -> str | None:
-    """Selectbox label of the feed stored by a page, or None when there is none."""
+def stored_label(name: str) -> str:
+    """Selectbox label of a stored feed, e.g. "Stored feed (Size analysis)"."""
+    return f"Stored feed ({name})"
+
+
+def _latest_label() -> str | None:
+    """Selectbox label of the feed stored last by a page, or None when there is none."""
     if not isinstance(st.session_state.get(FEED_KEY), Stream):
         return None
-    return f"Stored feed ({st.session_state.get(FEED_SOURCE_KEY, 'another page')})"
+    return stored_label(st.session_state.get(FEED_SOURCE_KEY, "another page"))
+
+
+def stored_streams() -> dict[str, Stream]:
+    """Every stored feed by selectbox label: the feed library, then the feed stored last."""
+    streams = {stored_label(name): feed["stream"] for name, feed in stored_feeds().items()
+               if isinstance(feed.get("stream"), Stream)}
+    latest = _latest_label()
+    return {**streams, latest: st.session_state[FEED_KEY]} if latest else streams
 
 
 def _load_pulp(key: str, specs: Mapping[str, FeedSpec], imperial: bool) -> None:
@@ -368,9 +416,8 @@ def _pulp_inputs(key: str, imperial: bool) -> tuple[float, float, float]:
     return rate, percent, density.show(imperial)
 
 
-def _stored_feed(key: str, imperial: bool) -> Stream:
-    """Show the stored feed (read only) and keep its sieve points for measured_points."""
-    stream: Stream = st.session_state[FEED_KEY]
+def _stored_feed(key: str, stream: Stream, imperial: bool) -> Stream:
+    """Show a stored feed (read only) and keep its sieve points for measured_points."""
     by_size, _ = stream.to_table()
     size, rate = unit("size_um", imperial), unit("rate", imperial)
     by_size = by_size.assign(**{"Mesh (um)": to_display(by_size["Mesh (um)"], "size_um", imperial),
@@ -425,17 +472,17 @@ def feed_editor(key: str, default: FeedSpec, imperial: bool = False,
     valid. The sieve points as entered (um, %) are kept for measured_points(key).
     """
     specs = _specs(key, default, extra)
-    stored = _stored_label()
-    options = list(specs) + ([stored] if stored else [])
-    _init(key, default, options, imperial, stored if prefer_stored and stored else default.name)
+    stored, latest = stored_streams(), _latest_label()
+    options = list(specs) + list(stored)
+    _init(key, default, options, imperial, latest if prefer_stored and latest else default.name)
     error: ValueError | None = None
     stream = None
     with section("Feed", ":material/input:"):
         source = st.selectbox("Feed source", options, key=page_key(key, "source"),
                               on_change=_load_pulp, args=(key, specs, imperial),
-                              help="A feed from the book, a feed stored by another page, or your own data.")
-        if source == stored:
-            return _stored_feed(key, imperial)
+                              help="A feed from the book, a feed stored by a page or in the Library, or your own data.")
+        if source in stored:
+            return _stored_feed(key, stored[source], imperial)
         retained = st.toggle("Enter mass retained instead of % passing", key=page_key(key, "retained"),
                              help="Type the mass on each sieve and in the pan; BeneSim works out % passing.")
         version = st.session_state[page_key(key, "version")]

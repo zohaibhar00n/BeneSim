@@ -609,3 +609,28 @@ written down so you can change it.
      separated by commas, semicolons, tabs or spaces and skips the other lines (models/calibrate.parse_survey_text).
 175. **P15 - check CAL-1.** A check has one number, so CAL-1 computes 1 + the largest relative error of kS, kD and kL
      and expects 1 within 1e-6.
+176. **P16 - Project menu place.** Streamlit always draws the page navigation at the very top of the sidebar, so
+     the "Project" popover sits directly under the navigation links, above the report and case counts. It is drawn
+     after the page so that Save knows the keys of the page's buttons.
+177. **P16 - what a project file holds.** Settings are every session value whose key starts with a page prefix
+     (the page file's name and "_") and that is plain JSON. Buttons, download buttons, file uploaders, table
+     editors and chart selections are never saved, because Streamlit does not let a session value set them; a
+     table edited in a data editor therefore opens with its starting rows. Widget values of a page that was not
+     open at the last run are not in the session (Streamlit forgets them), so they are not saved either.
+178. **P16 - flowsheets in the project.** The builder gets a "Keep in project" button that stores its flowsheet
+     under its title; "Start from" lists the project's flowsheets as "Project: <title>".
+179. **P16 - demo feeds.** The demo project's two book feeds are stored as "Demo: King Table 2.1" and "Demo: King
+     Fig. 10.8" (with the stated pulp settings of the feed editor), so they do not hide the book feeds of the same
+     data in the Library and the feed editor.
+180. **P16 - imported feeds.** The CSV import asks for the pulp (solids 100 t/h, 60 % solids, 2.65 t/m3 to start,
+     the defaults of the feed editor) because the CSV holds only mesh_um and percent_passing.
+181. **P16 - user minerals.** Assays, magnetic susceptibility and flotation rate classes of a user mineral are free
+     text (e.g. "Cu_pct=34.63"); they are saved with the project under the Library page's settings. The Library
+     shows them but no tool reads them yet.
+182. **P16 - case comparison.** Cases of one tool are compared; the first chosen is the base. A difference is given
+     in the row's unit (percentage points for a value in %) and in % of the base value; text values get none. Overlay
+     charts are drawn for every line or bar chart that all chosen cases stored with the same title and axes; each
+     case has its own colour and its series differ by dash style (solid, dashed, dotted, dash-dot).
+183. **P16 - circulating loads.** The demo cases give 193.7, 238.5 and 278.8 % (the prompt's 238.4 and 278.7 are
+     within the 1 % of the test; the unrounded values are 238.45 and 278.76 %). 163.2 against 120 t/h gives +44.70
+     points and +23.07 %.

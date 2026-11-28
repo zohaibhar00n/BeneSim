@@ -1,0 +1,9 @@
+# Source: the particle data used in the BeneSim prompts, each with its source (Prompt 16)
+name,density_kg_m3,assays,magnetic_susceptibility,rate_classes,source
+quartz,2670,,,,King Ex. 4.5
+magnetite,5010,,,,King Ex. 4.5
+glass,2820,,,,King Ex. 4.1
+galena,7500,,,,King Ex. 9.2
+chalcopyrite,4200,Cu_pct=34.63,,,"BeneSim reference case, Prompt 10"
+gangue,2650,,,,BeneSim reference case
+ore,3500,,,,assumed for Example 10.2

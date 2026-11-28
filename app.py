@@ -9,6 +9,7 @@ from ui import style
 from ui.about import APP_NAME, APP_VERSION
 from ui.cases import CASES_KEY
 from ui.format import fmt
+from ui.project import project_menu
 from ui.registry import ROOT, navigation_pages
 from ui.report import REPORT_KEY
 from ui.state import reset_all
@@ -45,6 +46,9 @@ st.set_page_config(page_title=APP_NAME, page_icon=str(ICON), layout="wide",
 st.logo(str(LOGO), icon_image=str(ICON), size="large")
 style.apply()
 
+menu = st.sidebar.container()
 page = st.navigation(navigation_pages())
 page.run()
+with menu:
+    project_menu()
 sidebar_footer()

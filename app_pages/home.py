@@ -6,6 +6,7 @@ from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all,
 from ui.about import APP_NAME, APP_TAGLINE, APP_VERSION, AUTHOR, DEPARTMENT, REG_NO
 from ui.charts import donut_chart, show_chart
 from ui.layout import Kpi, empty_state, kpi_row
+from ui.project import demo_button
 from ui.registry import (ROOT, PageInfo, by_section, chapters_covered, equations_implemented,
                          existing_pages, tools)
 
@@ -26,7 +27,7 @@ def check_counts(check_ids: tuple[str, ...]) -> dict[str, int]:
 
 
 def hero() -> None:
-    """Logo mark, name, tagline and links to the main tools and Help."""
+    """Logo mark, name, tagline, links to the main tools and Help, and Load demo project."""
     with st.container(border=True, key="card-hero"):
         mark, text = st.columns([1, 9], vertical_alignment="center")
         mark.image(str(ROOT / "assets" / "benesim_icon.png"), width=96)
@@ -38,6 +39,7 @@ def hero() -> None:
         with st.container(horizontal=True, gap="small"):
             for p in links:
                 st.page_link(p.st_page())
+            demo_button("home_demo", width="content")
 
 
 def metrics(counts: dict[str, int]) -> None:

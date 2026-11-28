@@ -17,8 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from models.flowsheet import Flowsheet, FlowsheetResult
-from models.sizes import SizeGrid
-from models.stream import ParticleType, Stream
+from models.stream import Stream
 from models.unit_library import checked_params, unit_type
 
 SPEC_VERSION = 1
@@ -40,21 +39,13 @@ def plain(data: Any) -> Any:
 
 def stream_to_dict(stream: Stream) -> dict[str, Any]:
     """A Stream as plain data: meshes (um), particle types (name, density in t/m3, props),
-    solids [size][type] and water, in t/h."""
-    return plain({"meshes_um": list(stream.grid.meshes),
-                  "types": [{"name": t.name, "density_t_m3": t.density_t_m3, "props": dict(t.props)}
-                            for t in stream.types],
-                  "solids_tph": stream.solids.tolist(), "water_tph": stream.water_tph})
+    solids [size][type] and water, in t/h (Stream.to_dict)."""
+    return stream.to_dict()
 
 
 def stream_from_dict(data: Mapping[str, Any]) -> Stream:
-    """The Stream of stream_to_dict; ValueError when an entry is missing or wrong."""
-    try:
-        types = [ParticleType(str(t["name"]), float(t["density_t_m3"]), dict(t.get("props", {})))
-                 for t in data["types"]]
-        return Stream(SizeGrid(tuple(data["meshes_um"])), types, data["solids_tph"], float(data["water_tph"]))
-    except (KeyError, TypeError) as exc:
-        raise ValueError(f"The stream data are incomplete (missing or wrong entry {exc}).") from None
+    """The Stream of stream_to_dict; ValueError when an entry is missing or wrong (Stream.from_dict)."""
+    return Stream.from_dict(data)
 
 
 def empty_spec(title: str = "New flowsheet") -> Spec:

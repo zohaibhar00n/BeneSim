@@ -4,6 +4,7 @@ A unit that acts on size only applies the same split to every particle type
 (CLAUDE.md, MODEL RULES 6). Water has a density of 1.0 t/m3 in every formula here.
 """
 
+import json
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -278,6 +279,25 @@ class Stream:
         for prop in names:
             by_type[prop] = [float(t.props[prop]) if prop in t.props else np.nan for t in self.types]
         return by_size, by_type
+
+    def to_dict(self) -> dict[str, Any]:
+        """The stream as plain JSON values: "meshes_um" (the grid's meshes in um), "types"
+        (name, density_t_m3 in t/m3 and props of each particle type), "solids_tph" [size][type]
+        and "water_tph", in t/h. Stream.from_dict reads it back."""
+        return json.loads(json.dumps({
+            "meshes_um": [float(m) for m in self.grid.meshes],
+            "types": [{"name": t.name, "density_t_m3": t.density_t_m3, "props": dict(t.props)} for t in self.types],
+            "solids_tph": self.solids.tolist(), "water_tph": self.water_tph}))
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "Stream":
+        """The Stream of to_dict; ValueError when an entry is missing or wrong."""
+        try:
+            types = [ParticleType(str(t["name"]), float(t["density_t_m3"]), dict(t.get("props", {})))
+                     for t in data["types"]]
+            return cls(SizeGrid(tuple(data["meshes_um"])), types, data["solids_tph"], float(data["water_tph"]))
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"The stream data are incomplete (missing or wrong entry {exc}).") from None
 
 
 def mix(streams: Sequence[Stream]) -> Stream:

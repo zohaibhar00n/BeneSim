@@ -3,6 +3,7 @@
 solved by the engine of models/flowsheet.py (King (2012) Sec. 10.3) and saved or opened as
 a JSON file (models/builder.py)."""
 
+import copy
 import math
 import time
 from collections.abc import Sequence
@@ -25,7 +26,7 @@ from ui.circuit import (TOLERANCE, balance_equation, engine_equations, param_fie
 from ui.diagrams import SIZE_UNITS
 from ui.flowsheet_canvas import positions_free, show_canvas
 from ui.format import unit_symbol
-from ui.inputs import FEED_KEY, book_feeds, feed_editor
+from ui.inputs import FEED_KEY, book_feeds, feed_editor, stored_streams
 from ui.layout import (empty_state, example_button, page_actions, section, settings_panel, show_error,
                        status_footer)
 from ui.plant_results import PlantView, first_assay, show_plant_results
@@ -44,6 +45,8 @@ MM_FROM_UM = 10000.0  # feeds with a top mesh from 10 mm show their sizes in mm
 FEED_COLUMNS = ["Name", "Receiving unit", "Stream"]
 UNIT_COLUMNS = ["Name", "Type"]
 LINK_COLUMNS = ["From unit", "Port", "To", "Stream name"]
+FLOWSHEETS_KEY = "flowsheets"  # the flowsheets kept in the project: title -> spec
+PROJECT = "project: "  # start-from choices of the project's flowsheets
 
 
 def key(name: str) -> str:
@@ -67,10 +70,30 @@ def load(spec: Spec, message: str) -> None:
     st.toast(message, icon=":material/construction:")
 
 
+def project_flowsheets() -> dict[str, Spec]:
+    """The flowsheets kept in the project, by title."""
+    return st.session_state.setdefault(FLOWSHEETS_KEY, {})
+
+
+def start_title(choice: str) -> str:
+    """Label of a start-from choice: a template's title, or "Project: <title>"."""
+    return f"Project: {choice.removeprefix(PROJECT)}" if choice.startswith(PROJECT) else TEMPLATES[choice].title
+
+
 def copy_template() -> None:
-    """Callback of "Copy into builder": the chosen template with its default settings."""
+    """Callback of "Start from": the chosen template with its default settings, or a flowsheet
+    kept in the project."""
     chosen = st.session_state[key("template")]
+    if chosen.startswith(PROJECT):
+        load(copy.deepcopy(project_flowsheets()[chosen.removeprefix(PROJECT)]), f"Opened: {start_title(chosen)}")
+        return
     load(template_spec(chosen), f"Template copied: {TEMPLATES[chosen].title}")
+
+
+def keep_in_project(spec: Spec) -> None:
+    """Callback of "Keep in project": store the builder's flowsheet under its title."""
+    project_flowsheets()[str(spec.get("title") or "Flowsheet")] = copy.deepcopy(spec)
+    st.toast(f"Kept in the project: {spec.get('title') or 'Flowsheet'}", icon=":material/bookmark_added:")
 
 
 def open_file() -> None:
@@ -126,7 +149,9 @@ def feed_stream(source: str, name: str, loaded: dict[str, Any], editor: Stream |
         return loaded.get(name)
     if source == EXAMPLE:
         return stream_to_dict(example_feed())
-    stream = st.session_state.get(FEED_KEY) if source == STORED else editor if source == EDITOR else None
+    library = stored_streams()
+    stream = (st.session_state.get(FEED_KEY) if source == STORED else editor if source == EDITOR
+              else library.get(source))
     return stream_to_dict(stream) if isinstance(stream, Stream) else None
 
 
@@ -137,9 +162,9 @@ def feeds_section(spec: Spec) -> list[dict[str, Any]]:
     columns = {"Name": st.column_config.TextColumn("Name", help="Name of the feed stream."),
                "Receiving unit": st.column_config.TextColumn("Receiving unit", help="Unit the feed enters."),
                "Stream": st.column_config.SelectboxColumn(
-                   "Stream", options=SOURCES, required=True, default=EXAMPLE,
-                   help="As loaded (from a template or file), the example feed, the feed stored by another "
-                        "page, or the feed editor below.")}
+                   "Stream", options=[*SOURCES, *stored_streams()], required=True, default=EXAMPLE,
+                   help="As loaded (from a template or file), the example feed, the feed stored last by another "
+                        "page, the feed editor below, or a feed of the Library.")}
     with section("Feed", ":material/input:"):
         rows = table_editor("feeds", base, columns)
     editor = feed_editor(key("feed"), book_feeds()[EXAMPLE_FEED]) if any(r["Stream"] == EDITOR for r in rows) \
@@ -228,15 +253,23 @@ def connections_section(spec: Spec) -> list[dict[str, str]]:
 def file_section(current: Spec) -> None:
     """Start from a template, open a JSON file, or save the flowsheet as one."""
     with section("Start from", ":material/folder_open:"):
-        st.selectbox("Template", list(TEMPLATES), format_func=lambda k: TEMPLATES[k].title, key=key("template"),
-                     help="A ready-made plant of the Templates tab, with its default settings.")
+        choices = [*TEMPLATES, *(PROJECT + title for title in project_flowsheets())]
+        if st.session_state.get(key("template")) not in choices:
+            st.session_state.pop(key("template"), None)
+        st.selectbox("Template", choices, format_func=start_title, key=key("template"),
+                     help="A ready-made plant of the Templates tab with its default settings, or a flowsheet "
+                          "kept in the project.")
         st.button("Start from template", key=key("copy"), icon=":material/content_copy:", on_click=copy_template,
-                  width="stretch", help="Copy the template's feeds, units and connections into the builder.")
+                  width="stretch", help="Copy the template's (or kept flowsheet's) feeds, units and connections "
+                                        "into the builder.")
         st.file_uploader("Open flowsheet (JSON)", type=["json"], key=key("open"), on_change=open_file,
                          help="A flowsheet saved from this builder.")
         st.download_button("Save flowsheet (JSON)", to_json(current), file_name="BeneSim_flowsheet.json",
                            mime="application/json", key=key("save"), icon=":material/download:", width="stretch",
                            help="Save the feeds, units and connections as a JSON file.")
+        st.button("Keep in project", key=key("keep"), icon=":material/bookmark_add:", on_click=keep_in_project,
+                  args=(current,), width="stretch",
+                  help="Keep this flowsheet in the project file, under its title; Start from lists it.")
     error = st.session_state.pop(key("open_error"), None)
     if error:
         show_error(ValueError(error))

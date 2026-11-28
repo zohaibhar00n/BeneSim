@@ -18,8 +18,9 @@
 | P13 | done | 2026-11-21 | 716 passed | Flowsheet builder: unit library (models/unit_library.py: splitter, sump, Karra screen, Plitt and simple hydrocyclones, jaw and cone crushers, ball mill, dense-medium separator, flotation bank, thickener, separator by type, pass-through), builder specs with plain-word checks, JSON save and open and automatic layout (models/builder.py), templates King Fig. 10.1 (splitters) and rougher-scavenger-cleaner flotation, recycles routed underneath in the diagram, Builder tab on the Flowsheet studio page, check RG-7.3 |
 | P14 | done | 2026-11-21 | 745 passed | Plant dashboard: models/plant.py (stream summary, unit power, plant KPIs with specific energy, grade and recovery, water balance, Sankey flows), unit symbols and click-to-inspect markers in the flowsheet diagram, shared results area of the Flowsheet studio (ui/plant_results.py: Overview, Diagram with stream inspector, Sankey, Streams, Water balance, Convergence), drag-and-drop Canvas view in the Builder tab (streamlit-flow-component, ui/flowsheet_canvas.py) |
 | P15 | done | 2026-11-27 | 772 passed | Mass balancing and calibration: models/massbal.py (least-squares flow reconciliation with the chi-square test, incidence matrix of any flowsheet, two-product formula, node balance with adjusted values), models/calibrate.py (cyclone survey -> size balance, partition curve fit, water balance, Plitt kS, kD and kL), demo survey data, Mass balance page (three modes), Calibrated from survey on the Hydrocyclone page and in the grinding circuit, checks MB-1, MB-2 and CAL-1 |
+| P16 | done | 2026-11-28 | 821 passed | Project files, library and case manager: Stream.to_dict and from_dict, models/project.py (the .benesim JSON document with a warning for newer files and plain errors for broken ones, JSON-safe page settings, feed CSV import and export, minerals table data/minerals.csv), Project popover in the sidebar (ui/project.py: name, New, Open, Save, Load demo project), feed library listed by the feed editor and the builder, project flowsheets in the builder, demo project (tests/make_demo_project.py -> data/demo_project.benesim) with a Home button, Library page (Feeds, Minerals), Case manager page (ui/cases.py: case table, inputs and results side by side, overlay charts, rename, delete, Excel, Add comparison to report) |
 
-Last test run (P15): `772 passed`
+Last test run (P16): `821 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -124,6 +125,11 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   (docs/QUESTIONS.md, item 166). Adjusted product fractions may be slightly negative, which is why c goes above 1
   in one demo class (item 167). Default sigma for a 0 t/h stream is 0.01 t/h (item 171); the cyclone results use
   two rows of cards (item 172). MB-1, MB-2 and CAL-1 are reference values. The other choices are in items 166-175.
+- P16: the Project popover sits right under the navigation links (Streamlit keeps the navigation at the top of the
+  sidebar; docs/QUESTIONS.md, item 176). Buttons, uploaders and edited data-editor tables are not saved in a project
+  file, and a page's inputs are saved only if they are in the session (item 177). The demo feeds are called "Demo:
+  King Table 2.1" and "Demo: King Fig. 10.8" (item 179). To rebuild the demo project after a model change, run
+  `.venv/Scripts/python.exe tests/make_demo_project.py` (about a minute). The other choices are in items 176-183.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -259,3 +265,15 @@ Prompt 10 bank, and s = 0.2375 for the three-component table. **Cyclone survey a
 0.6134, d50c 250.6 µm, λ 0.7655 (SI 0.1282), α 0.2593, Rf 0.2383, kS 1.903, kD 1.043, kL 0.3566 and RMS 0.354 % points. Press
 **Use calibrated cyclone**, then open the Hydrocyclone page (or the Cyclones of the grinding circuit) and choose
 **Calibrated from survey** under Calibration factors.
+
+## P16 - how to try projects, the Library and the Case manager
+On **Home**, press **Load demo project** (or open the **Project** popover under the navigation and press it there):
+the popover is now called "Project: BeneSim demo project" and the sidebar counts 3 saved cases. Open **Start >
+Library**: the Feeds tab lists the three book feeds and the two demo feeds with solids, % solids, D50, D80 and
+particle types; preview a size curve, **Export to CSV**, import a CSV file (mesh_um, percent_passing), or rename and
+delete a stored feed; the Minerals tab lists the seven minerals of the prompts with their sources, and you can add
+your own. Open **Evidence > Case manager**: the 120 and 163.2 t/h cases are compared, with the fresh feed rate
+highlighted under Inputs and +44.70 points (+23.1 %) for the circulating load under Results; add the 200 t/h case
+for three overlay size curves under Charts, then **Add comparison to report** or **Download Excel**. Change an input
+anywhere, press **Save project** in the Project popover, then **New** and open the .benesim file again to get it
+all back.

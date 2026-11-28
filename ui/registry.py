@@ -43,6 +43,8 @@ class PageInfo:
 PAGES: list[PageInfo] = [
     PageInfo("app_pages/home.py", "Home", ":material/home:", "Start",
              summary="Overview of the tools and their book checks.", tool=False, default=True),
+    PageInfo("app_pages/library.py", "Library", ":material/library_books:", "Start",
+             summary="The feeds and minerals of the project: preview, rename, import and export.", tool=False),
     PageInfo("app_pages/size_analysis.py", "Size analysis", ":material/bar_chart:", "Particles",
              summary="Fit a sieve analysis with four models and find D50 and D80.", chapter=2,
              main=True),
@@ -73,6 +75,8 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/dewatering.py", "Thickening and filtration", ":material/filter_alt:", "Separation",
              summary="Thickener area and underflow from batch settling; filter constants and drum output.",
              chapter=6),
+    PageInfo("app_pages/cases.py", "Case manager", ":material/compare:", "Evidence",
+             summary="Compare saved cases of one tool side by side, with their differences.", tool=False),
     PageInfo("app_pages/report.py", "Report", ":material/description:", "Evidence",
              summary="Build the Word report in the UET CEP format and the Excel workbook.", tool=False,
              main=True),

@@ -34,6 +34,8 @@ COLORS: dict[str, str] = {
     "equipment": "rgba(100, 116, 139, 0.15)",
     # Fill of a mill charge in drawings (teal, half transparent)
     "charge": "rgba(15, 118, 110, 0.45)",
+    # Background of a changed value in a table (amber, mostly transparent)
+    "changed": "rgba(217, 119, 6, 0.18)",
 }
 
 # Streamlit Markdown colour names for text, as in ":orange[1.57]"; orange is Streamlit's
