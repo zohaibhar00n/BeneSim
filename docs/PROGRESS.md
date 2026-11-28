@@ -19,8 +19,9 @@
 | P14 | done | 2026-11-21 | 745 passed | Plant dashboard: models/plant.py (stream summary, unit power, plant KPIs with specific energy, grade and recovery, water balance, Sankey flows), unit symbols and click-to-inspect markers in the flowsheet diagram, shared results area of the Flowsheet studio (ui/plant_results.py: Overview, Diagram with stream inspector, Sankey, Streams, Water balance, Convergence), drag-and-drop Canvas view in the Builder tab (streamlit-flow-component, ui/flowsheet_canvas.py) |
 | P15 | done | 2026-11-27 | 772 passed | Mass balancing and calibration: models/massbal.py (least-squares flow reconciliation with the chi-square test, incidence matrix of any flowsheet, two-product formula, node balance with adjusted values), models/calibrate.py (cyclone survey -> size balance, partition curve fit, water balance, Plitt kS, kD and kL), demo survey data, Mass balance page (three modes), Calibrated from survey on the Hydrocyclone page and in the grinding circuit, checks MB-1, MB-2 and CAL-1 |
 | P16 | done | 2026-11-28 | 821 passed | Project files, library and case manager: Stream.to_dict and from_dict, models/project.py (the .benesim JSON document with a warning for newer files and plain errors for broken ones, JSON-safe page settings, feed CSV import and export, minerals table data/minerals.csv), Project popover in the sidebar (ui/project.py: name, New, Open, Save, Load demo project), feed library listed by the feed editor and the builder, project flowsheets in the builder, demo project (tests/make_demo_project.py -> data/demo_project.benesim) with a Home button, Library page (Feeds, Minerals), Case manager page (ui/cases.py: case table, inputs and results side by side, overlay charts, rename, delete, Excel, Add comparison to report) |
+| P17 | done | 2026-11-28 | 884 passed | Sensitivity studio: models/sensitivity.py (one-way sweep, two-way grid, tornado sorted by swing, goal seek with brentq; a run that raises ValueError is "no result": NaN, a gap and a note), models/sensitivity_targets.py (registry of 30 targets: 13 tool models with their book examples, every unit of the unit library with a chosen feed, every template; any builder or project flowsheet), contour and tornado charts (ui/charts.py, redrawn in reports/figures.py), Sensitivity studio page (Plant, tune) with One-way sweep, Two-way map (progress and time left), Tornado and Goal seek, check SENS-1; Gate C (docs/GATE_C.md) |
 
-Last test run (P16): `821 passed`
+Last test run (P17): `884 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -130,6 +131,11 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   file, and a page's inputs are saved only if they are in the session (item 177). The demo feeds are called "Demo:
   King Table 2.1" and "Demo: King Fig. 10.8" (item 179). To rebuild the demo project after a model change, run
   `.venv/Scripts/python.exe tests/make_demo_project.py` (about a minute). The other choices are in items 176-183.
+- P17: the prompt calls the unit library models/units.py; it is models/unit_library.py (docs/QUESTIONS.md, item
+  184). Please check the chosen feed of each unit (item 185), the coal feed of the dense-medium unit (item 186) and
+  the input limits chosen for the thickener, the drum filter and the feed rates (item 187). SENS-1 is a reference
+  value. A flowsheet point is a full plant solution (about 1 s for the grinding circuit), so a 7 x 7 map takes about
+  a minute. The other choices are in items 188-194.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -277,3 +283,14 @@ highlighted under Inputs and +44.70 points (+23.1 %) for the circulating load un
 for three overlay size curves under Charts, then **Add comparison to report** or **Download Excel**. Change an input
 anywhere, press **Save project** in the Project popover, then **New** and open the .benesim file again to get it
 all back.
+
+## P17 - how to try the Sensitivity studio
+Open **Plant > Sensitivity studio** and press **Load book example**: Bond's law with Wi 12 kWh/t and F80 10,000 µm
+needs a P80 of **100.0 µm** for 10.8 kWh/t (goal seek between 50 and 500 µm, check SENS-1); the Charts tab shows the
+sweep with the target line. Switch **Mode** to **One-way sweep**, **Tornado** (the work index swings the energy most,
+2.16 kWh/t for -/+ 10 %) or **Two-way map** (press **Run**: a contour map of P80 and Wi with the base case marked).
+Under **Target**, choose **Units** for any unit of the flowsheet library (pick a feed from the Library if you like) or
+**Tool models** for the book examples of the other pages; **Flowsheets** studies a template, the Builder flowsheet or a
+project flowsheet: for the grinding circuit, a sweep of the fresh feed from 120 to 200 t/h gives circulating loads of
+193.7 to 278.8 %, and a goal seek of 238.4 % gives 163.2 t/h. Runs that the model refuses (an overloaded thickener)
+are gaps with their reason in the Table tab; every result has Add to report, Save case and Download Excel.

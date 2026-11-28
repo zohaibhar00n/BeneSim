@@ -30,6 +30,11 @@ CONE_REFERENCE_MESHES_MM = (64.0, 45.25, 32.0, 22.63, 16.0, 11.31, 8.0, 5.657, 4
 CONE_REFERENCE_PASSING = (100.0, 82.0, 58.0, 38.0, 24.0, 15.0, 10.0, 6.5, 4.2, 2.7)
 CONE_REFERENCE_SETTINGS: dict[str, float] = {"css_mm": 12.0, "alpha1": 0.6, "alpha2": 2.0, "n": 2.0,
                                              "K": 0.3, "n1": 0.5, "n2": 2.5, "d_star": 0.0}
+# The jaw example feed of the Crushers page: Gates-Gaudin-Schuhmann with Dmax 400 mm and slope 1
+# (median 200 mm, above the OSS), chosen for this project, as the prompt gives no jaw feed.
+JAW_EXAMPLE_MESHES_MM = (400.0, 300.0, 200.0, 150.0, 100.0, 75.0, 50.0, 25.0, 12.5)
+JAW_EXAMPLE_DMAX_MM = 400.0
+JAW_EXAMPLE_SLOPE = 1.0
 
 
 def _positive(value: float, name: str) -> float:

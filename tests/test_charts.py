@@ -4,9 +4,13 @@ import json
 
 import pytest
 
-from ui.charts import (bar_chart, chart_config, donut_chart, line_chart, partition_chart, sankey_chart,
-                       size_curve_chart)
-from ui.theme import COLORS
+from reports.figures import chart_png
+from ui.charts import (bar_chart, chart_config, contour_chart, donut_chart, line_chart, partition_chart,
+                       sankey_chart, size_curve_chart, tornado_chart)
+from ui.state import to_plain
+from ui.theme import COLORS, CONTOUR_SCALE
+
+PNG_SIGNATURE = bytes([0x89]) + b"PNG"
 
 
 def test_size_curve_uses_log_axis_markers_and_stream_colours() -> None:
@@ -69,3 +73,20 @@ def test_sankey_chart_colours_by_kind() -> None:
     assert list(trace.node.color) == [COLORS["feed"], COLORS["product1"], COLORS["product3"], COLORS["water"]]
     assert len(trace.link.value) == 3 and data["kind"] == "sankey"  # the empty link is left out
     assert trace.link.customdata[1] == "Water added: sump (water): 5.000 t/h"
+
+
+def test_contour_map_leaves_gaps_marks_the_base_and_redraws() -> None:
+    fig, data = contour_chart([1.0, 2.0, 3.0], [10.0, 20.0], [[1.0, 2.0, 3.0], [2.0, float("nan"), 4.0]], [2.0, 10.0],
+                              "Aperture (mm)", "Feed (t/h)", "Undersize (t/h)", "Map", log_x=True)
+    assert data["kind"] == "contour" and data["z"][1][1] is None
+    assert data["scale"] == [list(step) for step in CONTOUR_SCALE] and fig.data[0].connectgaps is False
+    assert fig.data[1].name == "Base case" and list(fig.data[1].x) == [2.0] and fig.layout.xaxis.type == "log"
+    assert json.loads(json.dumps(data)) == data
+    assert chart_png(data).startswith(PNG_SIGNATURE)
+
+
+def test_tornado_bars_are_horizontal_in_stream_colours_and_redraw() -> None:
+    fig, data = tornado_chart(["a", "b"], [-2.28, -1.2], [2.52, 1.2], "At -10 %", "At +10 %", "Change (t/h)", "T")
+    assert data["kind"] == "hbar" and [s["color"] for s in data["series"]] == [COLORS["product1"], COLORS["product2"]]
+    assert fig.data[0].orientation == "h" and fig.layout.yaxis.autorange == "reversed"
+    assert chart_png(to_plain(data)).startswith(PNG_SIGNATURE)

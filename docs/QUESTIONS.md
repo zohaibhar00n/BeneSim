@@ -634,3 +634,42 @@ written down so you can change it.
 183. **P16 - circulating loads.** The demo cases give 193.7, 238.5 and 278.8 % (the prompt's 238.4 and 278.7 are
      within the 1 % of the test; the unrounded values are 238.45 and 278.76 %). 163.2 against 120 t/h gives +44.70
      points and +23.07 %.
+184. **P17 - unit library file.** The prompt names models/units.py as the unit library; the library is
+     models/unit_library.py (models/units.py holds the metric and imperial conversions of Prompt 4), so the
+     targets read models/unit_library.py.
+185. **P17 - chosen feeds of the units.** Each unit type of the library is studied on one feed: the grinding fresh
+     feed (splitter, sump, ball mill, thickener, separator by type, pass-through), the crushing fresh feed (screen,
+     cone crusher), King Fig. 10.8 at 417.96 t/h (both hydrocyclones), the jaw example feed (jaw crusher), the
+     King Table 10.6 coal (dense-medium separator) and the Prompt 10 flotation feed (flotation bank). The page also
+     offers every feed of the project's library.
+186. **P17 - coal feed of the dense-medium unit.** One particle type per Table 10.6b density fraction (representative
+     density, ash %) in the composite proportions, over the Table 10.6a size fractions (limits 76.2 to 0.075 mm, as
+     in Prompt 9), 100 t/h dry. The unit acts on density only, so the floats give the same 83.04 % yield and
+     5.53 % ash as the Dense-medium page.
+187. **P17 - parameter ranges.** Unit parameters keep the ranges of the unit library (the screen width of Example
+     10.1, 0.244 m, is allowed down to 0.05 m as on the Screen page; the jaw OSS up to 1,000 mm as on the Crushers
+     page); tool models use the ranges of their pages. Chosen here as input limits: feed rates from 1 % to 10 times
+     their starting value; thickener solid density 1 to 8 t/m3, target underflow 1 to 3,000 kg/m3, area 1 to
+     100,000 m2; drum 0.1 to 10 m by 0.1 to 20 m, 1 to 359 deg, 0.01 to 20 rev/min, 1 to 100 kPa; dense-medium
+     short circuits 0 to 0.5. A value outside its range is "no result".
+188. **P17 - grid result.** grid() returns a Grid with values (the 2-D array, rows = first input), the two value
+     lists and the notes of the points without result.
+189. **P17 - tornado.** The swing is |metric at high - metric at low|; an input without a result on one side is
+     listed last; a base case without a result stops the tornado with a plain error. Whole-number inputs (number
+     of cells, mixers) are rounded, so a 10 % step of 4 cells changes nothing.
+190. **P17 - live or Run.** Single models and units update live, except the two-way map; the map and every
+     flowsheet study run on the primary Run button inside st.status and stay shown until an input changes.
+     Points: sweeps 11 (3 to 41) for single models, 5 (3 to 11) for flowsheets; maps 7 x 7 (up to 15 x 15) and
+     5 x 5 (up to 7 x 7). The map shows the time left after its first row.
+191. **P17 - goal seek.** The tolerance in the input is 1e-10 (single models) or 1e-6 (flowsheets) of the search
+     range; the target value starts at the base case's value. The book example of the page is the Bond goal seek
+     of the Prompt 17 test (Wi 12 kWh/t, F80 10,000 um, 10.8 kWh/t, P80 50 to 500 um -> 100.0 um), registered as
+     check SENS-1 (a reference value, as the prompt gives no King value).
+192. **P17 - circulating load of a flowsheet.** Templates use their recycle streams (as the Flowsheet studio's
+     summary); builder and project flowsheets use their tear streams. The grinding circuit gives 193.7, 238.45 and
+     278.8 % at 120, 163.2 and 200 t/h, and the goal seek of 238.4 % gives 163.15 t/h (within the 0.5 % of the test).
+193. **P17 - % passing a size.** The size starts at the middle mesh of the feed's size grid and can be typed on the
+     page; P80 and % passing results are left out for one-size-class feeds (flotation).
+194. **P17 - shared constants.** The jaw example feed (GGS, Dmax 400 mm, slope 1, nine meshes) moved from the
+     Crushers page to models/crusher.py, so the page and the targets use the same numbers. The contour maps use a
+     one-hue teal scale (ui/theme.py CONTOUR_SCALE, with two new teal shades).

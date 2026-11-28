@@ -10,6 +10,7 @@ import streamlit as st
 
 from models.breakage import breakage_power
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
+                            JAW_EXAMPLE_DMAX_MM, JAW_EXAMPLE_MESHES_MM, JAW_EXAMPLE_SLOPE,
                             JAW_MODELS, classification_function, crusher_cone, crusher_jaw,
                             jaw_passing, product_types)
 from models.sizes import gates_gaudin_schuhmann
@@ -35,12 +36,12 @@ WHAT_IF_SETTINGS = np.linspace(0.5, 2.0, 31)  # multiples of the current setting
 STREAMS = {"Feed": "feed", "Product": "product1"}
 
 # Example feeds, 100 t/h of dry solids at 2.65 t/m3. The jaw feed follows Gates-Gaudin-
-# Schuhmann with Dmax 400 mm and slope 1 (median 200 mm, above the OSS); it is chosen for
-# this project, as the prompt gives no jaw feed. The cone feed is the reference case.
-_JAW_MESHES_UM = tuple(1000.0 * m for m in (400.0, 300.0, 200.0, 150.0, 100.0, 75.0, 50.0, 25.0, 12.5))
+# Schuhmann with Dmax 400 mm and slope 1 (models/crusher.py); the cone feed is the reference case.
+_JAW_MESHES_UM = tuple(1000.0 * m for m in JAW_EXAMPLE_MESHES_MM)
 FEEDS: dict[str, FeedSpec] = {
     "jaw": FeedSpec("Jaw example feed (GGS, 400 mm)", _JAW_MESHES_UM,
-                    tuple(100.0 * gates_gaudin_schuhmann(_JAW_MESHES_UM, 400000.0, 1.0)), 100.0, 100.0),
+                    tuple(100.0 * gates_gaudin_schuhmann(_JAW_MESHES_UM, 1000.0 * JAW_EXAMPLE_DMAX_MM,
+                                                         JAW_EXAMPLE_SLOPE)), 100.0, 100.0),
     "cone": FeedSpec("Cone reference feed", tuple(1000.0 * m for m in CONE_REFERENCE_MESHES_MM),
                      CONE_REFERENCE_PASSING, 100.0, 100.0),
 }

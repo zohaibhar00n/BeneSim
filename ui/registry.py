@@ -68,6 +68,8 @@ PAGES: list[PageInfo] = [
     PageInfo("app_pages/mass_balance.py", "Mass balance", ":material/balance:", "Plant",
              summary="Reconcile survey data so that mass balances, and calibrate the hydrocyclone on a survey.",
              chapter=10),
+    PageInfo("app_pages/sensitivity.py", "Sensitivity studio", ":material/tune:", "Plant",
+             summary="Sweeps, two-way maps, tornado charts and goal seek on a model, a unit or a whole plant."),
     PageInfo("app_pages/dense_medium.py", "Dense-medium separation", ":material/layers:", "Separation",
              summary="Clean-coal yield and ash at a cut density, from coal washability.", chapter=7),
     PageInfo("app_pages/flotation.py", "Flotation", ":material/bubble_chart:", "Separation",

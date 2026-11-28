@@ -16,7 +16,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from ui.format import fmt, unit_symbol
-from ui.theme import COLORS, FONT_SIZES, SERIES_ORDER
+from ui.theme import COLORS, CONTOUR_SCALE, FONT_SIZES, SERIES_ORDER
 
 SIZE_TITLE = "Particle size (um)"
 HOLLOW = "circle-open"  # marker symbol of flagged points
@@ -217,3 +217,61 @@ def donut_chart(labels: Sequence[str], values: Sequence[float], roles: Sequence[
     fig.update_layout(**base_layout(hovermode="closest"))
     fig.update_layout(title_text=title)
     return fig, data
+
+
+def _cells(rows: Sequence[Sequence[float]]) -> list[list[float | None]]:
+    """A 2-D array as plain lists, NaN (no result) as None so the map leaves a gap."""
+    return [[None if v is None or v != v else float(v) for v in row] for row in rows]
+
+
+def contour_figure(data: Mapping[str, Any]) -> go.Figure:
+    """The Plotly contour map of a stored "contour" description (see contour_chart)."""
+    fig = go.Figure(go.Contour(
+        x=data["x"], y=data["y"], z=data["z"], colorscale=data["scale"],
+        connectgaps=False, contours={"showlabels": True, "labelfont": {"size": FONT_SIZES["chart_label"] - 1}},
+        colorbar={"title": {"text": data["z_title"], "side": "right"}}, name=data["z_title"],
+        hovertemplate=f"{data['x_title']}: %{{x:,.4r}}<br>{data['y_title']}: %{{y:,.4r}}<br>"
+                      f"{data['z_title']}: %{{z:,.4r}}<extra></extra>"))
+    fig.add_scatter(x=[data["base"][0]], y=[data["base"][1]], mode="markers", name="Base case",
+                    marker={"color": data["base_color"], "size": 11, "symbol": "x",
+                            "line": {"color": COLORS["surface"], "width": 1}})
+    fig.update_layout(**base_layout(hovermode="closest"))
+    fig.update_layout(title_text=data["title"], showlegend=True)
+    fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
+    fig.update_yaxes(title_text=data["y_title"], type="log" if data["log_y"] else "linear")
+    return fig
+
+
+def contour_chart(x: Sequence[float], y: Sequence[float], z: Sequence[Sequence[float]], base: Sequence[float],
+                  x_title: str, y_title: str, z_title: str, title: str, log_x: bool = False,
+                  log_y: bool = False) -> tuple[go.Figure, dict[str, Any]]:
+    """A contour map of z[j][i] at x[i] and y[j] (NaN leaves a gap) with the base case (x, y)
+    marked; one-hue scale of ui/theme.py, titles with units."""
+    data = {"kind": "contour", "title": title, "x_title": unit_symbol(x_title), "y_title": unit_symbol(y_title),
+            "z_title": unit_symbol(z_title), "x": _plain(x), "y": _plain(y), "z": _cells(z),
+            "base": _plain(base), "log_x": log_x, "log_y": log_y, "scale": [list(step) for step in CONTOUR_SCALE],
+            "base_color": COLORS["extra"]}
+    return contour_figure(data), data
+
+
+def hbar_figure(data: Mapping[str, Any]) -> go.Figure:
+    """The Plotly horizontal bars of a stored "hbar" description (see tornado_chart)."""
+    fig = go.Figure()
+    for s in data["series"]:
+        fig.add_bar(name=s["name"], y=s["x"], x=s["y"], orientation="h", marker_color=s["color"],
+                    hovertemplate="%{y}: %{x:+,.4r}<extra>" + s["name"] + "</extra>")
+    fig.update_layout(**base_layout(hovermode="closest"))
+    fig.update_layout(title_text=data["title"], barmode="overlay", showlegend=True)
+    fig.update_xaxes(title_text=data["x_title"], zeroline=True, zerolinecolor=data["zero_color"])
+    fig.update_yaxes(title_text=data["y_title"], autorange="reversed")
+    return fig
+
+
+def tornado_chart(labels: Sequence[str], low: Sequence[float], high: Sequence[float], low_name: str,
+                  high_name: str, x_title: str, title: str) -> tuple[go.Figure, dict[str, Any]]:
+    """A tornado chart: for each label (largest swing first, at the top) a bar of the change in
+    the metric at the low value (teal) and at the high value (amber) of the parameter."""
+    series = [_series(low_name, {"y": low, "role": "product1"}, 0, labels),
+              _series(high_name, {"y": high, "role": "product2"}, 1, labels)]
+    data = {**_xy_data("hbar", title, x_title, "Parameter", series), "zero_color": COLORS["feed"]}
+    return hbar_figure(data), data

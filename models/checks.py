@@ -566,3 +566,26 @@ register(Check(
          "kD 1.0 and kL 0.362 within 1e-6, with alpha = Rf = 0.2532 and d50c 243.7 um.",
     compute=_noise_free_factors,
 ))
+
+
+# Sensitivity studio: goal seek on Bond's law (Prompt 17).
+
+
+def _bond_goal_seek() -> float:
+    """P80 in um at which Bond's law (King Eq. 5.29-5.34) gives 10.8 kWh/t for Wi 12 kWh/t and
+    F80 10,000 um, found by models/sensitivity.goal_seek between 50 and 500 um."""
+    from models.sensitivity import goal_seek  # here, as the targets read data from this module
+    from models.sensitivity_targets import target
+
+    bond = target("tool:bond")
+    return goal_seek(bond.run, bond.base, "P80", 50.0, 500.0, bond.metric("energy"), 10.8, 1e-9)
+
+
+register(Check(
+    id="SENS-1", title="Goal seek on Bond's law", source="Prompt 17, King Eq. 5.29-5.34", page="",
+    quantity="P80 that needs 10.8 kWh/t (Wi 12 kWh/t, F80 10,000 um)", unit="um", book_value=None,
+    expected=100.0, tolerance=1e-6,
+    note="Reference value computed for this project: 10 x 12 x (1/sqrt(100) - 1/sqrt(10,000)) = 10.8 kWh/t, so "
+         "Brent's method between 50 and 500 um finds P80 = 100.0 um.",
+    compute=_bond_goal_seek,
+))

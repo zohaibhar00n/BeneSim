@@ -30,6 +30,11 @@ _CSS = f"""
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.06);
 }}
 
+/* Large answer card of the goal seek (container key "card-answer"). */
+.st-key-card-answer [data-testid="stMetricValue"] {{
+    font-size: 2.6rem;
+}}
+
 /* Spaced capitals for the group label above a page title. */
 .st-key-page-group p {{
     letter-spacing: 0.08em;

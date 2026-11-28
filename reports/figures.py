@@ -12,6 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib import font_manager  # noqa: E402
 from matplotlib.axes import Axes  # noqa: E402
+from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import Polygon  # noqa: E402
 
@@ -27,6 +28,7 @@ TITLE_PAD, TITLE_PAD_LEGEND = 8, 28  # points above the plot, without and with a
 LINE_WIDTH = 1.8
 MARKER_SIZE = 5
 DONUT_HOLE = 0.6
+CONTOUR_LEVELS = 12
 DASHES = {"solid": "-", "dash": "--", "dot": ":", "dashdot": "-."}
 ALIGN = {"left": "left", "center": "center", "right": "right"}
 VALIGN = {"top": "top", "middle": "center", "bottom": "bottom"}
@@ -158,7 +160,35 @@ def draw_drawing(ax: Axes, data: Mapping[str, Any]) -> None:
         ax.axis("off")
 
 
-DRAW = {"line": draw_line, "bar": draw_bar, "donut": draw_donut, "drawing": draw_drawing}
+def draw_contour(ax: Axes, data: Mapping[str, Any]) -> None:
+    """A filled contour map of z (None = no result, left blank) in the stored colour scale, with the
+    base case marked."""
+    z = [_numbers(row) for row in data["z"]]
+    colours = LinearSegmentedColormap.from_list("benesim", [(float(p), c) for p, c in data["scale"]])
+    filled = ax.contourf(_numbers(data["x"]), _numbers(data["y"]), z, levels=CONTOUR_LEVELS, cmap=colours)
+    ax.figure.colorbar(filled, ax=ax, label=plain_text(data.get("z_title", "")))
+    ax.plot([data["base"][0]], [data["base"][1]], "x", color=mpl_color(data["base_color"]), markersize=8,
+            label="Base case")
+    _axes_titles(ax, data)
+    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.02), frameon=False, fontsize=FONT_SIZE - 1)
+
+
+def draw_hbar(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Horizontal bars (a tornado chart): the series overlap, the first label at the top."""
+    series = data["series"]
+    labels = [str(x) for x in series[0]["x"]] if series else []
+    for s in series:
+        ax.barh(range(len(labels)), _numbers(s["y"]), color=mpl_color(s["color"]), label=s["name"])
+    ax.set_yticks(range(len(labels)), labels)
+    ax.invert_yaxis()
+    ax.axvline(0.0, color=mpl_color(data["zero_color"]), linewidth=1.0)
+    _axes_titles(ax, data)
+    ax.grid(False, axis="y")
+    _legend_on_top(ax, len(series))
+
+
+DRAW = {"line": draw_line, "bar": draw_bar, "donut": draw_donut, "drawing": draw_drawing,
+        "contour": draw_contour, "hbar": draw_hbar}
 
 
 def figure_height(data: Mapping[str, Any]) -> float:
@@ -172,7 +202,7 @@ def figure_height(data: Mapping[str, Any]) -> float:
 
 
 def chart_figure(data: Mapping[str, Any]) -> Figure:
-    """The matplotlib figure of a stored chart (kinds: line, bar, donut, drawing)."""
+    """The matplotlib figure of a stored chart (kinds: line, bar, donut, drawing, contour, hbar)."""
     kind = data.get("kind")
     if kind not in DRAW:
         raise ValueError(f"Chart kind must be one of {', '.join(DRAW)}; got '{kind}'.")

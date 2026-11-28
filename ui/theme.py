@@ -42,6 +42,10 @@ COLORS: dict[str, str] = {
 # amber, used for a value beyond its limit.
 TEXT_COLORS: dict[str, str] = {"warning": "orange", "success": "green", "error": "red"}
 
+# Sequential scale of contour maps: one hue (teal), light for low values to dark for high.
+CONTOUR_SCALE: tuple[tuple[float, str], ...] = (
+    (0.0, "#CCFBF1"), (0.35, "#2DD4BF"), (0.7, "#0F766E"), (1.0, "#134E4A"))
+
 # Colour order for chart series that have no stream role.
 SERIES_ORDER: tuple[str, ...] = ("product1", "product2", "product3", "extra", "feed")
 
