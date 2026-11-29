@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from models.breakage import breakage_matrix
+from models.bubbles import EXAMPLE_9_1, EXAMPLE_9_2, EXAMPLE_9_3, bubble_load, rate_constant, rise_velocity
 from models.calibrate import EXAMPLE_10_2_DIMENSIONS, Survey, calibrate_plitt
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS,
                             crusher_cone, jaw_passing)
@@ -25,6 +26,8 @@ from models.cyclone import FIG_10_8, cyclone_plitt, d50c_for_density
 from models.dense_medium import composite_washability, load_table_10_6, separate, washability_curves
 from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_example_6_2, max_feed_flux
 from models.flotation import Mineral, flotation_bank
+from models.froth import REFERENCE as FROTH_REFERENCE
+from models.froth import stream_function, transmission, weir_streamlines
 from models.flowsheet import fig_10_1
 from models.jig import FIG_7_7, binary_profile
 from models.liberation import EXAMPLE_3_2, load_table_3_1, mean_from_classes, progeny
@@ -575,6 +578,89 @@ register(Check(
          "gamma 1 and a concentrate at 35 % solids gives 89.90 % Cu recovery in a concentrate of "
          "11.28 % Cu.",
     compute=_flotation_recovery,
+))
+
+
+# Bubbles in flotation, King Sec. 9.2-9.5 (Prompt 21): Examples 9.1-9.3.
+
+
+def _example_9_1_ub(d_be: float) -> float:
+    """Rise velocity in m/s of a clean bubble of diameter d_be (m) in the butanol solution of King
+    Example 9.1 (Eq. 9.50-9.59)."""
+    return rise_velocity(d_be, **EXAMPLE_9_1).ub
+
+
+def _example_9_2_ub() -> float:
+    """Rise velocity in m/s of the 0.5 mm bubble of King Example 9.2 carrying 5 galena cubes."""
+    e = EXAMPLE_9_2
+    load = bubble_load(e["n_particles"], e["size_m"], e["rho_particle"], e["d_be"], e["shape"])
+    return rise_velocity(e["d_be"], **EXAMPLE_9_1, load=load).ub
+
+
+def _example_9_3_ea() -> float:
+    """Attachment efficiency EA of the galena of King Example 9.3 (Eq. 9.8-9.44)."""
+    e = EXAMPLE_9_3
+    return rate_constant(e["dp"], e["db"], e["ub"], e["vt"], e["gv"], e["tau_b"], e["mean"],
+                         e["variance"]).attachment.ea
+
+
+register(Check(
+    id="EX-9.1a", title="Rise velocity of a 0.5 mm bubble", source="King Example 9.1, Eq. 9.50-9.59", page="",
+    quantity="Rise velocity Ub of a clean 0.5 mm bubble in a butanol solution", unit="m/s", book_value=0.056,
+    expected=0.0565, tolerance=0.01,
+    note="Butanol solution: surface tension 0.052 N/m, 999.1 kg/m3, 0.001 Pa s; Phi 1632, CD 2.049 and the "
+         "ratio Dbe/Dbh iterated to 1e-10 (0.9991). The book prints 2 figures.",
+    compute=lambda: _example_9_1_ub(0.5e-3),
+))
+
+register(Check(
+    id="EX-9.1b", title="Rise velocity of a 2 mm bubble", source="King Example 9.1, Eq. 9.50-9.59", page="",
+    quantity="Rise velocity Ub of a clean 2 mm bubble in a butanol solution", unit="m/s", book_value=0.132,
+    expected=0.124, tolerance=0.005,
+    note="CD 0.98 (Phi above 1.14e4). Ub and the ratio Dbe/Dbh depend on each other; iterated to 1e-10 the "
+         "ratio is 0.760 and Ub 0.124 m/s. The book stops after one step at a ratio of 0.81 and prints "
+         "0.132 m/s (0.136 m/s measured).",
+    compute=lambda: _example_9_1_ub(2e-3),
+))
+
+register(Check(
+    id="EX-9.2", title="Rise velocity of a loaded bubble", source="King Example 9.2, Eq. 9.55-9.59", page="",
+    quantity="Rise velocity Ub of a 0.5 mm bubble carrying 5 galena cubes of 100 um", unit="m/s",
+    book_value=0.016, expected=0.0298, tolerance=0.005,
+    note="Load 573.0 kg/m3 (5 cubes of 100 um at 7500 kg/m3), Phi 696 and CD 3.14. The book prints CD 11.21, "
+         "which is Eq. 9.58 without its factor 0.28, and so Ub 0.016 m/s.",
+    compute=_example_9_2_ub,
+))
+
+register(Check(
+    id="EX-9.3", title="Attachment efficiency of galena", source="King Example 9.3, Eq. 9.8-9.44", page="",
+    quantity="Attachment efficiency EA of 100 um galena on a 0.5 mm bubble", unit="-", book_value=0.636,
+    expected=0.651, tolerance=0.03,
+    note="Ub 0.016 m/s (the book's value), vT 0.022 m/s, induction times with mean 0.1 s and variance 0.09 s2: "
+         "EC 0.0946, ts_max 0.0285 s, never-attaching fraction 0.2827 (book 0.283) and K 0.657 1/s (book "
+         "0.642). EA is integrated numerically; the book's 0.636 is within 3 %.",
+    compute=_example_9_3_ea,
+))
+
+
+# Froth transmission, King Sec. 9.7 (Prompt 21): the froth reference case.
+
+
+def _froth_reference_gamma() -> float:
+    """Froth transmission gamma of the Prompt 21 reference froth with R'B 0.2 and sigma 0
+    (King Eq. 9.66-9.71, 9.87-9.90 and the first term of 9.108)."""
+    r = FROTH_REFERENCE
+    return transmission(weir_streamlines(stream_function(r["height"], r["weir"], r["alpha"])), 0.2, 0.0)
+
+
+register(Check(
+    id="RG-14.1", title="Froth transmission", source="Prompt 21, King Sec. 9.7, Eq. 9.66-9.108", page="",
+    quantity="Froth transmission gamma with R'B 0.2 and sigma 0", unit="-", book_value=None, expected=0.6388,
+    tolerance=0.01,
+    note="Reference value computed for this project (assumed froth: H' 0.6, Wh' 0.3, alpha 0.3): the stream "
+         "function by finite differences, the weir streamlines (tau' 0.199 to 0.888) traced with solve_ivp; "
+         "gamma = 1 - alpha = 0.700 without film breakage.",
+    compute=_froth_reference_gamma,
 ))
 
 
