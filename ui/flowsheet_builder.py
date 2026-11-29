@@ -26,7 +26,7 @@ from ui.circuit import (TOLERANCE, balance_equation, engine_equations, param_fie
 from ui.diagrams import SIZE_UNITS
 from ui.flowsheet_canvas import positions_free, show_canvas
 from ui.format import unit_symbol
-from ui.inputs import FEED_KEY, book_feeds, feed_editor, stored_streams
+from ui.inputs import FEED_KEY, LIBERATED_FEED, book_feeds, feed_editor, stored_feeds, stored_streams
 from ui.layout import (empty_state, example_button, page_actions, section, settings_panel, show_error,
                        status_footer)
 from ui.plant_results import PlantView, first_assay, show_plant_results
@@ -38,7 +38,8 @@ PURPOSE = "Build a circuit from the unit library and solve it"
 KING_REF = "King Sec. 10.3"
 EXAMPLE_FEED = "King Table 2.1"
 AS_LOADED, EXAMPLE, STORED, EDITOR = "As loaded", f"Example feed ({EXAMPLE_FEED})", "Stored feed", "Feed editor"
-SOURCES = (AS_LOADED, EXAMPLE, STORED, EDITOR)
+LIBERATED = LIBERATED_FEED  # the grade-class feed kept by the Liberation page
+SOURCES = (AS_LOADED, EXAMPLE, STORED, EDITOR, LIBERATED)
 TYPE_TITLES = {t.title: k for k, t in LIBRARY.items()}
 PORTS = sorted({p for t in LIBRARY.values() for p in t.ports})
 MM_FROM_UM = 10000.0  # feeds with a top mesh from 10 mm show their sizes in mm
@@ -151,6 +152,7 @@ def feed_stream(source: str, name: str, loaded: dict[str, Any], editor: Stream |
         return stream_to_dict(example_feed())
     library = stored_streams()
     stream = (st.session_state.get(FEED_KEY) if source == STORED else editor if source == EDITOR
+              else stored_feeds().get(LIBERATED_FEED, {}).get("stream") if source == LIBERATED
               else library.get(source))
     return stream_to_dict(stream) if isinstance(stream, Stream) else None
 
@@ -164,7 +166,8 @@ def feeds_section(spec: Spec) -> list[dict[str, Any]]:
                "Stream": st.column_config.SelectboxColumn(
                    "Stream", options=[*SOURCES, *stored_streams()], required=True, default=EXAMPLE,
                    help="As loaded (from a template or file), the example feed, the feed stored last by another "
-                        "page, the feed editor below, or a feed of the Library.")}
+                        "page, the feed editor below, the grade-class feed of the Liberation page (Use as feed) "
+                        "or a feed of the Library.")}
     with section("Feed", ":material/input:"):
         rows = table_editor("feeds", base, columns)
     editor = feed_editor(key("feed"), book_feeds()[EXAMPLE_FEED]) if any(r["Stream"] == EDITOR for r in rows) \

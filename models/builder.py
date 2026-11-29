@@ -90,8 +90,8 @@ def _feed_problems(spec: Spec, ports: Mapping[str, Any]) -> list[str]:
         if f.get("to") not in ports:
             problems.append(f"Feed '{name}' goes to unit '{f.get('to', '')}', which does not exist.")
         if not f.get("stream"):
-            problems.append(f"Feed '{name}' has no stream: choose the example feed, the stored feed or the "
-                            "feed editor.")
+            problems.append(f"Feed '{name}' has no stream: choose the example feed, the stored feed, the "
+                            "feed editor or the liberated feed.")
             continue
         try:
             streams.append((name, stream_from_dict(f.get("stream") or {})))

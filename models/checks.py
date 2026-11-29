@@ -26,6 +26,7 @@ from models.dense_medium import composite_washability, load_table_10_6, separate
 from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_example_6_2, max_feed_flux
 from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
+from models.liberation import EXAMPLE_3_2, load_table_3_1, mean_from_classes, progeny
 from models.massbal import reconcile_flows, two_product
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
@@ -141,6 +142,39 @@ register(Check(
     quantity="Rosin-Rammler D632", unit="mm", book_value=None, expected=1.074, tolerance=0.005,
     note="The book prints the data only; the expected value was computed for this project.",
     compute=_rosin_rammler_d632_table_2_1,
+))
+
+
+# Liberation, King Sec. 3.1 and 3.4 (Prompt 18).
+
+
+def _example_3_1_mean() -> float:
+    """Mean grade of King Table 3.1 from the class midpoints (King Eq. 3.12)."""
+    return mean_from_classes(load_table_3_1()["fraction"].to_numpy())
+
+
+def _example_3_2_upper_grade() -> float:
+    """Upper Andrews-Mika boundary gu at 53 um for the parent of King Example 3.2 (Eq. 3.35-3.36)."""
+    return progeny(53.0, **EXAMPLE_3_2, as_in_example=True).gu
+
+
+register(Check(
+    id="EX-3.1", title="Mean grade of a liberation distribution", source="King Example 3.1, Table 3.1",
+    page="", quantity="Mean grade from the class midpoints (Eq. 3.12)", unit="", book_value=0.285,
+    expected=0.285, tolerance=0.005,
+    note="Simpson's rule on the cumulative distribution (Eq. 3.13) gives 0.281; the true mean of the "
+         "distribution is 0.275, which gives fractional liberations of 0.364 (mineral) and 0.276 (gangue).",
+    compute=_example_3_1_mean,
+))
+register(Check(
+    id="EX-3.2", title="Andrews-Mika boundary of a progeny size", source="King Example 3.2", page="",
+    quantity="Upper grade gu at 53 um (parent 3394 um, grade 0.504, Dlib 200 um)", unit="", book_value=1.158,
+    expected=1.158, tolerance=0.005,
+    note="The book prints delta = 0.243, although delta0 = 2.0 and (200/3394)^0.5 give 0.485; gu and gl are the "
+         "same with either value, as the (dp1/dp)^0.2 form is the larger one. The book's a = g1*gam and "
+         "b = (1 - g1)*gam (as_in_example) are used here; BeneSim's default a = chi1*gam, b = (1 - chi1)*gam "
+         "keeps the mean progeny grade equal to the parent grade (the same when g1 = 0.5).",
+    compute=_example_3_2_upper_grade,
 ))
 
 

@@ -28,6 +28,7 @@ from ui.state import page_key
 FEED_KEY = "feed"
 FEED_SOURCE_KEY = "feed_source"
 FEEDS_KEY = "feeds"  # the feed library: name -> {"stream": Stream, "source": text}
+LIBERATED_FEED = "Liberated feed"  # library name of the grade-class feed of the Liberation page
 OWN_DATA = "Own data"
 MESH, VALUE = "mesh_um", "value"
 PAN_WORDS = ("", "pan")

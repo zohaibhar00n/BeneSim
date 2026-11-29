@@ -673,3 +673,29 @@ written down so you can change it.
 194. **P17 - shared constants.** The jaw example feed (GGS, Dmax 400 mm, slope 1, nine meshes) moved from the
      Crushers page to models/crusher.py, so the page and the targets use the same numbers. The contour maps use a
      one-hue teal scale (ui/theme.py CONTOUR_SCALE, with two new teal shades).
+
+## P18 - liberation (unattended choices)
+195. **P18 - Simpson's rule (Eq. 3.13).** The mean grade is the integral of 1 - P(g) from 0 to 1, with P at g = 0,
+     0.1, ..., 1.0 taken from Eq. 3.9: P(0) = L0 and P(1) = 1 - L1 (the liberated mineral is the step at g = 1).
+     This gives the book's 0.281 for Table 3.1 (0.2805); taking P(1) = 1 would give 0.277.
+196. **P18 - boundary at dp1 = Dlib.** The prompt's cases are dp1 < Dlib, Dlib < dp <= dp1 and dp <= Dlib < dp1;
+     a parent exactly at the liberation size uses the first case (dp1 <= Dlib).
+197. **P18 - progeny at the parent size.** am_boundaries accepts dp = dp1 (gu = gl = g1, the end of the attainable
+     region), but the progeny distribution needs dp below dp1 and raises a plain ValueError otherwise.
+198. **P18 - no liberation.** When gl >= 0 and gu <= 1, L0 = L1 = 0 and the progeny are the beta distribution of chi
+     between gl and gu; gM is then their mean gl + (gu - gl) a/(a + b), and aM, bM are not used.
+199. **P18 - printed delta.** am_boundaries and progeny take an optional delta in place of Eq. 3.32, to show that the
+     book's printed 0.243 gives the same gu and gl in Example 3.2 as Eq. 3.32's 0.485.
+200. **P18 - grade-class feed.** The 12 class fractions are used as mass fractions of the solids. Particle type names
+     are "Liberated gangue", "Grade 0.0-0.1", ..., "Grade 0.9-1.0" and "Liberated <mineral>". The page starts with
+     galena 7.5 t/m3 (King Ex. 9.2) and gangue 2.65 t/m3, as in data/minerals.csv, on the size distribution and flow
+     of the example feed (King Table 2.1, 100 t/h, 60 % solids) or of any stored feed.
+201. **P18 - liberated feed in the builder.** "Use as feed" stores the feed in the feed library as "Liberated feed"
+     (so it is saved with the project and listed in the Library); the builder's new Stream choice "Liberated feed"
+     reads that entry.
+202. **P18 - starting values.** The beta inputs start at L0 0.2 and L1 0.1 (Table 3.1) with gM 0.25 and standard
+     deviation 0.1 (the prompt's beta-parameter test); their overall mean is 0.1 + 0.7 x 0.25 = 0.275, the true mean
+     of Example 3.1. Load book example sets Table 3.1 with the typed mean 0.275 and Example 3.2 at 53 um with a and b
+     as in the example; the page otherwise starts in BeneSim's default a, b form.
+203. **P18 - chart range.** The Andrews-Mika chart runs from a tenth of the smaller of dp and Dlib up to dp1, with
+     gu and gl held between 0 and 1; the Table tab lists the unheld values at root-2 steps.

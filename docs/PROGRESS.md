@@ -20,8 +20,9 @@
 | P15 | done | 2026-11-27 | 772 passed | Mass balancing and calibration: models/massbal.py (least-squares flow reconciliation with the chi-square test, incidence matrix of any flowsheet, two-product formula, node balance with adjusted values), models/calibrate.py (cyclone survey -> size balance, partition curve fit, water balance, Plitt kS, kD and kL), demo survey data, Mass balance page (three modes), Calibrated from survey on the Hydrocyclone page and in the grinding circuit, checks MB-1, MB-2 and CAL-1 |
 | P16 | done | 2026-11-28 | 821 passed | Project files, library and case manager: Stream.to_dict and from_dict, models/project.py (the .benesim JSON document with a warning for newer files and plain errors for broken ones, JSON-safe page settings, feed CSV import and export, minerals table data/minerals.csv), Project popover in the sidebar (ui/project.py: name, New, Open, Save, Load demo project), feed library listed by the feed editor and the builder, project flowsheets in the builder, demo project (tests/make_demo_project.py -> data/demo_project.benesim) with a Home button, Library page (Feeds, Minerals), Case manager page (ui/cases.py: case table, inputs and results side by side, overlay charts, rename, delete, Excel, Add comparison to report) |
 | P17 | done | 2026-11-28 | 884 passed | Sensitivity studio: models/sensitivity.py (one-way sweep, two-way grid, tornado sorted by swing, goal seek with brentq; a run that raises ValueError is "no result": NaN, a gap and a note), models/sensitivity_targets.py (registry of 30 targets: 13 tool models with their book examples, every unit of the unit library with a chosen feed, every template; any builder or project flowsheet), contour and tornado charts (ui/charts.py, redrawn in reports/figures.py), Sensitivity studio page (Plant, tune) with One-way sweep, Two-way map (progress and time left), Tornado and Goal seek, check SENS-1; Gate C (docs/GATE_C.md) |
+| P18 | done | 2026-11-29 | 928 passed | Liberation: models/liberation.py (beta liberation distribution Eq. 3.1-3.11 with 12 grade classes, mean grade from the class midpoints Eq. 3.12 and by Simpson's rule Eq. 3.13; Andrews-Mika boundaries Eq. 3.32-3.36 and progeny grade distribution Eq. 3.37-3.41 in the default and the Example 3.2 a, b form; grade-class particle types and liberated feed), King Table 3.1 data, Liberation page (Particles, grain) with Liberation spectrum and Andrews-Mika diagram, Use as feed and the Liberated feed choice of the flowsheet builder, checks EX-3.1 and EX-3.2 |
 
-Last test run (P17): `884 passed`
+Last test run (P18): `928 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -136,6 +137,10 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   the input limits chosen for the thickener, the drum filter and the feed rates (item 187). SENS-1 is a reference
   value. A flowsheet point is a full plant solution (about 1 s for the grinding circuit), so a 7 x 7 map takes about
   a minute. The other choices are in items 188-194.
+- P18: Simpson's rule takes P(1) = 1 - L1 from Eq. 3.9, which gives the book's 0.281 (docs/QUESTIONS.md, item
+  195). In the default a, b form the Example 3.2 parent has no valid distribution below about 10 um (gM above 1),
+  so the page shows a plain error there, as the prompt asks. Please check the starting mineral and gangue
+  densities (galena 7.5 and 2.65 t/m3, item 200). EX-3.1 and EX-3.2 pass. The other choices are in items 195-203.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -294,3 +299,15 @@ Under **Target**, choose **Units** for any unit of the flowsheet library (pick a
 project flowsheet: for the grinding circuit, a sweep of the fresh feed from 120 to 200 t/h gives circulating loads of
 193.7 to 278.8 %, and a goal seek of 238.4 % gives 163.2 t/h. Runs that the model refuses (an overloaded thickener)
 are gaps with their reason in the Table tab; every result has Add to report, Save case and Download Excel.
+
+## P18 - how to try the Liberation tool
+Open **Particles > Liberation** and press **Load book example**. **Liberation spectrum** shows King Table 3.1: the
+mean grade 0.285 from the class midpoints and 0.281 by Simpson's rule (Table tab), and with the true mean 0.275 the
+cards give 36.4 % liberation of the mineral and 27.6 % of the gangue (check EX-3.1). Choose **Beta distribution** to
+type L0, L1, the interior mean and standard deviation (gM 0.25 and 0.1 give a = 4.4375, b = 13.3125), then press
+**Use as feed**: a feed of 12 grade classes (galena 7.5 t/m³ in gangue 2.65 t/m³) is kept as "Liberated feed" for the
+other tools and for the new **Liberated feed** choice of the flowsheet builder's Feed table. Switch **Tool** to
+**Andrews-Mika diagram**: the parent of Example 3.2 (3394 µm, grade 0.504, Dlib 200 µm) gives at 53 µm gu 1.158,
+gl −0.140, L0 38.2 % and L1 39.7 % (check EX-3.2); the Charts tab draws the attainable region against progeny size
+and the progeny grade distribution. Turn off **a and b as in Example 3.2** for BeneSim's default form (L0 0.3896,
+L1 0.3887, mean progeny grade 0.504, the parent's grade).
