@@ -24,11 +24,12 @@ from ui.circuit import TOLERANCE
 from ui.diagrams import flowsheet_diagram
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
-from ui.layout import (Kpi, ResultTabs, check_panel, example_button, kpi_row, page_actions, page_header,
+from ui.layout import (Kpi, ResultTabs, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
 PAGE = "mass_balance"
+read_demo_survey = st.cache_data(read_survey, show_spinner=False)  # data/survey_demo_cyclone.csv, read once
 TITLE = "Mass balance"
 PURPOSE = "Reconcile plant survey data and calibrate the hydrocyclone model"
 KING_REF = "King Sec. 10.2"
@@ -193,7 +194,7 @@ NOTES = {
 
 def demo_table() -> pd.DataFrame:
     """The demo survey (data/survey_demo_cyclone.csv) as an editor table."""
-    survey = read_survey()
+    survey = read_demo_survey()
     return pd.DataFrame({"mesh_um": survey.meshes_um, **{n: getattr(survey, n) for n in SURVEY_STREAMS}})
 
 
@@ -397,6 +398,7 @@ def flow_cards(r: FlowReconciliation) -> None:
         Kpi("Largest adjustment", float(abs(r.adjustments[big])), "t/h", f"Stream {r.names[big]}."),
         Kpi("Largest standardised adjustment", float(r.standardised[worst]), help=f"|x̂ − x|/σ of {r.names[worst]}."),
     ])
+    example_badge(key("example"), CHECK_IDS["flows"])
 
 
 def flow_table(r: FlowReconciliation) -> pd.DataFrame:
@@ -491,6 +493,7 @@ def node_cards(tp: TwoProduct, nb: NodeBalance) -> None:
              Kpi("Recovery", fmt_pct(tp.recovery), help="Share of the assayed component that reaches the first product."),
              Kpi("Enrichment ratio", tp.enrichment, help="c/f."),
              Kpi("Split s (components)", nb.split, help="Least-squares split from every component of the table.")])
+    example_badge(key("example"), CHECK_IDS["node"])
 
 
 def components_table(names: list[str], values: tuple[np.ndarray, ...], nb: NodeBalance) -> pd.DataFrame:

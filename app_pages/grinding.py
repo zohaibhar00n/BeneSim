@@ -17,7 +17,7 @@ from ui.diagrams import mill_section
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import book_feeds, feed_editor, feed_example_values
-from ui.layout import (Kpi, ResultTabs, check_panel, empty_state, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, ResultTabs, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -418,6 +418,7 @@ def power_cards(r: dict[str, float], simple: float) -> None:
         Kpi("Gross power", r["gross_kw"], "kW", "Morrell model: net plus no-load power."),
         Kpi("Simple estimate", simple, "kW", "King Eq. 5.65 with Kl from Fig. 5.24."),
     ])
+    example_badge(key("example"), CHECKS["power"])
 
 
 def show_power(inp: MillInputs) -> None:
@@ -623,6 +624,7 @@ def product_cards(r: dict[str, Any]) -> None:
         Kpi("P80", r["P80"], "um", "Size that 80 % of the product passes."),
         Kpi("Reduction ratio", r["reduction_ratio"], help="F80/P80."),
     ])
+    example_badge(key("example"), CHECKS["product"])
 
 
 def product_charts(inp: ProductInputs, streams: dict[str, Stream], r: dict[str, Any],
@@ -761,6 +763,7 @@ def show_bond(inp: BondInputs) -> None:
              Kpi("Power", duty["power"], "kW", "W × tonnage."),
              Kpi("Reduction ratio", duty["reduction_ratio"], help="F80/P80."),
              Kpi("Work index used", inp.wi, "kWh/t", "On the metric tonne basis.")])
+    example_badge(key("example"), CHECKS["bond"])
     tabs = result_tabs()
     with tabs.charts:
         chart, curves = laws_chart(inp, duty)

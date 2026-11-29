@@ -4,7 +4,7 @@ Selectors are limited to data-testid attributes and the st-key-<key> classes tha
 Streamlit gives keyed containers.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import streamlit as st
 from pandas.io.formats.style import Styler
@@ -54,3 +54,12 @@ def highlight_rows(styler: Styler, rows: Sequence[bool]) -> Styler:
     marks = list(rows)
     style = f"background-color: {COLORS['changed']}"
     return styler.apply(lambda row: [style if marks[row.name] else ""] * len(row), axis=1)
+
+
+def status_colors(styler: Styler, column: str, roles: Mapping[str, str]) -> Styler:
+    """Colour the words of a status `column` (e.g. "Pass" in green): `roles` maps each status word
+    to its colour name in ui/theme.py; the word stays, so the table also reads in black and white."""
+    def style(value: object) -> str:
+        role = roles.get(str(value))
+        return f"color: {COLORS[role]}; font-weight: 600" if role else ""
+    return styler.map(style, subset=[column])

@@ -19,8 +19,8 @@ from models.froth import (REFERENCE, FrothField, Streamlines, carried, lamellar_
 from ui.charts import contour_chart, line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header, result_tabs, section,
-                       settings_panel, show_error, status_footer)
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
+                       result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key, send_froth_gamma
 
 PAGE = "froth"
@@ -267,6 +267,7 @@ def rise_results() -> None:
              Kpi("Dbe/Dbh", r.ratio, help="Ratio of the equivalent to the horizontal diameter (Eq. 9.50)."),
              Kpi("Φ", r.phi, help="King Eq. 9.59."),
              Kpi("Bubble load", load, "kg/m3", help="Mass of the attached particles per unit bubble volume.")])
+    example_badge(key("example"), ["EX-9.1a"])
     if not r.converged:
         st.warning("The ratio Dbe/Dbh did not settle to 1e-10; the rise velocity is approximate.")
     show_tool("rise", rise_inputs(), rise_rows(r, load), {"King Examples 9.1 and 9.2": table},
@@ -379,6 +380,7 @@ def capture_results() -> None:
              Kpi("ts_max", c.attachment.ts_max, "s", help="Sliding time of a head-on collision (θc = 0)."),
              Kpi("Never attach", c.attachment.never, help="Share whose induction time is longer than ts_max."),
              Kpi("Rate constant K", c.k, "1/s", help="King Eq. 9.33-9.34.")])
+    example_badge(key("example"), ["EX-9.3"])
     tables: dict[str, pd.DataFrame] = {}
 
     def charts() -> list[dict]:
@@ -505,6 +507,7 @@ def froth_results() -> None:
              Kpi("Froth stability 1 − α", 1.0 - number("alpha"), help="Share of the gas that leaves over the weir."),
              Kpi("τ′ over the weir", f"{fmt(float(lines.tau.min()))} to {fmt(float(lines.tau.max()))}",
                  help="Shortest and longest residence time of the weir streamlines (King Eq. 9.87-9.88).")])
+    example_badge(key("example"), ["RG-14.1"])
     if np.any(1.0 - number("rb") * lines.tau <= 0.0):
         st.warning("All the films break on some streamlines before they reach the weir (S′F ≤ 0); "
                    "those streamlines carry nothing.")

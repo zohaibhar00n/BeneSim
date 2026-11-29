@@ -13,8 +13,8 @@ from models.dense_medium import (FORMS, composite_washability, cut_point_constan
                                  short_circuit, size_labels, washability_curves)
 from ui.charts import bar_chart, line_chart, show_chart
 from ui.equations import show_equations, values_table
-from ui.format import fmt_fixed, fmt_pct, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
+from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -23,7 +23,7 @@ TITLE = "Dense-medium separation"
 PURPOSE = "Clean-coal yield and ash at a cut density"
 KING_REF = "King Sec. 2.7 and 7.2, Table 7.1, Table 10.6"
 CHECK_IDS = ["T-10.6", "RG-8.1"]
-COAL = load_table_10_6()
+COAL = st.cache_data(load_table_10_6, show_spinner=False)()  # King Table 10.6, read once
 WEIGHTS = COAL.sizes["weight_pct"].to_numpy()
 SG_REP = COAL.densities["sg_rep"].to_numpy()
 ASH = COAL.densities["ash_pct"].to_numpy()
@@ -336,6 +336,7 @@ def cards(r: dict[str, Any]) -> None:
         Kpi("Organic efficiency", fmt_pct(r["organic_efficiency"] / 100.0),
             help="100 × actual yield / washability yield at the same ash."),
     ])
+    example_badge(key("example"), ["RG-8.1"])
 
 
 def show_tables(inp: Inputs, r: dict[str, Any], tables: dict[str, pd.DataFrame]) -> None:
@@ -355,7 +356,7 @@ def validity_warning(inp: Inputs) -> None:
     low, high = DATA_RANGE
     if not low <= inp.rho50 <= high:
         st.warning(unit_symbol(f"The cut density lies outside the density limits of the washability data "
-                               f"({low:.2f} to {high:.2f} t/m3), so the result rests on the lightest or "
+                               f"({fmt(low)} to {fmt(high, 't/m3')}), so the result rests on the lightest or "
                                "heaviest fraction alone."), icon=":material/warning:")
 
 

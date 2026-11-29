@@ -19,7 +19,7 @@ from ui.charts import line_chart, partition_chart, show_chart, size_curve_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import FeedSpec, feed_editor, feed_example_values
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -476,6 +476,7 @@ def cards(inp: Inputs, r: dict[str, Any]) -> None:
         Kpi(f"Passing the {inp.setting_name}", fmt_pct(r["passing_setting"] / 100.0),
             help=f"Share of the product finer than the {inp.setting_name} of {fmt(inp.setting, 'mm')}."),
     ])
+    example_badge(key("example"), ["RG-5.2"] if inp.cone else ["RG-5.1"])
 
 
 def messages(r: dict[str, Any]) -> None:

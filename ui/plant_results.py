@@ -352,7 +352,7 @@ def water_tab(view: PlantView) -> dict:
     totals = table.set_index("Item")[WATER_COLUMN]
     fig, data = bar_chart(["Water in", "Water out"], {"Water (t/h)": {"y": [totals["Water in"], totals["Water out"]],
                                                                      "role": "product3"}},
-                          "Water balance: water in against water out", "", "Water (t/h)")
+                          "Water balance: water in against water out", "Plant water", "Water (t/h)")
     show_chart(fig, data, key=view.key("chart_water"))
     return data
 

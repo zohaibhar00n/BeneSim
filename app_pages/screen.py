@@ -17,11 +17,12 @@ from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import (UnitField, book_feeds, feed_editor, feed_example_values, feed_units_changed,
                        is_book_feed)
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
 PAGE = "screen"
+read_book_csv = st.cache_data(read_size_csv, show_spinner=False)  # King Table 10.1, read once per column
 TITLE = "Vibrating screen"
 PURPOSE = "Undersize, oversize and efficiency of a vibrating screen"
 KING_REF = "King Sec. 4.2, Karra model, Eq. 4.30-4.48"
@@ -205,7 +206,7 @@ def size_curves(inp: Inputs, streams: dict[str, Stream], book: bool) -> dict:
                      "role": STREAMS[name]} for name, s in streams.items()}
     if book:
         for name, role in STREAMS.items():
-            meshes, measured = read_size_csv(TABLE_10_1, name.lower())
+            meshes, measured = read_book_csv(TABLE_10_1, name.lower())
             curves[f"{name}, King Table 10.1"] = {"x": inp.show(meshes / 1000.0, "size_mm"),
                                                   "y": measured, "role": role, "markers": True}
     fig, data = size_curve_chart(curves, title="Size distributions of the feed and products",
@@ -357,6 +358,7 @@ def cards(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) -> None:
         Kpi("AUF", r["AUF"], help="AUF = feed rate × P(h) × efficiency / Th. Above 1 the screen is "
                                   "overloaded.", color="warning" if r["AUF"] > 1 else ""),
     ])
+    example_badge(key("example"), CHECK_IDS)
 
 
 def messages(r: dict[str, Any]) -> None:

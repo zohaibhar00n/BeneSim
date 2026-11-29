@@ -1,5 +1,8 @@
 """Tests for models/checks.py: the status rules of the book checks."""
 
+import re
+from pathlib import Path
+
 import pytest
 
 from models import checks
@@ -65,3 +68,30 @@ def test_compute_error_is_fail_not_crash() -> None:
 def test_status_counts_has_every_status() -> None:
     results = run_all([make_check("a", 10.0, 10.0), make_check("b", 10.0, None)])
     assert checks.status_counts(results) == {PASS: 1, EXPLAINED: 0, REFERENCE: 1, FAIL: 0}
+
+
+THROUGH_P11 = ("T-2.1", "EX-4.1", "EX-4.1b", "EX-4.2", "EX-4.3", "EX-4.4", "EX-4.5", "EX-10.1", "EX-10.2",
+               "EX-5.2", "RG-5.1", "RG-5.2", "T-10.3", "RG-6.1", "RG-6.2", "FIG-10.1", "RG-7.1", "RG-7.2",
+               "T-10.6", "RG-8.1", "RG-9.1", "EX-6.2a", "EX-6.2b", "RG-10.1")
+LATER = {"P13": ("RG-7.3",), "P15": ("MB-1", "MB-2", "CAL-1"), "P18": ("EX-3.1", "EX-3.2"),
+         "P19": ("EX-8.1", "EX-8.2", "RG-12.1"), "P20": ("RG-13.1",),
+         "P21": ("EX-9.1a", "EX-9.1b", "EX-9.2", "EX-9.3", "RG-14.1"), "E1": ("EX-6.1",)}
+PROGRESS = Path(__file__).resolve().parent.parent / "docs" / "PROGRESS.md"
+
+
+def prompts_done() -> set[str]:
+    """The prompts marked done in the table of docs/PROGRESS.md, e.g. {"P01", ..., "P21"}."""
+    return set(re.findall(r"^\|\s*(\w+)\s*\|\s*done\s*\|", PROGRESS.read_text(encoding="utf-8"), re.MULTILINE))
+
+
+def test_progress_table_is_read() -> None:
+    assert {"P11", "P21"} <= prompts_done()
+
+
+def test_every_check_of_the_built_prompts_is_registered_with_a_note_and_none_fails() -> None:
+    done = prompts_done()
+    wanted = set(THROUGH_P11).union(*(ids for prompt, ids in LATER.items() if prompt in done))
+    results = run_all().set_index("id")
+    assert wanted <= set(results.index), sorted(wanted - set(results.index))
+    assert FAIL not in set(results["status"])
+    assert results.loc[sorted(wanted), "note"].str.strip().ne("").all()

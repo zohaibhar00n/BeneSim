@@ -74,8 +74,19 @@ def test_header_and_templates_tab(at: AppTest) -> None:
     assert any(t.label.endswith("Builder") for t in at.tabs)
 
 
+def test_what_if_waits_for_its_button() -> None:
+    # Since Prompt 22 the what-if (five more solutions of the circuit) runs only on its button.
+    app = AppTest.from_file(str(PAGE), default_timeout=120).run()
+    assert app.button(key="flowsheet_what_if").label == "Run what-if"
+    assert "What if feed rate" not in report_item(app)["tables"]
+    app.button(key="flowsheet_what_if").click().run()
+    assert not app.exception
+    assert not [b for b in app.button if b.key == "flowsheet_what_if"]
+
+
 def test_report_has_the_charts_and_tables(at: AppTest) -> None:
-    item = report_item(template(at, "grinding"))
+    template(at, "grinding").button(key="flowsheet_what_if").click().run()
+    item = report_item(at)
     assert item["title"] == "Flowsheet studio" and item["check_ids"] == ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
     diagram, sizes, history, load, p80 = item["charts"]
     assert diagram["kind"] == "drawing" and len(diagram["polygons"]) == 3

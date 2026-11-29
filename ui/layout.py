@@ -10,11 +10,12 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all
+from models.stream import Stream
 from ui.cases import save_case
 from ui.export import excel_download
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.report import RowsInput, add_to_report_button, make_report_item, rows_frame
-from ui.state import page_key
+from ui.state import page_key, to_plain
 from ui.theme import TEXT_COLORS
 
 TAB_LABELS: tuple[str, ...] = (
@@ -113,24 +114,55 @@ def result_tabs() -> ResultTabs:
 def book_badge(name: str, rel_diff: float, tol: float) -> None:
     """Green badge when BeneSim matches King's value within `tol` (fraction), amber otherwise."""
     if abs(rel_diff) <= tol:
-        st.badge(f"Matches King {name} within {fmt_pct(tol)}", icon=":material/check_circle:",
-                 color="green")
+        within = f" within {fmt_pct(tol)}" if tol > 0 else ""
+        st.badge(f"Matches King {name}{within}", icon=":material/check_circle:", color="green")
     else:
         st.badge(f"Differs from King {name} by {fmt_pct(abs(rel_diff))}", icon=":material/warning:",
                  color="orange")
 
 
-def _load_values(values: Mapping[str, Any]) -> None:
-    """Button callback: write example values into the session before widgets are drawn."""
+def _load_values(values: Mapping[str, Any], button_key: str = "") -> None:
+    """Button callback: write example values into the session before widgets are drawn, and
+    remember them under "<button_key>_values" for example_badge."""
     for key, value in values.items():
         st.session_state[key] = value
+    if button_key:
+        st.session_state[f"{button_key}_values"] = dict(values)
     st.toast("Book example loaded", icon=":material/menu_book:")
 
 
 def example_button(key: str, values: Mapping[str, Any], label: str = "Load book example") -> None:
     """A button that writes `values` (widget key -> value) into st.session_state and reruns."""
     st.button(label, key=key, icon=":material/menu_book:", on_click=_load_values,
-              args=(dict(values),), width="stretch")
+              args=(dict(values), key), width="stretch")
+
+
+def _plain(value: Any) -> Any:
+    """A session value in plain form, so that example values and widget values compare."""
+    return to_plain(value.to_dict() if isinstance(value, Stream) else value)
+
+
+def example_loaded(button_key: str, ignore: Sequence[str] = ()) -> bool:
+    """True after the example button `button_key` was pressed, while every value it set (except the
+    keys in `ignore`, e.g. a tool control) is unchanged."""
+    values = st.session_state.get(f"{button_key}_values")
+    if not values:
+        return False
+    return all(_plain(st.session_state.get(k)) == _plain(v) for k, v in values.items() if k not in ignore)
+
+
+def example_badge(button_key: str, check_ids: Sequence[str], ignore: Sequence[str] = ()) -> None:
+    """Under the result cards, while the book example is loaded: a badge for each book check of the
+    example (green when BeneSim matches King, amber when it differs; a reference value in blue)."""
+    if not check_ids or not example_loaded(button_key, ignore):
+        return
+    results = check_results(tuple(check_ids))
+    with st.container(horizontal=True, gap="small"):
+        for row in results.itertuples():
+            if row.status in (PASS, EXPLAINED):
+                book_badge(row.source.split(",")[0].removeprefix("King "), row.diff_book, row.tolerance)
+            else:
+                status_badge(row.status, row.id)
 
 
 def _save_case_from_popover(page: str, inputs: RowsInput | None, results: RowsInput | None,
@@ -189,7 +221,7 @@ def show_error(exc: Exception) -> None:
         st.code(f"{type(exc).__name__}: {exc}", language=None)
 
 
-_STATUS_BADGES: dict[str, tuple[str, str, str]] = {
+STATUS_BADGES: dict[str, tuple[str, str, str]] = {
     PASS: ("Pass", ":material/check_circle:", "green"),
     EXPLAINED: ("Differs, explained", ":material/info:", "orange"),
     REFERENCE: ("Reference value", ":material/bookmark:", "blue"),
@@ -197,17 +229,29 @@ _STATUS_BADGES: dict[str, tuple[str, str, str]] = {
 }
 
 
+def status_badge(status: str, prefix: str = "") -> None:
+    """A book-check status as a coloured badge with its word and icon, so that it also reads in
+    black and white; `prefix` comes first, e.g. the check ID."""
+    label, icon, color = STATUS_BADGES[status]
+    st.badge(f"{prefix}: {label}" if prefix else label, icon=icon, color=color)
+
+
+@st.cache_data(show_spinner=False, max_entries=64)
+def check_results(check_ids: tuple[str, ...]) -> pd.DataFrame:
+    """The results of the registered checks `check_ids`, computed once per set of IDs (the models
+    do not change while the app runs)."""
+    return run_all([c for c in registered() if c.id in check_ids])
+
+
 def check_panel(check_ids: Sequence[str]) -> None:
     """The Book check tab: each registered check with its expected, book and BeneSim values."""
-    checks = [c for c in registered() if c.id in check_ids]
-    if not checks:
+    results = check_results(tuple(check_ids))
+    if results.empty:
         empty_state(":material/fact_check:", "No book check",
                     "This tool has no registered book check yet.")
         return
-    results = run_all(checks)
     for row in results.itertuples():
-        label, icon, color = _STATUS_BADGES[row.status]
-        st.badge(f"{row.id}: {label}", icon=icon, color=color)
+        status_badge(row.status, row.id)
     table = pd.DataFrame({
         "Check": results["id"], "Source": results["source"], "Quantity": results["quantity"],
         "Unit": results["unit"].map(unit_symbol), "Book": results["book_value"],

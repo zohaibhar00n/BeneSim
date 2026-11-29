@@ -12,9 +12,9 @@ from models.jig import (FIG_7_7, H, JigSplit, Stratification, binary_constant, m
                         volume_fractions)
 from ui.charts import bar_chart, line_chart, show_chart
 from ui.equations import show_equations, values_table
-from ui.format import fmt_pct, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header, result_tabs, section,
-                       settings_panel, show_error, status_footer)
+from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
+                       result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
 PAGE = "jig"
@@ -312,6 +312,7 @@ def cards(inp: Inputs, cut: JigSplit) -> None:
         Kpi("Heaviest to heavy", fmt_pct(1.0 - cut.recoveries[heavy]),
             help=f"Recovery of {inp.names[heavy]} to the heavy product."),
     ])
+    example_badge(key("example"), CHECK_IDS)
 
 
 def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame]) -> None:
@@ -329,7 +330,7 @@ def notes(inp: Inputs, bed: Stratification) -> None:
     """The size-effect note, a note on scaled fractions and a warning when the iteration did not converge."""
     st.info("King's model is for one particle size: size effects are not modelled.", icon=":material/info:")
     if abs(inp.typed_sum - 1.0) > 1e-6:
-        st.info(f"The feed fractions add up to {inp.typed_sum:.4g}; BeneSim scaled them to add up to 1.",
+        st.info(f"The feed fractions add up to {fmt(inp.typed_sum)}; BeneSim scaled them to add up to 1.",
                 icon=":material/info:")
     if not bed.converged:
         st.warning(f"The iteration did not converge in {bed.passes} passes; the profile is approximate.",

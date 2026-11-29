@@ -12,7 +12,7 @@ from models.flotation import BatchFit, Mineral, batch_recovery, fit_batch, flota
 from ui.charts import line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key, sent_froth_gamma
 
@@ -466,6 +466,7 @@ def bank_cards(r: dict[str, Any]) -> None:
         Kpi("Mean residence time", float(r["tau_min"].mean()), "min",
             help=f"Mean of the cells; {fmt(float(r['tau_min'].sum()), 'min')} for the whole bank."),
     ])
+    example_badge(key("example"), CHECK_IDS["bank"])
 
 
 def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame]) -> None:

@@ -24,8 +24,9 @@
 | P19 | done | 2026-11-29 | 958 passed | Magnetic separation: models/magnetic.py (κ = ρχ Eq. 8.25, magnetic volume Eq. 8.26 and the composite rule Eq. 8.29, F = Vm fm Eq. 8.27-8.28, field near a saturated wire of Example 8.1, magnetic circuit Eq. 8.30-8.34, Hopstock drum Eq. 8.42-8.49 with critical speed, detachment angle and the magnetics/middlings/tailing rule, WHIMS of Dobby and Finch Eq. 8.51-8.53, particle types by chi or grade), magnetic drum unit in the unit library and the Sensitivity studio, shaded chart zones, Magnetic separation page (Separation, join) with Force on a particle, Magnetic circuit, Drum separator and WHIMS, checks EX-8.1, EX-8.2 and RG-12.1 |
 | P20 | done | 2026-11-29 | 992 passed | Jig stratification: models/jig.py (two components Eq. 7.32-7.34, many components by iteration Eq. 7.24-7.27 and 7.41-7.42 from the perfectly stratified bed with damping 1/2 to 1e-10, continuous jig with v(h) = κh + (1 − κ)h² Eq. 7.43-7.48, split with a mixed zone Eq. 7.49-7.51, 2001 points and Simpson's rule, mass-to-volume fractions), jig unit (light, heavy) in the unit library and the Sensitivity studio, Jig stratification page (Separation, stacks) with components table, bed profile, mean density, recoveries and what-if against cut height, check RG-13.1 |
 | P21 | done | 2026-11-29 | 1036 passed | Bubbles and froth: models/bubbles.py (bubble rise Eq. 9.50-9.59 with the ratio Dbe/Dbh damped by half to 1e-10, bubble load, collision Eq. 9.8, 9.14 and 9.25-9.26, sliding time Eq. 9.27-9.28, gamma-distributed induction times Eq. 9.36-9.40, attachment Eq. 9.44, detachment Eq. 9.65, rate constant Eq. 9.33-9.34), models/froth.py (stream function of the froth by finite differences Eq. 9.66-9.71, weir streamlines traced with solve_ivp Eq. 9.87-9.88, transmission and lamellar water, first terms of Eq. 9.108-9.109), Bubbles and froth page (Separation, bubble_chart) with Bubble rise, Collision and attachment and Froth, "Use this gamma in Flotation" read by the Flotation page and new flotation banks of the builder, named marker on contour charts, checks EX-9.1a, EX-9.1b, EX-9.2, EX-9.3 and RG-14.1 |
+| P22 | done | 2026-11-29 | 1110 passed | Book checks page (Evidence, verified: Run all checks in st.status, cards, filters by tool and status, table with coloured status words, the note of a chosen row, donut, Excel with the notes), check IDs per page in ui/registry.py, equations counted from docstrings, Take the tour on Home, Corrections to the printed book in Help, design review of every page (docs/DESIGN_REVIEW.md: book badge after Load book example on every tool, chart and format fixes), demo readiness (cached book checks and CSV tables, Flowsheet what-if on its own button, timings), docs/DEMO.md, open questions in docs/QUESTIONS.md |
 
-Last test run (P21): `1036 passed`
+Last test run (P22): `1110 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -160,6 +161,11 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   CD without its factor 0.28) differ, explained; RG-14.1 is a reference value. Example 9.2 is the 0.5 mm bubble with
   5 particles typed in (item 225); dp,max 200 um for the detachment switch is assumed. The Plateau-border drainage
   terms (Eq. 9.91-9.107) are not built. The other choices are in items 224-229.
+- P22: all 40 book checks are registered (14 Pass, 7 Differs explained, 19 Reference, 0 Fail); none of the prompt
+  is missing. Every tool page now shows the book badge after Load book example; the Flowsheet studio's what-if runs
+  on its own "Run what-if" button (docs/QUESTIONS.md, items 233-234). The look at 1366 x 768, 125 % zoom and dark
+  mode and the Wi-Fi-off test were not seen on a screen: please check them in the rehearsal (docs/DEMO.md). Every
+  open question of all prompts is listed at the end of docs/QUESTIONS.md.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -362,3 +368,12 @@ CD 0.98, Dbe/Dbh 0.760 and Ub 0.124 m/s (EX-9.1b), and type 5 in **Particles on 
 γ 0.6388 and Qw/G 0.01916 at R′B 0.2 (RG-14.1), with the streamlines of the gas, γ against σ for four R′B and τ′ of
 the weir streamlines; press **Use this gamma in Flotation** and the Flotation page's γ input and every new flotation
 bank in the builder start from it.
+
+## P22 - how to try the Book checks page and the demo
+Open **Evidence > Book checks** and press **Run all checks**: 40 checks, 14 Pass, 7 Differs explained, 19 Reference
+and 0 Fail. Filter by tool or status, tick a row to read its note (EX-6.2b: the book multiplies by the filter area
+instead of its square), see the donut under Charts and download the Excel file with the notes. On **Home**, press
+**Take the tour** for five steps with links; **Help > Corrections to the printed book** lists the ten slips of the
+book that BeneSim corrects. On any tool page, **Load book example** now shows a badge under the cards (Vibrating
+screen: "Matches King Example 10.1 within 1.0 %"). docs/DEMO.md is the five-minute demo script with the numbers to
+point at, and docs/DESIGN_REVIEW.md the table of pages against the design checks.

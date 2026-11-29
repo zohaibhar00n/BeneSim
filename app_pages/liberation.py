@@ -18,7 +18,7 @@ from ui.equations import show_equations, values_table
 from ui.flowsheet_builder import example_feed
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import LIBERATED_FEED, store_feed, stored_streams
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header, result_tabs,
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header, result_tabs,
                        section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -31,7 +31,7 @@ TOOLS = {"spectrum": "Liberation spectrum", "andrews_mika": "Andrews-Mika diagra
 SOURCES = {"beta": "Beta distribution", "table": "King Table 3.1"}
 MEANS = {"midpoints": "Class midpoints (Eq. 3.12)", "simpson": "Simpson's rule (Eq. 3.13)",
          "typed": "Typed value"}
-TABLE = load_table_3_1()["fraction"].to_numpy()
+TABLE = st.cache_data(load_table_3_1, show_spinner=False)()["fraction"].to_numpy()
 LABELS = class_labels()
 EXAMPLE_SIZES = "Example feed (King Table 2.1)"
 CURVE_POINTS = 201
@@ -333,6 +333,7 @@ def spectrum_results() -> None:
         Kpi("Liberation of gangue", fmt_pct(gangue), help="L0/(1 − ḡ): share of the gangue in liberated particles."),
         Kpi("Locked particles", fmt_pct(1.0 - spec.l0 - spec.l1), help="1 − L0 − L1: particles with 0 < g < 1."),
     ])
+    example_badge(key("example"), ["EX-3.1"])
     tabs = result_tabs()
     with tabs.charts:
         charts = [histogram_chart(spec.fractions, "Liberation spectrum: mass in each grade class", "spectrum"),
@@ -463,6 +464,7 @@ def am_cards(p: Progeny) -> None:
         Kpi("Liberated gangue L0", fmt_pct(p.l0), help="Share of the progeny with grade 0."),
         Kpi("Mean progeny grade", p.mean_grade, help="L1 + (1 − L0 − L1) gM; equal to g1 in the default form."),
     ])
+    example_badge(key("example"), ["EX-3.2"])
 
 
 def am_results() -> None:

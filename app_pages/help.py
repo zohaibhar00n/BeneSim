@@ -71,6 +71,25 @@ LIMITS = (
     "input lies outside them.",
 )
 
+CORRECTIONS = (
+    ("Eq. 4.93", "Karamanev's equation uses the Archimedes number (0.75*Phi1), not Phi1 as printed "
+                 "(check EX-4.1b)."),
+    ("Example 4.4", "The book prints 8.57 mm/s, but its own numbers give 8.69 mm/s (check EX-4.4)."),
+    ("Example 10.1", "The screen needs the 0.8 ft width of Fig. 10.5, not the 0.88 ft of the text (check EX-10.1)."),
+    ("Cone crusher", "The classification condition prints \"<= d2\" where it should read \">= d2\"."),
+    ("Eq. 5.69", "The mill volume prints a factor 2 where the geometry of the two conical ends gives 1/3."),
+    ("Eq. 6.28", "The thickener rating equation is printed upside down; BeneSim uses the form that follows "
+                 "from the book's own tangent construction."),
+    ("Example 6.2", "The filter test multiplies by the filter area instead of its square (check EX-6.2b)."),
+    ("Example 3.2", "The book prints delta = 0.243 where its delta0 = 2.0 and sizes give 0.485, and takes "
+                    "a = g1*gam, b = (1 - g1)*gam; BeneSim's default a, b form keeps the mean progeny grade "
+                    "equal to the parent grade, and the example form is a switch (check EX-3.2)."),
+    ("Example 9.1", "The iteration for the 2 mm bubble stops after one step, so the book's 0.132 m/s is too high "
+                    "(check EX-9.1b)."),
+    ("Example 9.2", "The drag coefficient is Eq. 9.58 without its factor 0.28, so the book's 0.016 m/s is too low "
+                    "(check EX-9.2)."),
+)
+
 
 def how_a_page_works() -> None:
     """Name the parts of a tool page."""
@@ -91,6 +110,14 @@ def glossary() -> None:
         st.markdown(f"**{term}** - {text}")
 
 
+def corrections() -> None:
+    """One line for each correction BeneSim makes to the printed book."""
+    st.markdown("BeneSim follows the book, except where the printed text has a slip. Each line names the "
+                "place in King (2012) and what BeneSim does instead; the Book checks page shows the numbers.")
+    for place, text in CORRECTIONS:
+        st.markdown(f"- **{place}**: {unit_symbol(text)}")
+
+
 def about_box() -> None:
     """The details of the project from ui/about.py."""
     with st.container(border=True, key="card-about"):
@@ -105,10 +132,10 @@ page_header("Help", "How BeneSim works: its pages, units, words and limits", "Ki
             "Evidence", ":material/help:")
 guide, side = st.columns([2, 1], gap="large")
 with guide:
-    parts, unit_tab, words, limits, refs = st.tabs([
+    parts, unit_tab, words, limits, fixes, refs = st.tabs([
         ":material/dashboard: How a page works", ":material/straighten: Units",
         ":material/menu_book: Glossary", ":material/report: Limits",
-        ":material/library_books: References"])
+        ":material/edit_note: Corrections to the printed book", ":material/library_books: References"])
     with parts:
         how_a_page_works()
     with unit_tab:
@@ -118,6 +145,8 @@ with guide:
     with limits:
         for line in LIMITS:
             st.markdown(f"- {line}")
+    with fixes:
+        corrections()
     with refs:
         for reference in about.REFERENCES:
             st.markdown(f"- {reference}")

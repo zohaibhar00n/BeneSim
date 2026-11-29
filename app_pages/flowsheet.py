@@ -21,7 +21,8 @@ from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equation
 from ui.diagrams import SIZE_UNITS
 from ui.flowsheet_builder import show_builder
 from ui.format import fmt_table, unit_symbol
-from ui.layout import example_button, page_actions, page_header, section, settings_panel, show_error, status_footer
+from ui.layout import (example_badge, example_button, page_actions, page_header, section, settings_panel, show_error,
+                       status_footer)
 from ui.plant_results import PlantView, show_plant_results
 from ui.state import page_key
 
@@ -30,6 +31,8 @@ TITLE = "Flowsheet studio"
 PURPOSE = "Solve whole circuits with recycle streams"
 KING_REF = "King Sec. 10.3"
 CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
+TEMPLATE_CHECKS = {"grinding": ["RG-7.1"], "crushing": ["RG-7.2"], "fig_10_1": ["FIG-10.1"],
+                   "flotation_circuit": ["RG-7.3"]}  # the check of each template's example
 CALIBRATED_UNIT = ("grinding", "cyclones")  # the unit that can use the factors calibrated from a survey
 
 
@@ -210,6 +213,16 @@ def what_if(template_key: str, unit_values: dict, damping: float, max_passes: in
     return what_if_feed_rate(template_key, unit_values, tol=TOLERANCE, damping=damping, max_passes=max_passes)
 
 
+def request_what_if(template_key: str, params: dict[str, Any]) -> None:
+    """Button callback: solve the what-if feed rates of this template for the settings `params`."""
+    st.session_state.setdefault(key("what_if_for"), {})[template_key] = params
+
+
+def what_if_wanted(template_key: str, params: dict[str, Any]) -> bool:
+    """True when Run what-if was pressed for these settings of the template."""
+    return st.session_state.get(key("what_if_for"), {}).get(template_key) == params
+
+
 def run_inputs(inp: Inputs, run: bool) -> tuple[dict[str, Any], bool]:
     """The settings of the last run of this template (a first visit runs at once), and
     whether the settings on the left differ from them."""
@@ -324,9 +337,16 @@ def equations(t: Template, result: FlowsheetResult, values: dict[str, float],
 
 
 def overview_extra(t: Template, result: FlowsheetResult, values: dict[str, float],
-                   what_if_table: pd.DataFrame) -> list[dict | None]:
-    """The Overview's own charts: size curves, then the what-if charts and their table."""
-    charts = [size_chart(t, result), *what_if_charts(t, values, what_if_table)]
+                   what_if_table: pd.DataFrame | None, params: dict[str, Any]) -> list[dict | None]:
+    """The Overview's own charts: size curves, then the what-if charts and their table, or the
+    Run what-if button (the what-if solves the circuit five times, which takes a few seconds)."""
+    charts = [size_chart(t, result)]
+    if what_if_table is None:
+        st.button("Run what-if", key=key("what_if"), icon=":material/play_arrow:", on_click=request_what_if,
+                  args=(t.key, params), help="Solve the circuit at 60 % to 125 % of the fresh feed rate and "
+                                             "chart the results (a few seconds).")
+        return charts
+    charts += what_if_charts(t, values, what_if_table)
     with st.expander("What-if table", icon=":material/table:"):
         shown = what_if_table.rename(columns=unit_symbol)
         st.dataframe(fmt_table(shown, {c: "percent" for c in shown.columns if c.endswith("(%)")}), hide_index=True,
@@ -345,24 +365,29 @@ def messages(t: Template, result: FlowsheetResult) -> None:
             st.info(f"{unit.capitalize()}: {note}", icon=":material/info:")
 
 
-def solve(inp: Inputs, params: dict[str, Any]) -> tuple[FlowsheetResult, pd.DataFrame]:
-    """Solve the circuit and its what-if inside st.status."""
+def solve(inp: Inputs, params: dict[str, Any]) -> tuple[FlowsheetResult, pd.DataFrame | None]:
+    """Solve the circuit inside st.status, and its what-if when Run what-if was pressed."""
     args = (inp.template.key, params["settings"], params["solver"]["damping"], params["solver"]["max_passes"])
     with st.status("Solving the circuit", expanded=False) as status:
         result = solved(*args)
-        status.update(label="Solving the what-if feed rates")
-        table = what_if(*args)
+        table = None
+        if what_if_wanted(inp.template.key, params):
+            status.update(label="Solving the what-if feed rates")
+            table = what_if(*args)
         status.update(label=f"Solved in {result.passes} passes", state="complete")
     return result, table
 
 
-def result_tables(t: Template, result: FlowsheetResult, what_if_table: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """The tables of the Table tab, the report and Excel."""
+def result_tables(t: Template, result: FlowsheetResult,
+                  what_if_table: pd.DataFrame | None) -> dict[str, pd.DataFrame]:
+    """The tables of the Table tab, the report and Excel (the what-if only when it was run)."""
+    tables = {"Streams": streams_table(result, t.size_unit), "Units": unit_table(t, result)}
+    if what_if_table is None:
+        return {**tables, "Passes": passes_table(result)}
     shown = what_if_table.assign(**{"Product P80 (um)": what_if_table["Product P80 (um)"]
                                     / SIZE_UNITS[t.size_unit]}).rename(
         columns={"Product P80 (um)": f"Product P80 ({t.size_unit})"})
-    return {"Streams": streams_table(result, t.size_unit), "Units": unit_table(t, result), "What if feed rate": shown,
-            "Passes": passes_table(result)}
+    return {**tables, "What if feed rate": shown, "Passes": passes_table(result)}
 
 
 def show_results(inp: Inputs, run: bool) -> None:
@@ -378,11 +403,12 @@ def show_results(inp: Inputs, run: bool) -> None:
         st.info("The settings have changed: press Run to solve the circuit with them. The results "
                 "below are for the last run.", icon=":material/info:")
     t = inp.template
+    example_badge(key("example"), TEMPLATE_CHECKS.get(t.key, []), ignore=[key("ran")])
     values = headline(t, result)
     messages(t, result)
     equation_items = equations(t, result, values, params["solver"])
     shown = show_plant_results(plant_view(inp, params, result), unit_table(t, result),
-                               lambda: overview_extra(t, result, values, what_if_table), equation_items, NOTES,
+                               lambda: overview_extra(t, result, values, what_if_table, params), equation_items, NOTES,
                                CHECK_IDS)
     sizes, *what_ifs = shown["extra"]
     charts = [c for c in (shown["diagram"], sizes, shown["history"], *what_ifs) if c is not None]

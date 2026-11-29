@@ -136,7 +136,8 @@ def _one_decimal(value: object) -> str:
 def fmt_mixed_table(df: pd.DataFrame, columns: Sequence[str], percent: Sequence[str] = ()) -> Styler:
     """A Styler for st.dataframe whose `columns` mix numbers and text (e.g. one column per saved
     case): every cell through fmt_value, the `percent` columns (values already in %) with one
-    decimal; other numeric columns through fmt."""
+    decimal; other numeric columns through fmt. The mixed columns become text first, so the
+    table converts to Arrow without a fallback."""
     numeric = [c for c in df.select_dtypes("number").columns if c not in (*columns, *percent)]
-    return (df.style.format(fmt_value, subset=list(columns)).format(_one_decimal, subset=list(percent))
-            .format(fmt, subset=numeric, na_rep=MISSING))
+    shown = df.assign(**{str(c): df[c].map(fmt_value) for c in columns})
+    return shown.style.format(_one_decimal, subset=list(percent)).format(fmt, subset=numeric, na_rep=MISSING)

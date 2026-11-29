@@ -12,7 +12,7 @@ from ui.charts import bar_chart, line_chart, show_chart, size_curve_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_table, unit_symbol
 from ui.inputs import book_feeds, feed_editor, feed_example_values, measured_points, store_feed
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -201,6 +201,7 @@ def show_results(stream: Stream | None, points: tuple[np.ndarray, np.ndarray] | 
         Kpi("Largest error", ranked[0].max_error, "% points",
             "Largest gap between the best model and the data."),
     ])
+    example_badge(page_key(PAGE, "example"), CHECK_IDS)
     tabs = result_tabs()
     with tabs.charts:
         charts = [passing_chart(sizes, passing, models), straight_line_chart(sizes, passing, models),

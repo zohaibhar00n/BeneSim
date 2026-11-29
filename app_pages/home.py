@@ -18,6 +18,17 @@ STEPS = (
     ("Change one setting at a time", "Watch how the cards and charts respond to each change."),
     ("Add results to your report", "Press Add to report; save cases and download Excel tables."),
 )
+TOUR = (
+    ("app_pages/home.py", "Home", "The tools, how many book checks pass, and Load demo project to fill every "
+                                   "page with a worked case."),
+    ("app_pages/hydrocyclone.py", "A tool page", "Settings on the left, starting with Load book example; result "
+                                                  "cards, charts, equations and the book check on the right."),
+    ("app_pages/flowsheet.py", "Flowsheet studio", "Whole circuits with recycle streams: the diagram, the Sankey "
+                                                   "of the flows and a stream inspector."),
+    ("app_pages/book_checks.py", "Book checks", "Every comparison of BeneSim with the results printed in King "
+                                                "(2012), with the reason for each difference."),
+    ("app_pages/report.py", "Report", "The results you added, written as a Word report in the UET CEP format."),
+)
 
 
 @st.cache_data(show_spinner=False)
@@ -26,8 +37,18 @@ def check_counts(check_ids: tuple[str, ...]) -> dict[str, int]:
     return status_counts(run_all())
 
 
+@st.dialog("Take the tour", icon=":material/tour:", width="medium")
+def tour() -> None:
+    """Five short steps through BeneSim, each with a link to its page."""
+    pages = {p.file: p for p in existing_pages()}
+    for number, (file, name, text) in enumerate(TOUR, start=1):
+        st.markdown(f"**{number}. {name}** - {text}")
+        if file in pages:
+            st.page_link(pages[file].st_page(), label=f"Open {pages[file].title}")
+
+
 def hero() -> None:
-    """Logo mark, name, tagline, links to the main tools and Help, and Load demo project."""
+    """Logo mark, name, tagline, the tour, links to the main tools and Help, and Load demo project."""
     with st.container(border=True, key="card-hero"):
         mark, text = st.columns([1, 9], vertical_alignment="center")
         mark.image(str(ROOT / "assets" / "benesim_icon.png"), width=96)
@@ -37,6 +58,8 @@ def hero() -> None:
                     "worked examples]")
         links = sorted((p for p in existing_pages() if p.main), key=lambda p: not p.tool)
         with st.container(horizontal=True, gap="small"):
+            if st.button("Take the tour", key="home_tour", icon=":material/tour:", type="primary"):
+                tour()
             for p in links:
                 st.page_link(p.st_page())
             demo_button("home_demo", width="content")

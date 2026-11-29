@@ -20,7 +20,7 @@ from ui.charts import contour_chart, line_chart, show_chart, tornado_chart
 from ui.equations import show_equations
 from ui.format import fmt, fmt_table, unit_symbol
 from ui.inputs import FEEDS_KEY
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions, page_header,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -490,6 +490,7 @@ def actions(study: Study, results: list[tuple], tables: dict[str, pd.DataFrame],
 def cards(results: list[tuple]) -> None:
     """3 to 5 result cards; the count of points without result turns amber above 0."""
     kpi_row([Kpi(n, v, u, color="warning" if n == GAPS and v else "") for n, v, u in results])
+    example_badge(key("example"), CHECK_IDS)
 
 
 GAPS = "Points without result"

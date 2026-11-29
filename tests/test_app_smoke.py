@@ -1,15 +1,41 @@
-"""Every page runs without an exception (streamlit.testing AppTest)."""
+"""Every page runs without an exception (streamlit.testing AppTest): on its own, inside the app,
+with its book example loaded (every tool of a page with several), and with the demo project."""
 
 from pathlib import Path
 
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from ui.registry import existing_pages
+from ui.registry import existing_pages, tools
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE_FILES = sorted((ROOT / "app_pages").glob("*.py"))
 TIMEOUT = 60
+# Pages with several tools: page file name -> (key of the tool control, its values).
+TOOLS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "dewatering": ("tool", ("thickener", "filter")),
+    "flotation": ("tool", ("batch", "bank")),
+    "froth": ("tool", ("rise", "capture", "froth")),
+    "grinding": ("tool", ("power", "product", "bond")),
+    "hydrocyclone": ("mode", ("plitt", "simple")),
+    "liberation": ("tool", ("spectrum", "andrews_mika")),
+    "magnetic": ("tool", ("force", "circuit", "drum", "whims")),
+    "mass_balance": ("mode", ("flows", "node", "cyclone")),
+    "sensitivity": ("mode", ("sweep", "map", "tornado", "goal")),
+}
+
+
+def example_cases() -> list[tuple[str, str | None]]:
+    """(page file name, tool) for every tool page and each of its tools; tool pages have a Load
+    book example button."""
+    return [(p.path.stem, tool) for p in tools() for tool in TOOLS.get(p.path.stem, ("", (None,)))[1]]
+
+
+def press_example(at: AppTest, stem: str) -> None:
+    """Press the page's example button (the Load demo survey button where the tool has that one)."""
+    buttons = [b for b in at.button if b.key in (f"{stem}_example", f"{stem}_demo")]
+    assert buttons, f"{stem}: no Load book example button"
+    buttons[0].click().run()
 
 
 def test_app_runs() -> None:
@@ -34,6 +60,47 @@ def test_page_runs_inside_the_app(page) -> None:
     at.switch_page(page.file).run()
     assert not at.exception
     assert at.title[0].value == page.title
+
+
+@pytest.mark.parametrize(("stem", "tool"), example_cases(), ids=lambda v: str(v))
+def test_page_runs_with_its_book_example(stem: str, tool: str | None) -> None:
+    # The session state the button sets is written by its callback; the tool is chosen before
+    # and after, as one example button may load the example of another tool of the page.
+    at = AppTest.from_file(str(ROOT / "app_pages" / f"{stem}.py"), default_timeout=TIMEOUT)
+    control = f"{stem}_{TOOLS[stem][0]}" if tool else ""
+    if tool:
+        at.session_state[control] = tool
+    at.run()
+    press_example(at, stem)
+    if tool:
+        at.session_state[control] = tool
+        at.run()
+    run = [b for b in at.button if b.key == f"{stem}_run"]
+    if run:  # slow work waits for its Run button
+        run[0].click().run()
+    assert not at.exception
+    assert not at.error, [e.value for e in at.error]
+    assert at.metric, "no result cards"
+
+
+def test_book_checks_page_runs_all_checks() -> None:
+    at = AppTest.from_file(str(ROOT / "app_pages" / "book_checks.py"), default_timeout=TIMEOUT).run()
+    at.button(key="book_checks_run").click().run()
+    assert not at.exception and not at.error
+    assert [m.label for m in at.metric] == ["Book checks", "Pass", "Differs explained", "Reference", "Fail"]
+    assert at.metric[4].value == "0"
+
+
+@pytest.mark.parametrize("page", existing_pages(), ids=lambda p: p.title)
+def test_demo_project_and_reset_from_every_page(page) -> None:
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=TIMEOUT).run()
+    at.switch_page(page.file).run()
+    at.button(key="project_demo").click().run()
+    assert not at.exception
+    assert at.session_state["project_name"] == "BeneSim demo project"
+    assert at.title[0].value == ("BeneSim" if page.default else page.title)
+    at.button(key="app_reset_all").click().run()
+    assert at.button(key="app_reset_yes").label == "Reset all"
 
 
 def test_every_page_file_is_registered() -> None:

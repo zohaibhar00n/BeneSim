@@ -791,3 +791,56 @@ written down so you can change it.
      flowsheet or template) starts with the sent gamma; the banks of a loaded flowsheet keep their own values.
 229. **P21 - Flotation model notes.** The note "King's froth model (Sec. 9.7) is not built" on the Flotation page
      now says that the Bubbles and froth page computes gamma and can send it.
+
+## P22 - book checks page, design review and demo readiness (unattended choices)
+
+230. **Book checks page: Run first.** The prompt's "Run all checks" button runs checks.run_all() inside st.status;
+     until it is pressed the page shows an empty state. The results stay for the session (they are not saved in a
+     project file). The cards count all checks; the table follows the filters. "Difference" is BeneSim against
+     the book value, or against the expected value where the book prints none. The tabs are Table and Charts (the
+     page has no equations or model notes), and Add to report takes every check into the report.
+231. **Tool of a check.** Each page in ui/registry.py now lists the IDs of its book checks (PageInfo.checks); the
+     Tool column is the first page that lists a check. EX-10.2 shows as Hydrocyclone (the Mass balance page shows
+     it too). SENS-1 (P17) is registered as well, so there are 40 checks: 14 Pass, 7 Differs explained, 19
+     Reference, 0 Fail. No check of the prompt is missing; EX-6.1 is not expected, as E1 was not built.
+232. **Equations from docstrings.** Home counts the King equation numbers cited in the docstrings of models/ (154);
+     before P22 it counted every citation in the files (157), including comments and check notes.
+233. **Book badge after the example.** No page showed it (book_badge was never called). ui/layout.example_badge now
+     shows it under the cards while every value that Load book example set is unchanged, for the check of that
+     example: Settling EX-4.1b (BeneSim's default Karamanev form, so amber "differs by 11.8 %"), Hydrocyclone
+     EX-10.2, Crushers RG-5.1 (jaw) or RG-5.2 (cone), each template its own check, Mass balance MB-1 and MB-2;
+     none for the cyclone survey (CAL-1 is a noise-free survey, the demo survey is not), WHIMS, batch flotation
+     and the simple cyclone mode. A check without a book value shows the blue "Reference value" badge.
+234. **Flowsheet what-if on a button.** The prompt asks for slow what-if charts on a button: the what-if feed rates
+     (five more solutions of the circuit, 1.5-2 s) now run on "Run what-if" on the Overview tab, so the page opens
+     in under 2 s. tests/test_flowsheet_page.py now presses that button before it checks the report's what-if
+     charts; its expected values are unchanged.
+235. **Goal-seek target without limits.** "Target value" in the Sensitivity studio keeps no fixed min and max,
+     because it takes any result of any target (kWh/t, %, t/h, um).
+236. **Tour.** The tool page of the tour is the Hydrocyclone (the demo's first tool).
+237. **Corrections wording.** The prompt gives no equation number for the cone-crusher condition, so the Help line
+     names it "Cone crusher".
+238. **Not seen on a screen.** The look at 1366 x 768, at 125 % zoom and in dark mode, overlapping chart labels and
+     the Wi-Fi-off test need a browser and a person; docs/DEMO.md puts them in the rehearsal.
+239. **Cached CSV.** The models stay free of Streamlit: the pages wrap the book-table readers with st.cache_data.
+
+## Open questions for you (all prompts, as of P22)
+Please answer or confirm these; the item numbers above give the details.
+1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).
+2. Copy the two cover logos to `assets/uet_logo.png` and `assets/dept_logo.png` (P12; two files with other names are
+   in assets/).
+3. Flow regime: Rep above 1,000 is called "Newton"; please give King's boundary (item 29).
+4. The feed editor adds a top mesh at 100 % passing (item 16); the T-2.1 page number is missing (item 22).
+5. The input ranges of the screen page (items 40-52) and of the library units and the Sensitivity studio
+   (items 185-187).
+6. The full values of the partition-curve constants (ln 2, 1.5725, 2 ln 3) instead of the book's rounded ones
+   (item 53) and ln 2 in King Table 7.1 forms 5 and 6 (item 106); the names of the nine curve forms (item 107).
+7. Assumed data: the Example 10.2 ore density 3,500 kg/m³, the jaw-crusher feed (item 67), the mill speed and slurry
+   of T-10.3, the grinding circuit's fresh feed (P08), the illustrative flotation rate constants (P10), the
+   liberation densities (item 200), the drum-capacity inputs and drum feed (items 212-213), dp,max 200 µm (item 225).
+8. The ball-mill product model is unconfirmed: King's pages 202-252 are missing from our PDF (P07).
+9. Coal refuse 2 against King Fig. 6.5 (P11); 39.29° against the prompt's 39.28° at 30 rev/min (item 207).
+10. Please try the drag-and-drop Canvas of the flowsheet builder once in a browser (item 164).
+11. Please look at every page at 1366 x 768, at 125 % zoom and in dark mode, and run the demo once with Wi-Fi off
+    (item 238, docs/DEMO.md).
+12. Please confirm "Run what-if" on the Flowsheet studio (item 234) and the badge choice of item 233.

@@ -20,8 +20,8 @@ from ui.equations import show_equations, values_table
 from ui.flowsheet_builder import example_feed
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import stored_streams
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header, result_tabs, section,
-                       settings_panel, show_error, status_footer)
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
+                       result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
 PAGE = "magnetic"
@@ -253,6 +253,7 @@ def force_results() -> None:
              Kpi("Magnetic volume Vm", f.vm, "m3", help="0.5 vp κ/(1 + κN) (King Eq. 8.26)."),
              Kpi("Force density fm", f.fm, "N/m3", help="μ0 |∇H²| (King Eq. 8.28)."),
              Kpi("Force F", f.force, "N", help="Vm fm (King Eq. 8.27).")])
+    example_badge(key("example"), CHECKS["force"])
     show_tool("force", force_inputs(), force_rows(f), {"Force against distance": table}, force_equations(f),
               lambda: force_charts(table, f), start, "Magnetic force near a saturated wire")
 
@@ -335,6 +336,7 @@ def circuit_results() -> None:
              Kpi("Ampere-turns", c.ampere_turns, "A", help="Φ × Σ l/(a μ0 μr) (King Eq. 8.31-8.33)."),
              Kpi("Coil current", c.current, "A", help="Ampere-turns/turns (King Eq. 8.34)."),
              Kpi("Share of the air gap", fmt_pct(gap_share), help="Ampere-turns the gap needs, of the total.")])
+    example_badge(key("example"), CHECKS["circuit"])
     steps = [{"label": "Flux (King Eq. 8.30)", "latex": TEX["flux"], "values": {"Φ": (c.flux, "Wb")}},
              {"label": "Ampere-turns and current (King Eq. 8.31-8.34)", "latex": TEX["ampere_turns"],
               "values": {"NI": (c.ampere_turns, "A"), "I": (c.current, "A")}}]
@@ -520,6 +522,7 @@ def drum_results() -> None:
              Kpi("Product of the particle", PRODUCT_TITLES[p.product], help="Magnetics, middlings or tailing."),
              Kpi("Magnetics of the feed", fmt_pct(results["yield_pct"]["magnetics"] / 100.0),
                  help="Share of the feed solids that goes to the magnetics.")])
+    example_badge(key("example"), CHECKS["drum"])
 
     def charts() -> list[dict]:
         """Both drum charts; their tables join the Table tab."""

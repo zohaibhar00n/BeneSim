@@ -12,7 +12,7 @@ from models.settling import (DRAG_MODELS, G, SIZE_METHODS, Result, drag_coeffici
 from ui.charts import SIZE_TITLE, bar_chart, line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -340,6 +340,7 @@ def cards(inp: Inputs, r: Result) -> None:
              Kpi("Reynolds number", r["Rep"], help="Particle Reynolds number Rep = dp·vT·ρf/μ."),
              Kpi("Drag coefficient", r["CD"], help="CD = dp*/VT*² at terminal velocity."),
              Kpi("Flow regime", flow_regime(r["Rep"]), help=REGIME_HELP)])
+    example_badge(key("example"), ["EX-4.1b"])
 
 
 def messages(inp: Inputs, r: Result) -> None:

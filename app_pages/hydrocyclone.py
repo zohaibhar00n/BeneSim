@@ -17,7 +17,7 @@ from ui.diagrams import cyclone_drawing
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import book_feeds, feed_editor, feed_example_values
-from ui.layout import (Kpi, check_panel, empty_state, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -439,6 +439,7 @@ def cards(streams: dict[str, Stream], r: dict[str, Any]) -> None:
         Kpi("Overflow solids", fmt_pct(streams["Overflow"].percent_solids / 100.0),
             help="Solids by mass in the overflow."),
     ])
+    example_badge(key("example"), ["EX-10.2"])
 
 
 def show_tables(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any],

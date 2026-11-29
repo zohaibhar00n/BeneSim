@@ -18,7 +18,7 @@ from models.dewatering import (DATA_SETS, EXAMPLE_6_2, T_M2_DAY, FilterFit, Oper
 from ui.charts import line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_sci, fmt_table, unit_symbol
-from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
+from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -63,7 +63,8 @@ EXAMPLE: dict[str, Any] = {
     "dp": EXAMPLE_6_2["dp_pa"] / 1000.0, "drum_d": 2.0, "drum_l": 3.0, "angle": 120.0, "speed": 1.0,
     "drum_dp": 60.0,
 }
-EXAMPLE_TEST = load_example_6_2().rename(columns={"time_s": TIME, "volume_m3": VOLUME})
+EXAMPLE_TEST = st.cache_data(load_example_6_2, show_spinner=False)().rename(
+    columns={"time_s": TIME, "volume_m3": VOLUME})
 
 TEX = {
     "rz": r"V = v_{TF}\,(1 - r_F C)^n",
@@ -387,6 +388,7 @@ def thickener_cards(inp: ThickenerInputs, r: Thickener) -> None:
              *middle,
              Kpi("Critical concentration CM", p.cm, "kg/m3", help="Where the operating line touches the flux curve."),
              Kpi("Underflow flux q", fmt_sci(p.q, "m/s"), help="Volume flux of the underflow, −ψ′(CM).")])
+    example_badge(key("example"), CHECK_IDS["thickener"])
 
 
 def thickener_results(s: dict[str, Any]) -> None:
@@ -570,6 +572,7 @@ def filter_results(table: pd.DataFrame) -> None:
              Kpi("Medium resistance Rm", fmt_sci(fit.rm, "1/m"), help="Resistance of the filter cloth."),
              Kpi("Drum filtrate", drum.filtrate_m3_h, "m3/h",
                  help=f"Dry cake {fmt(drum.cake_kg_h, 'kg/h')} from the rotary drum.")])
+    example_badge(key("example"), CHECK_IDS["filter"], ignore=[key("tool")])
     tabs = result_tabs()
     with tabs.charts:
         charts = [test_chart(inp, fit), speed_chart(inp, speeds, drum.filtrate_m3_h)]
