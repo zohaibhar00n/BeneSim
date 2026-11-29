@@ -349,6 +349,7 @@ UNIT_FEEDS: dict[str, Callable[[], tuple[str, Stream]]] = {
     "dense_medium": lambda: ("King Table 10.6 coal", coal_feed()),
     "flotation_bank": lambda: ("Prompt 10 flotation feed", flotation_feed(100.0, 30.0)),
     "magnetic_drum": lambda: ("magnetite grade classes", magnetite_feed(grinding_feed())),
+    "jig": lambda: ("King Table 10.6 coal", coal_feed()),
     "thickener": lambda: ("grinding fresh feed", grinding_feed()),
     "separator_by_type": lambda: ("grinding fresh feed", grinding_feed()),
     "pass_through": lambda: ("grinding fresh feed", grinding_feed()),

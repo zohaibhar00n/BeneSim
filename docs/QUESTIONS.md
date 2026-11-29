@@ -746,3 +746,25 @@ written down so you can change it.
 216. **P19 - chart zones.** Line charts can carry shaded zones ("bands", horizontal or vertical) in the stream
      colours, 12 % opaque; the report redraws them. Magnetics are teal, middlings amber and tailing blue (first,
      second and third product).
+217. **P20 - unit file.** The prompt names models/units.py for the "jig" unit; that file holds the unit conversions,
+     so the jig unit type is in models/unit_library.py (as in P13, P17 and P19), calling jig() in models/jig.py.
+218. **P20 - "no velocity profile".** With no velocity profile the integrals are not weighted (v = 1, a batch jig);
+     this gives the prompt's Fig. 7.7 split (yield 0.1785, recoveries 0.0647 and 0.7412). The continuous jig is a
+     switch with kappa; kappa is limited to 0-1 (1 = linear profile), as the prompt gives no range.
+219. **P20 - velocity weighting.** In the continuous jig v(h) weights the scaling integrals (the flow-weighted mean
+     of C_i is Cf_i) and the split integrals; the exponent's integral of rho_bar is not weighted. This gives the
+     prompt's kappa 0.5 values (yield 0.7219, recoveries 0.9992, 0.9926, 0.8546, 0.1545).
+220. **P20 - mixed zone and integrals.** The split integrals come from the cumulative Simpson integral (the same rule
+     as scipy's cumulative_simpson, written out so that a sharp bed iterates in well under a second), read at
+     hs - delta and hs + delta by linear interpolation; the mixed zone is cut off at the bottom and the top of the
+     bed, and delta is limited to 0-0.5. The iteration stops after 20,000 passes with a warning if rho_bar has not
+     settled (none of the tests comes near).
+221. **P20 - jig unit.** Defaults are the Fig. 7.7 values (alpha 0.02, cut 0.8, no mixed zone, batch); the water
+     splits like the solids, and a feed without solids goes to the heavy product. A particle type absent from the
+     feed has no recovery (NaN on the page, 0 in the unit). The Sensitivity studio feeds the jig the King Table
+     10.6 coal (its 10 density fractions are the components).
+222. **P20 - page.** The fractions in the components table are by volume or by mass (switch); BeneSim scales them to
+     add up to 1 and says so. The profile chart has h on the x axis with the heavy product, mixed zone and light
+     product shaded; a second chart shows the mean density of the bed. The cards are the light and heavy yields
+     (by mass), the lightest component to the light product and the heaviest to the heavy product. RG-13.1 has no
+     book value (the prompt gives the Fig. 7.7 values), so it shows as a reference value.

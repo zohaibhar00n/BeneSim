@@ -26,6 +26,7 @@ from models.dense_medium import composite_washability, load_table_10_6, separate
 from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_example_6_2, max_feed_flux
 from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
+from models.jig import FIG_7_7, binary_profile
 from models.liberation import EXAMPLE_3_2, load_table_3_1, mean_from_classes, progeny
 from models.magnetic import (DRUM_REFERENCE, EXAMPLE_8_1, EXAMPLE_8_2, drum_particle, example_8_2_parts,
                              magnetic_circuit, wire_force)
@@ -177,6 +178,26 @@ register(Check(
          "b = (1 - g1)*gam (as_in_example) are used here; BeneSim's default a = chi1*gam, b = (1 - chi1)*gam "
          "keeps the mean progeny grade equal to the parent grade (the same when g1 = 0.5).",
     compute=_example_3_2_upper_grade,
+))
+
+
+# Jig stratification, King Sec. 7.3 (Prompt 20).
+
+
+def _fig_7_7_top() -> float:
+    """Volume fraction of the heavy component at the top of the two-component bed of King
+    Fig. 7.7 (Eq. 7.32-7.34)."""
+    e = FIG_7_7
+    return binary_profile(1.0, e["alpha"], *e["densities"], e["cf"][0])
+
+
+register(Check(
+    id="RG-13.1", title="Jig: two-component stratification", source="Prompt 20, King Fig. 7.7, Eq. 7.32-7.34",
+    page="", quantity="Volume fraction C1 of the heavy component at the top of the bed (h = 1)", unit="-",
+    book_value=None, expected=0.0805, tolerance=0.005,
+    note="King Fig. 7.7 values: 3300 and 2670 kg/m3, heavy Cf 0.8, alpha 0.02 m3/kg; a = 12.6 and R = 25948, "
+         "so C1(0) = 0.99996 and C1(0.5) = 0.9794. The many-component iteration gives the same profile.",
+    compute=_fig_7_7_top,
 ))
 
 

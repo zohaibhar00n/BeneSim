@@ -3,7 +3,8 @@
 Each entry gives the type name, its product ports, its parameters (name, unit, default,
 min, max and help text) and the function f(feed, **params) -> products (plus a dict of
 results) that models/flowsheet.py runs. The library only wraps models that already
-exist; Prompts 19 to 21 add their units here (Prompt 19: the magnetic drum).
+exist; Prompts 19 to 21 add their units here (Prompt 19: the magnetic drum; Prompt 20:
+the jig).
 
 (models/units.py holds the metric and imperial unit conversions of Prompt 4, which
 models/sizes.py imports, so the library lives in this file.)
@@ -21,6 +22,7 @@ from models.cyclone import CURVES, cyclone_plitt, cyclone_simple
 from models.dense_medium import FORMS, partition, short_circuit
 from models.flotation import RESIDENCE_MODES, Mineral, flotation_cell
 from models.flowsheet import identity, splitter, sump
+from models.jig import FIG_7_7, jig
 from models.magnetic import DRUM_REFERENCE, magnetic_drum
 from models.mill import FIG_10_12, ball_mill
 from models.screen import screen_karra
@@ -310,6 +312,20 @@ _UNITS: tuple[UnitType, ...] = (
         magnetic_drum, "King Sec. 8.3, Eq. 8.42-8.47",
         "Types with props 'chi' use κ = density × chi; grade-class types use the mineral κ; others are "
         "non-magnetic. Defaults: the drum reference case of Prompt 19."),
+    UnitType("jig", "Jig", ("light", "heavy"), (
+        _p("alpha", "Stratification constant α", "m3/kg", FIG_7_7["alpha"], 0.0001, 1.0,
+           "About 0.001 for a poor and 0.5 for a very sharp stratification."),
+        _p("cut_height", "Cut height hs", "-", FIG_7_7["cut_height"], 0.0, 1.0,
+           "Relative height of the splitter (0 = bottom, 1 = top); the bed above goes to the light product."),
+        _p("delta", "Half-width of the mixed zone δ", "-", FIG_7_7["delta"], 0.0, 0.5,
+           "Half of the mixed zone around the cut goes to each product."),
+        _p("continuous", "Continuous jig (velocity profile)", "-", False, 0, 1,
+           "Weight the bed by the flow velocity v(h) = κh + (1 − κ)h².", "bool"),
+        _p("kappa", "Velocity profile constant κ", "-", 0.5, 0.0, 1.0,
+           "Shape of the velocity profile of a continuous jig (1 = linear).")),
+        jig, "King Sec. 7.3, Eq. 7.24-7.27, 7.41-7.51",
+        "Each particle type is a density component, Cf from its volume in the whole feed. The model is for "
+        "one particle size: size effects are not modelled. Defaults: King Fig. 7.7."),
     UnitType("thickener", "Thickener", ("underflow", "overflow"), (
         _p("underflow_solids_pct", "Underflow solids", "%", 50.0, 1.0, 99.0,
            "All the solids leave in the underflow at this solids content."),),

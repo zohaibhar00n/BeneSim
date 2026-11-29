@@ -22,8 +22,9 @@
 | P17 | done | 2026-11-28 | 884 passed | Sensitivity studio: models/sensitivity.py (one-way sweep, two-way grid, tornado sorted by swing, goal seek with brentq; a run that raises ValueError is "no result": NaN, a gap and a note), models/sensitivity_targets.py (registry of 30 targets: 13 tool models with their book examples, every unit of the unit library with a chosen feed, every template; any builder or project flowsheet), contour and tornado charts (ui/charts.py, redrawn in reports/figures.py), Sensitivity studio page (Plant, tune) with One-way sweep, Two-way map (progress and time left), Tornado and Goal seek, check SENS-1; Gate C (docs/GATE_C.md) |
 | P18 | done | 2026-11-29 | 928 passed | Liberation: models/liberation.py (beta liberation distribution Eq. 3.1-3.11 with 12 grade classes, mean grade from the class midpoints Eq. 3.12 and by Simpson's rule Eq. 3.13; Andrews-Mika boundaries Eq. 3.32-3.36 and progeny grade distribution Eq. 3.37-3.41 in the default and the Example 3.2 a, b form; grade-class particle types and liberated feed), King Table 3.1 data, Liberation page (Particles, grain) with Liberation spectrum and Andrews-Mika diagram, Use as feed and the Liberated feed choice of the flowsheet builder, checks EX-3.1 and EX-3.2 |
 | P19 | done | 2026-11-29 | 958 passed | Magnetic separation: models/magnetic.py (κ = ρχ Eq. 8.25, magnetic volume Eq. 8.26 and the composite rule Eq. 8.29, F = Vm fm Eq. 8.27-8.28, field near a saturated wire of Example 8.1, magnetic circuit Eq. 8.30-8.34, Hopstock drum Eq. 8.42-8.49 with critical speed, detachment angle and the magnetics/middlings/tailing rule, WHIMS of Dobby and Finch Eq. 8.51-8.53, particle types by chi or grade), magnetic drum unit in the unit library and the Sensitivity studio, shaded chart zones, Magnetic separation page (Separation, join) with Force on a particle, Magnetic circuit, Drum separator and WHIMS, checks EX-8.1, EX-8.2 and RG-12.1 |
+| P20 | done | 2026-11-29 | 992 passed | Jig stratification: models/jig.py (two components Eq. 7.32-7.34, many components by iteration Eq. 7.24-7.27 and 7.41-7.42 from the perfectly stratified bed with damping 1/2 to 1e-10, continuous jig with v(h) = κh + (1 − κ)h² Eq. 7.43-7.48, split with a mixed zone Eq. 7.49-7.51, 2001 points and Simpson's rule, mass-to-volume fractions), jig unit (light, heavy) in the unit library and the Sensitivity studio, Jig stratification page (Separation, stacks) with components table, bed profile, mean density, recoveries and what-if against cut height, check RG-13.1 |
 
-Last test run (P19): `958 passed`
+Last test run (P20): `992 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -148,6 +149,11 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   rounded Vm/vp 0.02941 gives (item 207) - please confirm. The capacity inputs (1600 kg/m3, 10 mm) and the drum feed
   (Table 3.1 grades as magnetite) are assumed (items 212-213); the WHIMS takes ML as an input because the prompt
   gives no formula for ML (item 214). EX-8.1 and EX-8.2 pass; RG-12.1 is a reference value.
+- P20: the jig unit is in models/unit_library.py, not models/units.py (docs/QUESTIONS.md, item 217). "No velocity
+  profile" is read as v = 1 (a batch jig), which gives the prompt's Fig. 7.7 split (item 218); in the continuous
+  jig v(h) weights the scaling and split integrals, not the exponent (item 219) - both reproduce every number of the
+  prompt. kappa is limited to 0-1 and delta to 0-0.5 (items 218, 220). RG-13.1 is a reference value. The other
+  choices are in items 220-222.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -330,3 +336,13 @@ tab shows the detachment angle against magnetite content with φT, 90° and the 
 product split against drum speed; try 30 rev/min (39.29°, middlings). **WHIMS** gives the Dobby and Finch recovery
 (50 % at ML = M50, 61.5 % at twice M50). In the Flowsheet studio's Builder, the new unit **Magnetic drum separator**
 has the products magnetics, middlings and tailing.
+
+## P20 - how to try the Jig stratification tool
+Open **Separation > Jig stratification** and press **Load book example**: the two components of King Fig. 7.7
+(3300 and 2670 kg/m³, heavy Cf 0.8, α 0.02 m³/kg) cut at 0.8 give a light-product yield of 17.9 % by mass, 6.5 % of
+the heavy and 74.1 % of the light component to the light product. The Charts tab shows the volume fraction of each
+component against height (C1 0.99996 at the bottom, 0.0805 at the top, check RG-13.1) with the products shaded, the
+mean density, the recoveries and the what-if against cut height. Type the four components 1400, 1600, 2000 and
+2600 kg/m³ (0.4, 0.2, 0.2, 0.2) with α 0.03 and cut 0.5 (yield 40.7 %), then turn on **Continuous jig** with κ 0.5
+(72.2 %); switch **Feed fractions by** to Mass to type mass fractions instead. In the Flowsheet studio's Builder the
+new unit **Jig** has the products light and heavy.
