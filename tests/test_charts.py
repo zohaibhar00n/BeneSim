@@ -90,3 +90,15 @@ def test_tornado_bars_are_horizontal_in_stream_colours_and_redraw() -> None:
     assert data["kind"] == "hbar" and [s["color"] for s in data["series"]] == [COLORS["product1"], COLORS["product2"]]
     assert fig.data[0].orientation == "h" and fig.layout.yaxis.autorange == "reversed"
     assert chart_png(to_plain(data)).startswith(PNG_SIGNATURE)
+
+
+def test_line_chart_bands_shade_zones_in_the_app_and_the_report() -> None:
+    fig, data = line_chart([0, 1, 2], {"Angle": [-10, 20, 90]}, "Content (%)", "Angle (deg)", bands=[
+        {"name": "Tailing", "x0": 0, "x1": 1, "role": "product3"},
+        {"name": "Above", "y0": 20, "y1": 90, "role": "product1"}])
+    assert [b["axis"] for b in data["bands"]] == ["x", "y"]
+    assert data["bands"][0]["color"].startswith("rgba(") and len(fig.layout.shapes) == 2
+    assert json.loads(json.dumps(to_plain(data))) == to_plain(data)
+    assert chart_png(data)[:4] == PNG_SIGNATURE
+    with pytest.raises(ValueError, match="unknown colour role"):
+        line_chart([0, 1], {"a": [0, 1]}, "x", "y", bands=[{"name": "b", "x0": 0, "x1": 1, "role": "pink"}])

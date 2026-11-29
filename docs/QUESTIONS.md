@@ -699,3 +699,50 @@ written down so you can change it.
      as in the example; the page otherwise starts in BeneSim's default a, b form.
 203. **P18 - chart range.** The Andrews-Mika chart runs from a tenth of the smaller of dp and Dlib up to dp1, with
      gu and gl held between 0 and 1; the Table tab lists the unheld values at root-2 steps.
+
+## P19 - magnetic separation (unattended choices)
+204. **P19 - file of the drum unit.** The prompt names models/units.py; the unit library is models/unit_library.py
+     (models/units.py holds the metric and imperial conversions of Prompt 4), as in P13 and P17. The model of the
+     unit, magnetic_drum, is in models/magnetic.py; the library entry is "magnetic_drum".
+205. **P19 - kappa_p of Eq. 8.29.** The prompt writes 1 + N kappa_p without defining kappa_p; BeneSim takes the
+     volume-weighted kappa_p = sum of v_i kappa_i, which gives the prompt's Vm/vp = 0.02941 for 2 % magnetite
+     (kappa_p = 0 would give 0.03000). N is the prompt's 0.333, not 1/3.
+206. **P19 - g.** The prompt does not give g; BeneSim uses 9.81 m/s2, as models/settling.py and models/cyclone.py.
+     With it the drum reference reproduces fm 8.422e5 N/m3, the critical speed 52.80 rev/min and the angles 14.83,
+     -15.80, -11.68 and 44.18 degrees to 0.005 degrees. (9.80665 gives 39.30, 14.83 and -15.81.)
+207. **P19 - 39.28 or 39.29 degrees at 30 rev/min.** With full precision the 2 % particle at 30 rev/min leaves at
+     39.286 degrees, which the page shows as 39.29; the prompt prints 39.28. The prompt's rounded Vm/vp = 0.02941
+     gives 39.282, so the difference is rounding inside the prompt's calculation. The test checks 39.28 with the
+     prompt's 0.02941 (to 0.005 degrees) and 14.83 and -15.80 with the full-precision particle; its tolerance was
+     not widened. Please confirm 39.286 is acceptable.
+208. **P19 - gradient of H2.** The prompt gives H2 near the wire (Example 8.1); BeneSim differentiates it:
+     dH2/dr = -(4w/r)(w + H0 cos 2phi) and (1/r) dH2/dphi = -4 w H0 sin 2phi/r with w = Hs a^2/r^2; fm is mu0 times
+     the length of this gradient. At phi = 0 this is the prompt's -3.327e10 A2/m3.
+209. **P19 - Example 8.2 parts.** The air gap and the iron share the core cross-section 5 cm x 4 cm; the iron path
+     is the whole 60 cm path less the gap (0.598 m), and the gap has mu_r 1.
+210. **P19 - detachment beyond -1 and +1.** sin(phi_d) >= 1 goes to the magnetics and is drawn at 90 degrees; a
+     value below -1 is drawn at -90 degrees (the particle leaves at once) and goes to the tailing when phi_T is above
+     -90 degrees.
+211. **P19 - particle types on the drum.** A type with props "chi" (m3/kg) has kappa = 1000 x density (t/m3) x chi
+     and Vm/vp of Eq. 8.26; a type with props "grade" (Prompt 18) uses Eq. 8.29 with the grade as the volume
+     fraction of the mineral of kappa "kappa_mineral"; "chi" wins when a type has both; a type with neither is
+     non-magnetic (Vm = 0) and so leaves at phi_d <= 0, which is the tailing for phi_T above 0. The water splits
+     like the solids (each product keeps the feed % solids), as in the dense-medium unit.
+212. **P19 - drum feed and what-if.** The product split uses the King Table 3.1 grade classes as magnetite in gangue
+     (the page's mineral and gangue densities, 5180 and 2650 kg/m3) on the King Table 2.1 sizes at 100 t/h and 60 %
+     solids, or any stored feed. The Sensitivity studio's drum target uses the same grade classes on the grinding
+     fresh feed. The what-if runs from 0 to 150 rev/min (an input). The detachment chart runs from 0 to twice the
+     content that stays on the drum (at least 10 %, at most 100 %); its zones are the runs of contents that go to
+     the same product, with the edges halfway between two chart points.
+213. **P19 - capacity inputs.** Eq. 8.49 needs the bulk density and the thickness of the layer on the drum; the
+     prompt gives neither, so the page starts at 1600 kg/m3 (the screen's bulk density) and 10 mm (an assumed
+     value). The capacity is shown in kg/s and t/h per metre of drum width in the Table tab.
+214. **P19 - WHIMS.** The prompt gives RM against ML/M50 but not the formula of ML (where Dobby and Finch's beta 1.8
+     appears), so the WHIMS tool takes ML as an input in the unit of M50 and starts at ML = M50 (50 %); beta is only
+     quoted in the Model notes. The WHIMS has no book check (the prompt registers none).
+215. **P19 - force tool.** The susceptibility is typed as kappa, or as density and chi (Eq. 8.25); chi starts at
+     1.36e-3/5180 m3/kg so both give Example 8.1's force. The force chart runs from the wire surface to 5 wire radii
+     on a log axis; the second chart shows H2 around the wire (0 to 180 degrees) at the chosen distance.
+216. **P19 - chart zones.** Line charts can carry shaded zones ("bands", horizontal or vertical) in the stream
+     colours, 12 % opaque; the report redraws them. Magnetics are teal, middlings amber and tailing blue (first,
+     second and third product).

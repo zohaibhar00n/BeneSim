@@ -78,7 +78,17 @@ def _numbers(values: list[Any]) -> list[float]:
 
 
 def draw_line(ax: Axes, data: Mapping[str, Any]) -> None:
-    """Lines or markers of each series, in their stored colours and dashes."""
+    """Lines or markers of each series, in their stored colours and dashes, over the shaded
+    zones ("bands") of the chart."""
+    for band in data.get("bands", []):
+        if band["axis"] == "x":
+            ax.axvspan(band["x0"], band["x1"], color=mpl_color(band["color"]), linewidth=0, zorder=0)
+            ax.annotate(band["name"], (band["x0"], 0.99), xycoords=("data", "axes fraction"), va="top",
+                        fontsize=FONT_SIZE - 2)
+        else:
+            ax.axhspan(band["y0"], band["y1"], color=mpl_color(band["color"]), linewidth=0, zorder=0)
+            ax.annotate(band["name"], (0.01, band["y1"]), xycoords=("axes fraction", "data"), va="top",
+                        fontsize=FONT_SIZE - 2)
     for s in data["series"]:
         if s.get("mode") == "markers":
             face = "none" if s.get("symbol") == "circle-open" else mpl_color(s["color"])

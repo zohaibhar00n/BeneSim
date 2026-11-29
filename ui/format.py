@@ -15,6 +15,7 @@ _UNIT_WORDS: dict[str, str] = {
     "degC": "°C",
     "deg": "°",
     "m/s2": "m/s²",
+    "A2": "A²",
 }
 _SUPERSCRIPTS: dict[str, str] = {"2": "²", "3": "³", "6": "⁶"}
 

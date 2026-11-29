@@ -3,7 +3,7 @@
 Each entry gives the type name, its product ports, its parameters (name, unit, default,
 min, max and help text) and the function f(feed, **params) -> products (plus a dict of
 results) that models/flowsheet.py runs. The library only wraps models that already
-exist; Prompts 19 to 21 add their units here.
+exist; Prompts 19 to 21 add their units here (Prompt 19: the magnetic drum).
 
 (models/units.py holds the metric and imperial unit conversions of Prompt 4, which
 models/sizes.py imports, so the library lives in this file.)
@@ -21,6 +21,7 @@ from models.cyclone import CURVES, cyclone_plitt, cyclone_simple
 from models.dense_medium import FORMS, partition, short_circuit
 from models.flotation import RESIDENCE_MODES, Mineral, flotation_cell
 from models.flowsheet import identity, splitter, sump
+from models.magnetic import DRUM_REFERENCE, magnetic_drum
 from models.mill import FIG_10_12, ball_mill
 from models.screen import screen_karra
 from models.stream import Stream
@@ -294,6 +295,21 @@ _UNITS: tuple[UnitType, ...] = (
            "The tailing flow (King Eq. 9.122-9.124) or the feed flow.", "choice", RESIDENCE_MODES)),
         flotation_bank_unit, "King Sec. 9.8, Eq. 9.122-9.131",
         "Each particle type needs props 'rate_classes'; give each rate class its own type in circuits."),
+    UnitType("magnetic_drum", "Magnetic drum separator", ("magnetics", "middlings", "tailing"), (
+        _p("R_m", "Drum radius R", "m", DRUM_REFERENCE["R_m"], 0.05, 3.0, "Radius of the drum."),
+        _p("phi0_rad", "Pole pitch φ0", "rad", DRUM_REFERENCE["phi0_rad"], 0.01, 3.0,
+           "Angle between neighbouring magnet poles."),
+        _p("H0_A_m", "Field at the drum surface H0", "A/m", DRUM_REFERENCE["H0_A_m"], 1.0, 5.0e6,
+           "Magnetic field strength at the surface of the drum."),
+        _p("speed_rpm", "Drum speed", "rev/min", DRUM_REFERENCE["speed_rpm"], 0.0, 500.0, "Rotational speed."),
+        _p("phi_T_deg", "Tailing splitter angle φT", "deg", DRUM_REFERENCE["phi_T_deg"], -90.0, 90.0,
+           "Particles that leave the drum below this angle go to the tailing."),
+        _p("kappa_mineral", "Volume susceptibility of the magnetic mineral κ", "-",
+           DRUM_REFERENCE["kappa_mineral"], 0.0, 100.0,
+           "Used for grade-class particle types (the grade is the mineral's volume fraction).")),
+        magnetic_drum, "King Sec. 8.3, Eq. 8.42-8.47",
+        "Types with props 'chi' use κ = density × chi; grade-class types use the mineral κ; others are "
+        "non-magnetic. Defaults: the drum reference case of Prompt 19."),
     UnitType("thickener", "Thickener", ("underflow", "overflow"), (
         _p("underflow_solids_pct", "Underflow solids", "%", 50.0, 1.0, 99.0,
            "All the solids leave in the underflow at this solids content."),),

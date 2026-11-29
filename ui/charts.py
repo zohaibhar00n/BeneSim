@@ -5,7 +5,8 @@ Each chart function returns (fig, data). `data` is the plain data that was drawn
 Series specs are either a list of y values or a dict with "y" and optional "x",
 "role" (a stream colour name from ui/theme.py, e.g. "feed", "product1", "recycle"),
 "markers" (True for book or measured data), "hollow" (True for open markers, e.g. flagged
-points) and "dash".
+points) and "dash". Line charts may carry "bands": shaded zones, each a dict with "name",
+"role" and either "y0" and "y1" (a horizontal zone) or "x0" and "x1" (a vertical zone).
 """
 
 import re
@@ -82,6 +83,7 @@ SANKEY_NODE_ROLES: dict[str, str] = {"feed": "feed", "unit": "product1", "produc
 SANKEY_LINK_ROLES: dict[str, str] = {"feed": "feed", "internal": "product1", "recycle": "recycle",
                                      "product": "product3", "water": "water"}
 LINK_ALPHA = 0.45
+BAND_ALPHA = 0.12  # opacity of the shaded zones of a line chart
 
 
 def _rgba(colour: str, alpha: float) -> str:
@@ -154,6 +156,11 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
             fig.add_scatter(name=s["name"], x=s["x"], y=s["y"], mode=s["mode"],
                             line={"color": s["color"], "dash": s["dash"], "width": 2.5},
                             marker={"color": s["color"], "size": 8, "symbol": s.get("symbol", "circle")})
+    for band in data.get("bands", []):
+        shade = fig.add_vrect if band["axis"] == "x" else fig.add_hrect
+        low, high = (band["x0"], band["x1"]) if band["axis"] == "x" else (band["y0"], band["y1"])
+        shade(low, high, fillcolor=band["color"], line_width=0, layer="below", annotation_text=band["name"],
+              annotation_position="top left")
     fig.update_layout(**base_layout("x unified" if data["kind"] == "line" else "closest"))
     fig.update_layout(title_text=data["title"], showlegend=len(data["series"]) > 1)
     fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
@@ -171,13 +178,26 @@ def size_curve_chart(curves: Mapping[str, SeriesSpec], log_x: bool = True,
     return figure_from_data(data), data
 
 
+def _band(spec: Mapping[str, Any]) -> dict[str, Any]:
+    """A shaded zone of a line chart: name, axis ("x" for x0-x1, "y" for y0-y1), limits and
+    its role's colour, mostly transparent."""
+    if spec["role"] not in COLORS:
+        raise ValueError(f"Chart band '{spec['name']}' has unknown colour role '{spec['role']}'.")
+    axis = "x" if "x0" in spec else "y"
+    return {"name": spec["name"], "axis": axis, f"{axis}0": float(spec[f"{axis}0"]),
+            f"{axis}1": float(spec[f"{axis}1"]), "color": _rgba(COLORS[spec["role"]], BAND_ALPHA)}
+
+
 def line_chart(x: Sequence[float], series: Mapping[str, SeriesSpec], x_title: str, y_title: str,
-               log_x: bool = False, title: str | None = None,
-               log_y: bool = False) -> tuple[go.Figure, dict[str, Any]]:
-    """Lines (or markers) of several series against a shared x; titles carry units."""
+               log_x: bool = False, title: str | None = None, log_y: bool = False,
+               bands: Sequence[Mapping[str, Any]] = ()) -> tuple[go.Figure, dict[str, Any]]:
+    """Lines (or markers) of several series against a shared x; titles carry units. `bands`
+    shades zones (each with "name", a colour "role" and "y0", "y1" or "x0", "x1")."""
     items = [_series(name, spec, i, x) for i, (name, spec) in enumerate(series.items())]
     chart_title = title or f"{y_title.split(' (')[0]} against {x_title.split(' (')[0].lower()}"
     data = _xy_data("line", chart_title, x_title, y_title, items, log_x=log_x, log_y=log_y)
+    if bands:
+        data["bands"] = [_band(b) for b in bands]
     return figure_from_data(data), data
 
 

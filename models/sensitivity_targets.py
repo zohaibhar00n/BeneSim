@@ -30,6 +30,7 @@ from models.dewatering import (DATA_SETS, EXAMPLE_6_2, design_thickener, drum_fi
                                load_example_6_2, rate_thickener, thickener_area, thickener_diameter, underflow_solids)
 from models.flotation import flotation_bank
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
+from models.magnetic import magnetite_feed
 from models.mill import FIG_10_12, bond_duty
 from models.plant import assay_names, component_tph, plant_kpis
 from models.screen import TABLE_10_1
@@ -347,6 +348,7 @@ UNIT_FEEDS: dict[str, Callable[[], tuple[str, Stream]]] = {
     "ball_mill": lambda: ("grinding fresh feed", grinding_feed()),
     "dense_medium": lambda: ("King Table 10.6 coal", coal_feed()),
     "flotation_bank": lambda: ("Prompt 10 flotation feed", flotation_feed(100.0, 30.0)),
+    "magnetic_drum": lambda: ("magnetite grade classes", magnetite_feed(grinding_feed())),
     "thickener": lambda: ("grinding fresh feed", grinding_feed()),
     "separator_by_type": lambda: ("grinding fresh feed", grinding_feed()),
     "pass_through": lambda: ("grinding fresh feed", grinding_feed()),

@@ -21,8 +21,9 @@
 | P16 | done | 2026-11-28 | 821 passed | Project files, library and case manager: Stream.to_dict and from_dict, models/project.py (the .benesim JSON document with a warning for newer files and plain errors for broken ones, JSON-safe page settings, feed CSV import and export, minerals table data/minerals.csv), Project popover in the sidebar (ui/project.py: name, New, Open, Save, Load demo project), feed library listed by the feed editor and the builder, project flowsheets in the builder, demo project (tests/make_demo_project.py -> data/demo_project.benesim) with a Home button, Library page (Feeds, Minerals), Case manager page (ui/cases.py: case table, inputs and results side by side, overlay charts, rename, delete, Excel, Add comparison to report) |
 | P17 | done | 2026-11-28 | 884 passed | Sensitivity studio: models/sensitivity.py (one-way sweep, two-way grid, tornado sorted by swing, goal seek with brentq; a run that raises ValueError is "no result": NaN, a gap and a note), models/sensitivity_targets.py (registry of 30 targets: 13 tool models with their book examples, every unit of the unit library with a chosen feed, every template; any builder or project flowsheet), contour and tornado charts (ui/charts.py, redrawn in reports/figures.py), Sensitivity studio page (Plant, tune) with One-way sweep, Two-way map (progress and time left), Tornado and Goal seek, check SENS-1; Gate C (docs/GATE_C.md) |
 | P18 | done | 2026-11-29 | 928 passed | Liberation: models/liberation.py (beta liberation distribution Eq. 3.1-3.11 with 12 grade classes, mean grade from the class midpoints Eq. 3.12 and by Simpson's rule Eq. 3.13; Andrews-Mika boundaries Eq. 3.32-3.36 and progeny grade distribution Eq. 3.37-3.41 in the default and the Example 3.2 a, b form; grade-class particle types and liberated feed), King Table 3.1 data, Liberation page (Particles, grain) with Liberation spectrum and Andrews-Mika diagram, Use as feed and the Liberated feed choice of the flowsheet builder, checks EX-3.1 and EX-3.2 |
+| P19 | done | 2026-11-29 | 958 passed | Magnetic separation: models/magnetic.py (κ = ρχ Eq. 8.25, magnetic volume Eq. 8.26 and the composite rule Eq. 8.29, F = Vm fm Eq. 8.27-8.28, field near a saturated wire of Example 8.1, magnetic circuit Eq. 8.30-8.34, Hopstock drum Eq. 8.42-8.49 with critical speed, detachment angle and the magnetics/middlings/tailing rule, WHIMS of Dobby and Finch Eq. 8.51-8.53, particle types by chi or grade), magnetic drum unit in the unit library and the Sensitivity studio, shaded chart zones, Magnetic separation page (Separation, join) with Force on a particle, Magnetic circuit, Drum separator and WHIMS, checks EX-8.1, EX-8.2 and RG-12.1 |
 
-Last test run (P18): `928 passed`
+Last test run (P19): `958 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -141,6 +142,12 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   195). In the default a, b form the Example 3.2 parent has no valid distribution below about 10 um (gM above 1),
   so the page shows a plain error there, as the prompt asks. Please check the starting mineral and gangue
   densities (galena 7.5 and 2.65 t/m3, item 200). EX-3.1 and EX-3.2 pass. The other choices are in items 195-203.
+- P19: the unit library file is models/unit_library.py, not models/units.py (docs/QUESTIONS.md, item 204). kappa_p
+  of Eq. 8.29 is taken as the sum of v_i kappa_i, which gives the prompt's 0.02941 (item 205); g = 9.81 m/s2 (item
+  206). At 30 rev/min the full-precision angle is 39.286°, shown as 39.29°; the prompt prints 39.28°, which its own
+  rounded Vm/vp 0.02941 gives (item 207) - please confirm. The capacity inputs (1600 kg/m3, 10 mm) and the drum feed
+  (Table 3.1 grades as magnetite) are assumed (items 212-213); the WHIMS takes ML as an input because the prompt
+  gives no formula for ML (item 214). EX-8.1 and EX-8.2 pass; RG-12.1 is a reference value.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -311,3 +318,15 @@ other tools and for the new **Liberated feed** choice of the flowsheet builder's
 gl −0.140, L0 38.2 % and L1 39.7 % (check EX-3.2); the Charts tab draws the attainable region against progeny size
 and the progeny grade distribution. Turn off **a and b as in Example 3.2** for BeneSim's default form (L0 0.3896,
 L1 0.3887, mean progeny grade 0.504, the parent's grade).
+
+## P19 - how to try the Magnetic separation tool
+Open **Separation > Magnetic separation** and press **Load book example**. **Force on a particle** shows King
+Example 8.1: a 100 µm sphere (κ 1.36 × 10⁻³) 1.05 mm from the axis of a 1 mm wire gives dH²/dr −3.327 × 10¹⁰ A²/m³,
+Vm 3.559 × 10⁻¹⁶ m³, fm 41,810 N/m³ and F 1.488 × 10⁻¹¹ N (check EX-8.1). **Magnetic circuit** shows Example 8.2:
+1.2 T in a 2 mm gap needs a flux of 0.002400 Wb, 3,813 ampere-turns and 4.767 A in 800 turns (check EX-8.2).
+**Drum separator** is the Prompt 19 reference case: fm 842,200 N/m³; a particle with 2 % magnetite has a critical
+speed of 52.80 rev/min and leaves at 14.83° at 45 rev/min, so it goes to the tailing (check RG-12.1). The Charts
+tab shows the detachment angle against magnetite content with φT, 90° and the three zones shaded, and the what-if
+product split against drum speed; try 30 rev/min (39.29°, middlings). **WHIMS** gives the Dobby and Finch recovery
+(50 % at ML = M50, 61.5 % at twice M50). In the Flowsheet studio's Builder, the new unit **Magnetic drum separator**
+has the products magnetics, middlings and tailing.

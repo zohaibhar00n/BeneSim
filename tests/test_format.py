@@ -43,6 +43,7 @@ def test_unit_symbols() -> None:
     assert unit_symbol("t/m3") == "t/m³"
     assert unit_symbol("m3/h") == "m³/h"
     assert unit_symbol("degC") == "°C"
+    assert unit_symbol("A2/m3") == "A²/m³"
     assert unit_symbol("um") == f"{MICRO}m"
     assert unit_symbol("drum") == "drum"
     assert unit_symbol("g (m/s2)") == "g (m/s²)"

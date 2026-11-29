@@ -27,6 +27,8 @@ from models.dewatering import DATA_SETS, EXAMPLE_6_2, fit_filter_test, load_exam
 from models.flotation import Mineral, flotation_bank
 from models.flowsheet import fig_10_1
 from models.liberation import EXAMPLE_3_2, load_table_3_1, mean_from_classes, progeny
+from models.magnetic import (DRUM_REFERENCE, EXAMPLE_8_1, EXAMPLE_8_2, drum_particle, example_8_2_parts,
+                             magnetic_circuit, wire_force)
 from models.massbal import reconcile_flows, two_product
 from models.mill import FIG_10_12, ball_mill, bond_energy, morrell_power
 from models.screen import TABLE_10_1, screen_karra
@@ -175,6 +177,54 @@ register(Check(
          "b = (1 - g1)*gam (as_in_example) are used here; BeneSim's default a = chi1*gam, b = (1 - chi1)*gam "
          "keeps the mean progeny grade equal to the parent grade (the same when g1 = 0.5).",
     compute=_example_3_2_upper_grade,
+))
+
+
+# Magnetic separation, King Ch. 8 (Prompt 19).
+
+
+def _example_8_1_force() -> float:
+    """Force in N on the 100 um sphere of King Example 8.1 near a saturated wire (Eq. 8.26-8.28)."""
+    e = EXAMPLE_8_1
+    return wire_force(e["d_m"], e["kappa"], e["a_m"], e["Hs"], e["H0"], e["r_m"], e["phi_rad"]).force
+
+
+def _example_8_2_ampere_turns() -> float:
+    """Ampere-turns of the magnetic circuit of King Example 8.2 (Eq. 8.30-8.34)."""
+    e = EXAMPLE_8_2
+    parts = example_8_2_parts(e["gap_m"], e["width_m"], e["depth_m"], e["path_m"], e["mu_r"])
+    return magnetic_circuit(e["B_T"], e["width_m"] * e["depth_m"], parts, e["turns"]).ampere_turns
+
+
+def _drum_reference_angle() -> float:
+    """Detachment angle in degrees of a particle with 2 % magnetite by volume on the drum
+    reference case at 45 rev/min (King Eq. 8.29, 8.42 and 8.47)."""
+    return drum_particle(0.02, **{k: v for k, v in DRUM_REFERENCE.items() if k != "speed_rpm"},
+                         speed_rpm=45.0).angle_deg
+
+
+register(Check(
+    id="EX-8.1", title="Magnetic force near a saturated wire", source="King Example 8.1", page="",
+    quantity="Force on a 100 um sphere (kappa 1.36e-3) at r = 1.05 mm, phi = 0", unit="N", book_value=1.49e-11,
+    expected=1.49e-11, tolerance=0.005,
+    note="dH2/dr = -3.327e10 A2/m3, Vm = 3.559e-16 m3 and fm = 4.18e4 N/m3, so F = Vm fm = 1.49e-11 N.",
+    compute=_example_8_1_force,
+))
+register(Check(
+    id="EX-8.2", title="Ampere-turns of a magnetic circuit", source="King Example 8.2", page="",
+    quantity="Ampere-turns for 1.2 T in a 2 mm air gap (core 5 cm x 4 cm, iron path 0.598 m, mu_r 300)",
+    unit="A", book_value=3813.0, expected=3813.0, tolerance=0.005,
+    note="Flux 2.40e-3 Wb; the gap needs 1,910 and the iron 1,903 ampere-turns; 800 turns need 4.77 A.",
+    compute=_example_8_2_ampere_turns,
+))
+register(Check(
+    id="RG-12.1", title="Drum separator: detachment angle", source="Prompt 19, King Eq. 8.42-8.47", page="",
+    quantity="Detachment angle of a particle with 2 % magnetite by volume at 45 rev/min", unit="deg",
+    book_value=None, expected=14.83, tolerance=0.005,
+    note="Reference case of Prompt 19 (assumed values): R 0.3 m, phi0 0.2 rad, H0 8e4 A/m, magnetite kappa 3.0 "
+         "and 5180 kg/m3 in gangue of 2650 kg/m3; fm = 8.422e5 N/m3, Vm/vp = 0.02941 and the critical speed "
+         "52.80 rev/min. With phi_T 20 degrees the particle goes to the tailing.",
+    compute=_drum_reference_angle,
 ))
 
 
