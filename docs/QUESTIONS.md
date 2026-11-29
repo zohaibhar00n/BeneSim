@@ -768,3 +768,26 @@ written down so you can change it.
      product shaded; a second chart shows the mean density of the bed. The cards are the light and heavy yields
      (by mass), the lightest component to the light product and the heaviest to the heavy product. RG-13.1 has no
      book value (the prompt gives the Fig. 7.7 values), so it shows as a reference value.
+223. **P21 - tabs or tool control.** The prompt asks for "tabs Bubble rise | Collision and attachment | Froth"; the
+     result tabs (Charts, Table, Equations, Model notes, Book check) are fixed by the PAGE RULES, so the three tools
+     are a "Tool" control above the settings, as on the Magnetic separation page.
+224. **P21 - icon.** The prompt gives the page the icon bubble_chart, which the Flotation page already uses; both
+     keep it, as the prompt asks.
+225. **P21 - Load book example.** One press loads Example 9.1 (a clean 0.5 mm bubble), Example 9.3 and the froth
+     reference case. Example 9.2 is the same bubble with 5 particles on it: type 5 in "Particles on the bubble"; the
+     Table tab lists all four book bubbles with their book values. Example 9.3's Ub is the book's 0.016 m/s, typed in
+     the Collision tool (not taken from the Bubble rise tool). Detachment is off (ED = 0) in the example; switched on
+     it starts at dp,max = 200 um (assumed).
+226. **P21 - froth grid and streamlines.** The stream function uses 160 cells across the cell depth and as many per
+     unit of height; 41 weir streamlines (Psi from alpha to 1) are traced and integrated by Simpson's rule. The upward
+     gas velocity on a streamline is kept above 1e-9 so that the trace never divides by zero at the corners. tau' of
+     the reference froth runs from 0.1992 to 0.8921 (prompt 0.199 to 0.888, within 1 %).
+227. **P21 - the streamline chart.** The streamlines of King Fig. 9.15 are the contour lines of Psi, so the chart is
+     a contour map of Psi (every second grid point) with the weir lip marked; contour charts can now name their
+     marked point (the Sensitivity studio keeps "Base case"), also in the report.
+228. **P21 - sending gamma.** "Use this gamma in Flotation" keeps gamma in the session (ui/state.py). The Flotation
+     page takes each newly sent gamma once into its gamma input (at least 0.01, the input's lowest value) and shows
+     the last one under the input. In the flowsheet builder a flotation bank that is new (not in the loaded
+     flowsheet or template) starts with the sent gamma; the banks of a loaded flowsheet keep their own values.
+229. **P21 - Flotation model notes.** The note "King's froth model (Sec. 9.7) is not built" on the Flotation page
+     now says that the Bubbles and froth page computes gamma and can send it.

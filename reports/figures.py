@@ -172,13 +172,13 @@ def draw_drawing(ax: Axes, data: Mapping[str, Any]) -> None:
 
 def draw_contour(ax: Axes, data: Mapping[str, Any]) -> None:
     """A filled contour map of z (None = no result, left blank) in the stored colour scale, with the
-    base case marked."""
+    marked point (the base case unless the data names it)."""
     z = [_numbers(row) for row in data["z"]]
     colours = LinearSegmentedColormap.from_list("benesim", [(float(p), c) for p, c in data["scale"]])
     filled = ax.contourf(_numbers(data["x"]), _numbers(data["y"]), z, levels=CONTOUR_LEVELS, cmap=colours)
     ax.figure.colorbar(filled, ax=ax, label=plain_text(data.get("z_title", "")))
     ax.plot([data["base"][0]], [data["base"][1]], "x", color=mpl_color(data["base_color"]), markersize=8,
-            label="Base case")
+            label=data.get("marker", "Base case"))
     _axes_titles(ax, data)
     ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.02), frameon=False, fontsize=FONT_SIZE - 1)
 

@@ -14,7 +14,7 @@ from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.layout import (Kpi, check_panel, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
-from ui.state import page_key
+from ui.state import page_key, sent_froth_gamma
 
 PAGE = "flotation"
 TITLE = "Flotation"
@@ -23,6 +23,7 @@ KING_REF = "King Sec. 9.8, Eq. 9.113-9.131"
 TOOLS = {"batch": "Batch test", "bank": "Bank of cells"}
 CHECK_IDS = {"batch": [], "bank": ["RG-9.1"]}
 RESIDENCE = {"tailing": "Tailing flow", "feed": "Feed flow"}
+GAMMA_LOW = 0.01  # smallest froth transmission of the input
 WHAT_IF_CELLS = np.arange(1, 13)
 CHART_SIZES = np.geomspace(1.0, 200.0, 241)  # um, the axis of the size-factor chart
 TABLES = ("batch", "minerals")  # the two data editors
@@ -62,7 +63,8 @@ NOTES = """
   The fractions of one mineral add to 1.
 - **Perfectly mixed cell (Eq. 9.125 with K = k):** for each mineral and rate class,
   tailing = feed/(1 + γkτ) and concentrate = feed − tailing. γ is the froth transmission
-  (1 by default); King's froth model (Sec. 9.7) is not built.
+  (1 by default). The Bubbles and froth page computes γ from King's froth model (Sec. 9.7) and
+  can send it here.
 - **Residence time (Eq. 9.122-9.124):** τ = V/Q_T, V the effective pulp volume of the cell
   and Q_T the tailing pulp flow (m³/min). Q_T depends on τ, so BeneSim iterates from the
   feed flow until Q_T changes by less than 1e-12. The residence time can also be taken from
@@ -103,6 +105,17 @@ def start_session() -> None:
     st.session_state.setdefault(key("version"), 0)
     st.session_state.setdefault(key("batch_saved"), EXAMPLE_BATCH)
     st.session_state.setdefault(key("minerals_saved"), EXAMPLE_MINERALS)
+    take_froth_gamma()
+
+
+def take_froth_gamma() -> None:
+    """Put a froth transmission newly sent by the Bubbles and froth page into the γ input."""
+    sent = sent_froth_gamma()
+    if sent and sent["version"] != st.session_state.get(key("froth_version")):
+        st.session_state[key("gamma")] = min(max(sent["gamma"], GAMMA_LOW), 1.0)
+        st.session_state[key("froth_version")] = sent["version"]
+        st.toast(f"Froth transmission γ {fmt(sent['gamma'])} from the Bubbles and froth page.",
+                 icon=":material/bubble_chart:")
 
 
 def keep_tables() -> None:
@@ -292,9 +305,10 @@ def bank_settings() -> tuple[pd.DataFrame, dict[str, Any]]:
     with section("Operating conditions", ":material/settings:"):
         st.number_input("Concentrate solids (%)", 1.0, 90.0, step=1.0, format="%.1f", key=key("conc_solids"),
                         help="Solids in the concentrate, % by mass (King Eq. 9.129-9.131).")
-        st.number_input("Froth transmission γ (-)", 0.01, 1.0, step=0.05, format="%.2f", key=key("gamma"),
+        st.number_input("Froth transmission γ (-)", GAMMA_LOW, 1.0, step=0.05, format="%.4g", key=key("gamma"),
                         help="Share of the floated particles that the froth carries to the concentrate; "
-                             "1 by default.")
+                             "1 by default, or sent by the Bubbles and froth page.")
+        froth_caption()
     with section("Model", ":material/tune:"):
         st.selectbox("Residence time from the", list(RESIDENCE), format_func=RESIDENCE.get, key=key("residence"),
                      help="τ = V/Q from the tailing pulp flow (King Eq. 9.122-9.124) or from the feed flow.")
@@ -303,6 +317,13 @@ def bank_settings() -> tuple[pd.DataFrame, dict[str, Any]]:
         st.number_input(unit_symbol("Largest floatable size dp,max (um)"), 1.0, 5000.0, step=1.0, format="%.1f",
                         key=key("dpmax"), help="Φ = 0 above this size; for the chart only (King Eq. 9.128).")
     return table, {name: st.session_state[key(name)] for name in EXAMPLE}
+
+
+def froth_caption() -> None:
+    """Say which froth transmission the Bubbles and froth page sent last."""
+    sent = sent_froth_gamma()
+    if sent:
+        st.caption(f"Last γ from the Bubbles and froth page: {fmt(sent['gamma'])} ({sent['source']}).")
 
 
 def read_bank(table: pd.DataFrame, s: dict[str, Any]) -> BankInputs:

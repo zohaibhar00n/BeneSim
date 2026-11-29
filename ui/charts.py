@@ -21,6 +21,7 @@ from ui.theme import COLORS, CONTOUR_SCALE, FONT_SIZES, SERIES_ORDER
 
 SIZE_TITLE = "Particle size (um)"
 HOLLOW = "circle-open"  # marker symbol of flagged points
+BASE_MARKER = "Base case"  # name of the marked point of a contour map
 
 PLOT_CONFIG: dict[str, Any] = {
     "displaylogo": False,
@@ -252,7 +253,7 @@ def contour_figure(data: Mapping[str, Any]) -> go.Figure:
         colorbar={"title": {"text": data["z_title"], "side": "right"}}, name=data["z_title"],
         hovertemplate=f"{data['x_title']}: %{{x:,.4r}}<br>{data['y_title']}: %{{y:,.4r}}<br>"
                       f"{data['z_title']}: %{{z:,.4r}}<extra></extra>"))
-    fig.add_scatter(x=[data["base"][0]], y=[data["base"][1]], mode="markers", name="Base case",
+    fig.add_scatter(x=[data["base"][0]], y=[data["base"][1]], mode="markers", name=data.get("marker", BASE_MARKER),
                     marker={"color": data["base_color"], "size": 11, "symbol": "x",
                             "line": {"color": COLORS["surface"], "width": 1}})
     fig.update_layout(**base_layout(hovermode="closest"))
@@ -264,13 +265,14 @@ def contour_figure(data: Mapping[str, Any]) -> go.Figure:
 
 def contour_chart(x: Sequence[float], y: Sequence[float], z: Sequence[Sequence[float]], base: Sequence[float],
                   x_title: str, y_title: str, z_title: str, title: str, log_x: bool = False,
-                  log_y: bool = False) -> tuple[go.Figure, dict[str, Any]]:
-    """A contour map of z[j][i] at x[i] and y[j] (NaN leaves a gap) with the base case (x, y)
-    marked; one-hue scale of ui/theme.py, titles with units."""
+                  log_y: bool = False, marker: str = BASE_MARKER) -> tuple[go.Figure, dict[str, Any]]:
+    """A contour map of z[j][i] at x[i] and y[j] (NaN leaves a gap) with the point `base` (x, y)
+    marked and named `marker` (the base case by default); one-hue scale of ui/theme.py, titles
+    with units."""
     data = {"kind": "contour", "title": title, "x_title": unit_symbol(x_title), "y_title": unit_symbol(y_title),
             "z_title": unit_symbol(z_title), "x": _plain(x), "y": _plain(y), "z": _cells(z),
             "base": _plain(base), "log_x": log_x, "log_y": log_y, "scale": [list(step) for step in CONTOUR_SCALE],
-            "base_color": COLORS["extra"]}
+            "base_color": COLORS["extra"], "marker": marker}
     return contour_figure(data), data
 
 

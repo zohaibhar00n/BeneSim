@@ -51,3 +51,22 @@ def to_plain(obj: Any) -> Any:
     if isinstance(obj, (datetime, date)):
         return obj.isoformat()
     return str(obj)
+
+
+FROTH_GAMMA_KEY = "froth_gamma"  # the froth transmission sent by the Bubbles and froth page
+
+
+def send_froth_gamma(gamma: float, source: str) -> None:
+    """Keep the froth transmission gamma (0-1) of the Bubbles and froth page for the Flotation page
+    and new flotation banks of the flowsheet builder; `source` says how it was found."""
+    if not (math.isfinite(gamma) and 0.0 <= gamma <= 1.0):
+        raise ValueError(f"The froth transmission gamma must lie from 0 to 1; got {gamma}.")
+    sent = st.session_state.get(FROTH_GAMMA_KEY) or {}
+    st.session_state[FROTH_GAMMA_KEY] = {"gamma": float(gamma), "source": source,
+                                         "version": int(sent.get("version", 0)) + 1}
+
+
+def sent_froth_gamma() -> dict[str, Any] | None:
+    """The froth transmission last sent by the Bubbles and froth page ("gamma", "source" and
+    "version"), or None."""
+    return st.session_state.get(FROTH_GAMMA_KEY)

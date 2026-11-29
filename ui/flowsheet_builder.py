@@ -30,7 +30,7 @@ from ui.inputs import FEED_KEY, LIBERATED_FEED, book_feeds, feed_editor, stored_
 from ui.layout import (empty_state, example_button, page_actions, section, settings_panel, show_error,
                        status_footer)
 from ui.plant_results import PlantView, first_assay, show_plant_results
-from ui.state import page_key
+from ui.state import page_key, sent_froth_gamma
 
 PAGE = "flowsheet_builder"
 TITLE = "Flowsheet builder"
@@ -220,6 +220,19 @@ def unit_form(units: Sequence[dict[str, Any]]) -> None:
         params[p.name] = param_input(p, params.get(p.name, p.default), key(f"p{version}_{chosen}_{p.name}"))
 
 
+def froth_defaults(units: Sequence[dict[str, Any]], loaded: set[str]) -> None:
+    """A new flotation bank (not in the loaded flowsheet) starts with the froth transmission γ sent by
+    the Bubbles and froth page, when there is one."""
+    sent = sent_froth_gamma()
+    if not sent:
+        return
+    gamma = next(p for p in LIBRARY["flotation_bank"].params if p.name == "gamma")
+    params = st.session_state[key("params")]
+    for u in units:
+        if u["type"] == "flotation_bank" and u["name"] and u["name"] not in loaded:
+            params.setdefault(u["name"], {}).setdefault("gamma", min(max(sent["gamma"], gamma.low), gamma.high))
+
+
 def units_section(spec: Spec) -> list[dict[str, Any]]:
     """The Equipment section: the units table (name and type) and the form of one unit."""
     base = pd.DataFrame([[u["name"], LIBRARY[u["type"]].title if u["type"] in LIBRARY else None]
@@ -230,6 +243,7 @@ def units_section(spec: Spec) -> list[dict[str, Any]]:
     with section("Equipment", ":material/precision_manufacturing:"):
         rows = table_editor("units", base, columns)
         units = [{"name": r["Name"], "type": TYPE_TITLES.get(r["Type"], r["Type"])} for r in rows]
+        froth_defaults(units, {u["name"] for u in spec["units"]})
         unit_form(units)
     stored = st.session_state[key("params")]
     for u in units:
