@@ -55,7 +55,15 @@ right of the page (three dots) > Settings > Light or Dark. Light is easier to re
 equations implemented), a card for every tool, **Take the tour** (five short steps with links) and
 **Load demo project**. The sidebar on the left holds the navigation, grouped as Start, Particles,
 Classification, Comminution, Plant, Separation and Evidence, then the **Project** menu, the number of
-report items and saved cases, and **Reset all**, which clears everything after asking.
+report items and saved cases, the **Animations** switch with **Replay intro**, and **Reset all**, which
+clears everything after asking.
+
+**The starting animation.** When BeneSim opens, a short intro (about 3 seconds) covers the screen: the
+BeneSim hydrocyclone draws itself, coarse amber particles swirl down and leave through the spigot while
+fine teal ones rise out through the vortex finder, and the name and "Mineral Processing Simulation
+Suite" appear. Click anywhere (or on **Skip**, bottom right) to close it at once. It shows once per
+browser session; **Replay intro** in the sidebar shows it again, for example at the start of a demo, and
+so does **Reset all**.
 
 ---
 
@@ -84,6 +92,28 @@ Every tool page is built the same way, so once you know one page you know them a
 
 Most pages update as soon as you change an input. Slow calculations (a whole flowsheet, a two-way map,
 the report) wait for a **Run** button and show a progress box.
+
+**Animations.** The **Animations** switch at the bottom of the sidebar is on when BeneSim starts. With
+it on, a page fades in when you open it, the result cards appear one after another and lift a little
+under the mouse, the tool cards on Home lift and turn teal at the edge, a book badge pops when the
+example matches the book, buttons press in, and a small green check mark pops up after **Add to report**
+and **Save case** (next to the usual message). Seven tools also get an animated chart at the end of
+their **Charts** tab. Press **Play** (or drag the slider) to step through it; it starts paused and
+shows only results of the models:
+
+| Tool | Animated chart |
+|---|---|
+| Settling velocity | Particles of half, the same and twice the size falling in a 1 m column at their terminal velocities; the slider is the time |
+| Hydrocyclone (Plitt model) | Partition curve and product size curves for 8 spigot diameters |
+| Grinding mill, Ball-mill product | Product size curve for 8 net powers from 0.25 to 2 times the current one |
+| Flotation, bank of cells | Cumulative recovery and grade, one cell more in each frame |
+| Jig stratification | Switch on **Animate α from poor to sharp stratification**: the bed profile for 8 values of α from 0.001 to 0.5 m³/kg |
+| Dense-medium separation | The clean coal moving along the washability curve as the cut density steps from 1.30 to 1.90 t/m³ |
+| Flowsheet studio, Convergence tab | Switch on **Replay convergence** and press **Replay**: the stream labels and the circulating load pass by pass (up to 40 passes) |
+
+Turn **Animations** off for a calm screen: every page then looks exactly as without motion and the
+animated charts are hidden. BeneSim also turns all motion off by itself when your computer asks for
+less motion (Windows: Settings > Accessibility > Visual effects > Animation effects off).
 
 **Colours.** The feed is always slate grey, the first product teal, the second amber, the third blue;
 recycle streams are amber and dashed. Messages: red for an input that cannot be used, amber when a model

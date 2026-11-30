@@ -1,0 +1,84 @@
+PROMPT 24 - ANIMATIONS AND THE STARTING ANIMATION
+
+Read CLAUDE.md and docs/PROGRESS.md. Plan first and show me the plan before writing any
+file. No model, equation or expected value may change: every existing test must still
+pass with the same numbers. Animations show the real results of the models only; never
+invent data to make something move.
+
+RULES FOR EVERY ANIMATION
+- Works offline: CSS, inline SVG and Plotly only. No web fonts, CDN files, Lottie files,
+  GIFs or images from the internet, and no new Python packages.
+- Short and calm: interface effects 150-400 ms; nothing blinks or loops forever.
+- A sidebar toggle "Animations" (on by default, stored in st.session_state) turns every
+  animation off, and the CSS media query prefers-reduced-motion does the same.
+- With animations off, every page looks and works exactly as before.
+- No raw HTML or CSS outside ui/style.py and the new ui/motion.py (CLAUDE.md rule).
+- The app must stay fast: a page with animations opens within 0.3 s of the same page
+  without them.
+
+1) STARTING ANIMATION (ui/motion.py: intro())
+   Shown once per browser session, on the first page load, as a full-screen overlay
+   drawn with st.html, inline SVG and CSS keyframes only (no JavaScript needed):
+   - background: the dark sidebar colour #0B2530 with a soft radial glow in teal
+   - 0.0-1.2 s: the BeneSim hydrocyclone mark DRAWS ITSELF (SVG stroke-dasharray /
+     stroke-dashoffset animation): cylinder, then cone, then vortex finder and spigot
+   - 0.6-1.8 s: about 24 small particles (circles) swirl down the cone on spiral paths:
+     coarse amber particles leave through the spigot at the bottom, fine teal particles
+     rise and leave through the vortex finder at the top, which is what a hydrocyclone
+     really does (CSS offset-path or transform keyframes, staggered delays)
+   - 1.4-2.2 s: the word "BeneSim" fades and rises in; then the line "Mineral
+     Processing Simulation Suite"; then a thin line "Based on King (2012) - UET Lahore"
+   - 2.2-2.8 s: a teal progress line runs across under the title
+   - 2.8-3.3 s: the whole overlay fades out and stops catching clicks
+     (animation-fill-mode forwards, pointer-events none at the end)
+   - a small "Skip" text at the bottom right; clicking anywhere also skips (CSS :active
+     or a checkbox hack is fine; if that is unreliable, total length 3.3 s is enough)
+   - shown again only after "Reset all" or a new browser session; a sidebar button
+     "Replay intro" shows it again for the demo
+   - under prefers-reduced-motion or with Animations off: no overlay at all
+
+2) INTERFACE MOTION (ui/style.py and ui/motion.py)
+   - page content fades and rises 8 px when a page opens (250 ms)
+   - result cards appear one after another (staggered 60 ms) and lift slightly on hover
+   - Home hero: the logo floats very gently; tool cards lift and their border turns
+     teal on hover
+   - book badges: a short pop when a check passes
+   - buttons: a short press effect
+   - "Add to report" and "Save case": st.toast as now, plus a small check-mark animation
+   Use only stable selectors (data-testid attributes and st-key-<key> classes).
+
+3) ANIMATED ENGINEERING CHARTS (Plotly frames with a Play button and a slider; each is
+   an extra chart in the Charts tab, built in ui/charts.py, using values computed by
+   the existing models)
+   a) Settling: particles of the chosen sizes fall in a column at their computed
+      terminal velocities; the time slider shows who reaches the bottom first
+   b) Hydrocyclone: the partition curve and the two product size curves as the spigot
+      diameter steps through 8 values (each frame = one cyclone_plitt run)
+   c) Grinding mill: the product size curve getting finer as net power steps up
+   d) Flowsheet studio: "Replay convergence": the diagram's stream labels and the
+      circulating load as they change pass by pass (store the tear-stream values of each
+      pass in the solve result; up to 40 frames)
+   e) Flotation bank: cumulative recovery and grade cell by cell
+   f) Jig: the bed profile C_i(h) as alpha rises from poor to sharp stratification
+   g) Dense-medium: the yield and ash point moving along the washability curve as the
+      cut density steps from 1.30 to 1.90
+   Each animation: a title, axis titles with units, fixed axes so nothing jumps, about
+   600 ms per frame, and it starts paused.
+
+4) KPI COUNT-UP (optional): if st.metric cannot animate, leave the cards as they are.
+   Do not build a JavaScript component just for this.
+
+TESTS (tests/test_motion.py)
+- intro() returns markup with no "http" link, with the keyframes and the
+  prefers-reduced-motion rule, and returns nothing when Animations is off
+- every animated chart builder returns a figure with at least 2 frames whose data come
+  from the model functions (spot-check one frame against a direct model call)
+- AppTest: app.py and every page run with Animations on and off
+- all earlier tests still pass with the same expected values
+
+DESIGN REVIEW: open every page with animations on and off, and on a projector-like
+1366 x 768 window; tell me anything that looked worse with motion and how you fixed it.
+
+Update docs/USER_GUIDE.md (the Animations toggle and Replay intro) and docs/DEMO.md
+(start the demo with Replay intro; show one animated chart). Finish with the DONE
+checklist (commit as P24).

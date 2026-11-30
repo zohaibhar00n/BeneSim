@@ -56,3 +56,9 @@ FONT_SIZES: dict[str, int] = {
     "hero_title": 52,
     "page_title": 32,
 }
+
+
+def rgba(colour: str, alpha: float) -> str:
+    """A "#RRGGBB" colour of this module as CSS rgba() with opacity `alpha` (0-1)."""
+    red, green, blue = (int(colour[i:i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red}, {green}, {blue}, {alpha})"

@@ -26,8 +26,9 @@
 | P21 | done | 2026-11-29 | 1036 passed | Bubbles and froth: models/bubbles.py (bubble rise Eq. 9.50-9.59 with the ratio Dbe/Dbh damped by half to 1e-10, bubble load, collision Eq. 9.8, 9.14 and 9.25-9.26, sliding time Eq. 9.27-9.28, gamma-distributed induction times Eq. 9.36-9.40, attachment Eq. 9.44, detachment Eq. 9.65, rate constant Eq. 9.33-9.34), models/froth.py (stream function of the froth by finite differences Eq. 9.66-9.71, weir streamlines traced with solve_ivp Eq. 9.87-9.88, transmission and lamellar water, first terms of Eq. 9.108-9.109), Bubbles and froth page (Separation, bubble_chart) with Bubble rise, Collision and attachment and Froth, "Use this gamma in Flotation" read by the Flotation page and new flotation banks of the builder, named marker on contour charts, checks EX-9.1a, EX-9.1b, EX-9.2, EX-9.3 and RG-14.1 |
 | P22 | done | 2026-11-29 | 1110 passed | Book checks page (Evidence, verified: Run all checks in st.status, cards, filters by tool and status, table with coloured status words, the note of a chosen row, donut, Excel with the notes), check IDs per page in ui/registry.py, equations counted from docstrings, Take the tour on Home, Corrections to the printed book in Help, design review of every page (docs/DESIGN_REVIEW.md: book badge after Load book example on every tool, chart and format fixes), demo readiness (cached book checks and CSV tables, Flowsheet what-if on its own button, timings), docs/DEMO.md, open questions in docs/QUESTIONS.md |
 | P23 | done | 2026-11-30 | 1111 passed | Hand-in: docs/USER_GUIDE.md (start, page layout, every tool with an example and its number, Flowsheet studio, mass balance, projects, library, cases, sensitivity, report, book checks, troubleshooting, limits, 24 screenshots to take), docs/REPORT_NOTES.md (to rewrite in your own words; checks table written by tests/make_report_notes.py from checks.run_all()), docs/sample_report.docx (built by tests/make_sample_report.py through the app), final README.md, docs/DEPLOY.md, cover logos renamed to assets/uet_logo.png and dept_logo.png, every package pinned in requirements.txt, clean-install test (1111 passed), tag v1.0, ../BeneSim_hand_in.zip |
+| P24 | done | 2026-11-30 | 1192 passed | Animations: ui/motion.py (starting animation as one style-only st.html block: full-screen overlay in the sidebar colour with a teal glow, inline SVG hydrocyclone that draws itself, 24 particles (coarse amber out of the spigot, fine teal out of the vortex finder), title lines, progress line, fade-out at 2.8-3.3 s, Skip by a click, once per session, Replay intro; interface motion: page entrance, staggered result cards with hover lift, floating Home logo, tool-card hover, badge pop, button press, check mark after Add to report and Save case), sidebar toggle Animations (on by default) and prefers-reduced-motion switch everything off; animated Plotly charts in ui/charts.py (settling race, hydrocyclone spigots, mill power, flotation cells, jig alpha, dense-medium cut density) and the Flowsheet studio's Replay convergence (ui/diagrams.py, FlowsheetResult.pass_flows, models/plant.convergence_frames); tests/test_motion.py |
 
-Last test run (P23): `1111 passed`
+Last test run (P24): `1192 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -175,6 +176,11 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
 - P23: a second clean install failed because lxml 6.2.1 (released that day) has no Windows wheel for Python 3.14;
   requirements.txt now pins all 53 packages at the tested versions and the third clean install passed 1111 tests
   (item 247). The clean-install copy was made inside the project folder and deleted (item 242).
+- P24: animations are on by default; the sidebar switch **Animations** turns them all off, and so does the
+  computer's "less motion" setting. The motion was checked by code and AppTest only (AUTOPILOT.md rule 8): please
+  watch the intro and one animated chart once in a browser, at 1366 x 768 and 125 % zoom (docs/DESIGN_REVIEW.md,
+  Motion review; docs/QUESTIONS.md, items 248-259). The tag v1.0 and ../BeneSim_hand_in.zip were made before P24;
+  make a new zip with `git archive --format=zip -o ../BeneSim_hand_in.zip HEAD` if you want the animations in it.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -394,3 +400,12 @@ cyclone calibration, goal seek), 12 figures, the book checks and both logos. doc
 your written report, including the table of all 40 checks; after a model change, refresh it with
 `.venv/Scripts/python.exe tests/make_report_notes.py` and the sample report with
 `.venv/Scripts/python.exe tests/make_sample_report.py`. docs/DEPLOY.md gives the optional steps for a public link.
+
+## P24 - how to try the animations
+Start the app: a three-second intro shows the BeneSim hydrocyclone drawing itself while coarse amber particles leave
+through the spigot and fine teal ones through the vortex finder (click anywhere to skip). At the bottom of the
+sidebar, **Replay intro** shows it again and **Animations** turns every effect off. Open **Classification >
+Hydrocyclone**, press **Load book example** and scroll to the end of the **Charts** tab: press **Play** on
+"Partition curve and product sizes as the spigot diameter grows" (8 Plitt runs, 0.05472 to 0.1490 m). In the
+Flowsheet studio's **Convergence** tab, switch on **Replay convergence** and press **Replay** to watch the cyclone
+underflow settle at a circulating load of 238.5 % after 103 passes.

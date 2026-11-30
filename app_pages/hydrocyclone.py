@@ -12,7 +12,8 @@ from models.cyclone import (CURVES, WATER_KG_M3, actual_partition, cyclone_plitt
                             head_from_pressure)
 from models.stream import Stream
 from ui.calibration import factor_choice
-from ui.charts import line_chart, partition_chart, show_chart, size_curve_chart
+from ui import motion
+from ui.charts import cyclone_animation, line_chart, partition_chart, show_chart, size_curve_chart
 from ui.diagrams import cyclone_drawing
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
@@ -31,6 +32,7 @@ CHECK_IDS = ["EX-4.5", "EX-10.2"]
 MODES = {"plitt": "Plitt model", "simple": "Simple (given curve)"}
 HEAD_MODES = {"head": "Head (m)", "pressure": "Pressure (kPa)"}
 WHAT_IF_SPIGOTS = np.linspace(0.1, 0.98, 45)  # multiples of the vortex-finder diameter Do
+ANIMATION_FRAMES = 8  # animated chart: spigot diameters
 TYPE_ROLES = ("product1", "product3", "feed", "product2")
 STREAMS = {"Feed": "feed", "Underflow": "product1", "Overflow": "product2"}
 
@@ -309,6 +311,27 @@ def what_if_charts(inp: Inputs, r: dict[str, Any], table: pd.DataFrame) -> list[
     return charts
 
 
+def spigot_animation(inp: Inputs, spigots: pd.DataFrame) -> None:
+    """Animated chart: the partition and product size curves for 8 spigot diameters evenly spread over
+    the what-if spigots that have an answer, each frame one Plitt run (a spigot without an answer, Rf
+    outside 0 to 1, is left out)."""
+    valid = spigots.loc[spigots["d50c (um)"].notna(), "Spigot diameter Du (m)"]
+    if len(valid) < 2:
+        return
+    runs = []
+    for du in np.linspace(valid.min(), valid.max(), ANIMATION_FRAMES):
+        try:
+            runs.append((float(du), *inp.run(float(du))))
+        except ValueError:
+            continue
+    if len(runs) < 2:
+        return
+    fig, data = cyclone_animation(inp.feed, runs, STREAMS)
+    show_chart(fig, data, key=key("chart_animation"))
+    st.caption("Press Play: each frame is the Plitt model with another spigot diameter; the partition "
+               "curve is that of the first particle type at the size classes.")
+
+
 def drawing(inp: Inputs) -> dict:
     """Chart 4: the cyclone in side section, to scale."""
     fig, data = cyclone_drawing(**inp.dims)
@@ -463,7 +486,10 @@ def show_charts(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any],
         st.info("The what-if against the spigot diameter and the drawing need the cyclone's "
                 "dimensions: choose the Plitt model.", icon=":material/info:")
         return charts
-    return charts + [*what_if_charts(inp, r, spigots), drawing(inp)]
+    charts += [*what_if_charts(inp, r, spigots), drawing(inp)]
+    if motion.enabled():
+        spigot_animation(inp, spigots)
+    return charts
 
 
 def show_results(inp: Inputs) -> None:

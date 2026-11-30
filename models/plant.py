@@ -117,6 +117,27 @@ def plant_kpis(flowsheet: Flowsheet, result: FlowsheetResult, assay: str | None 
     return kpis
 
 
+def convergence_frames(result: FlowsheetResult, max_frames: int = 40) -> list[dict[str, Any]]:
+    """The passes of a solved plant for the convergence replay: up to `max_frames` evenly spaced
+    passes (the first and the last always). Each frame holds "pass" (1-based), "flows" {stream:
+    (solids t/h, water t/h, solids by mass %)} and "circulating_load_pct" {tear stream: its solids
+    / fresh feed solids x 100, as in plant_kpis}. Empty when the result holds no passes."""
+    if max_frames < 2:
+        raise ValueError(f"The replay needs at least 2 frames; got {max_frames}.")
+    total = len(result.pass_flows)
+    picks = sorted({round(k * (total - 1) / (max_frames - 1)) for k in range(max_frames)}) if total else []
+    fresh = _solids(result, result.feeds)
+    frames = []
+    for index in picks:
+        flows = result.pass_flows[index]
+        frames.append({
+            "pass": index + 1,
+            "flows": {name: (s, w, 100.0 * s / (s + w) if s + w > 0 else math.nan) for name, (s, w) in flows.items()},
+            "circulating_load_pct": {name: 100.0 * flows[name][0] / fresh if fresh > 0 else math.nan
+                                     for name in result.tears if name in flows}})
+    return frames
+
+
 def water_balance(result: FlowsheetResult) -> pd.DataFrame:
     """The water balance (t/h): one row per water in (each feed, each sump addition) and water
     out (each product), then the totals and the difference (in - out). Columns "Side" (In,

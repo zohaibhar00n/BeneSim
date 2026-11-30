@@ -851,7 +851,40 @@ written down so you can change it.
      requirements.txt now also pins the 42 packages that the direct ones need, at the versions of the tested .venv
      (lxml 6.1.3), so every new install gets the tested set.
 
-## Open questions for you (all prompts, as of P23)
+## P24 - animations and the starting animation (unattended choices)
+248. **Plan not shown.** The prompt says to show the plan before writing any file; unattended, the plan is in
+     docs/plans/P24.md and the work went on.
+249. **SVG as a data URI.** Streamlit 1.67 cleans st.html with DOMPurify's HTML profile, which drops `<svg>`. The
+     intro's SVG is therefore a base64 data URI inside the intro's CSS: still inline, offline and without JavaScript.
+     The SVG's own `xmlns="http://www.w3.org/2000/svg"` is a name, not a link, and is inside the base64 text; the
+     intro markup holds no "http".
+250. **Skip.** A click anywhere (also on "Skip") hides the overlay through CSS `:active` with a 9999 s transition delay
+     (no checkbox, as the overlay is drawn as pseudo-elements). If a browser does not keep it hidden, the intro
+     still ends by itself at 3.3 s, as the prompt allows.
+251. **Browser session.** The intro shows once per Streamlit session: reloading the browser tab starts a new
+     session and shows it again; "Reset all" and "Replay intro" also show it.
+252. **Settling race.** The prompt says "particles of the chosen sizes"; the page has one size, so the race shows
+     this particle and particles of half and twice its size (same solid, fluid and method). The column is 1 m deep,
+     a drawing choice and not a model input; the frames run until the slowest particle reaches the bottom.
+253. **Spigot range.** The 8 spigots run evenly over the what-if spigots (0.1 to 0.98 times Do) that have a Plitt
+     answer; the partition curve drawn is that of the first particle type at the size classes.
+254. **Powers, alphas and cuts.** Grinding: 8 net powers from 0.25 to 2 times the current one (the what-if range).
+     Jig: 8 values of α from 0.001 to 0.5 m³/kg, the "poor" and "very sharp" values of the α help text, spaced
+     evenly on a log scale. Dense-medium: 1.30 to 1.90 t/m³ in steps of 0.05 (13 frames, from the what-if runs).
+255. **On request.** The jig animation and the flowsheet replay sit behind a toggle, because they take up to 0.56 s
+     and 0.2 s, beyond the 0.3 s the prompt allows for opening a page.
+256. **Replay data.** FlowsheetResult.pass_flows keeps (solids, water) in t/h of every stream after each pass (the
+     tear streams included); it is only recorded and changes no result. The replay labels show solids and % solids
+     (P80 is not stored per pass). models/plant.convergence_frames picks up to 40 evenly spaced passes, the first
+     and the last always, with the circulating load defined as in plant_kpis.
+257. **Design test.** tests/test_design.py allowed `<style` only in ui/style.py; it now also allows ui/motion.py, as
+     the prompt says. No expected value changed.
+258. **KPI count-up.** st.metric cannot count up without JavaScript, so the cards stay as they are (allowed by the
+     prompt).
+259. **Not seen on a screen.** The motion, the intro at 1366 x 768 and 125 % zoom and the dark theme were checked
+     only by code and AppTest (AUTOPILOT.md rule 8); please watch them once (docs/DESIGN_REVIEW.md, Motion review).
+
+## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).
 2. The cover logos are now assets/uet_logo.png and assets/dept_logo.png (item 240): please check them on the
@@ -873,3 +906,4 @@ Please answer or confirm these; the item numbers above give the details.
 12. Please confirm "Run what-if" on the Flowsheet studio (item 234) and the badge choice of item 233.
 13. Take the screenshots listed at the end of docs/USER_GUIDE.md (item 245).
 14. Rewrite docs/REPORT_NOTES.md in your own words before you use it in the CEP report.
+15. Watch the starting animation and the animated charts once in a browser (item 259).

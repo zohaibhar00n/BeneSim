@@ -6,7 +6,7 @@ arrows and labels in metres, with their colours) so the report can redraw it.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 import numpy as np
@@ -16,7 +16,7 @@ from scipy.optimize import brentq
 from models.flowsheet import Flowsheet, FlowsheetResult, Unit, p80_um
 from models.stream import Stream
 from models.unit_library import LIBRARY
-from ui.charts import base_layout
+from ui.charts import add_animation, base_layout
 from ui.format import fmt, fmt_pct
 from ui.theme import COLORS
 
@@ -151,6 +151,12 @@ def _path(x: list[float], y: list[float]) -> str:
     return "M " + " L ".join(f"{a},{b}" for a, b in zip(x, y)) + " Z"
 
 
+def _label_annotation(label: Mapping[str, Any]) -> dict[str, Any]:
+    """The Plotly annotation of a drawing label."""
+    return {"x": label["x"], "y": label["y"], "text": label["text"], "showarrow": False,
+            "xanchor": label["align"], "yanchor": label.get("valign", "middle")}
+
+
 def drawing_figure(data: Mapping[str, Any]) -> go.Figure:
     """The Plotly figure of a plain drawing: equal scales on both axes, no legend."""
     fig = go.Figure()
@@ -166,8 +172,7 @@ def drawing_figure(data: Mapping[str, Any]) -> go.Figure:
     for arrow in data["arrows"]:
         _add_arrow(fig, arrow)
     for label in data["labels"]:
-        fig.add_annotation(x=label["x"], y=label["y"], text=label["text"], showarrow=False,
-                           xanchor=label["align"], yanchor=label.get("valign", "middle"))
+        fig.add_annotation(**_label_annotation(label))
     fig.update_layout(**base_layout(hovermode=False))
     fig.update_layout(title_text=data["title"], showlegend=False,
                       height=data.get("height", DRAWING_HEIGHT))
@@ -409,3 +414,36 @@ def flowsheet_diagram(flowsheet: Flowsheet, result: FlowsheetResult, positions: 
                     hovertext=[_hover(m, result) for m in marks], hoverinfo="text", name="Select")
     fig.update_layout(hovermode="closest", clickmode="event+select")
     return fig, data
+
+
+def replay_label(name: str, flows: Sequence[float]) -> str:
+    """A stream label of the convergence replay: its name, then solids in t/h and % solids by mass
+    of one pass (`flows` = solids t/h, water t/h, solids by mass %)."""
+    solids, _, percent = flows
+    fraction = percent / 100.0 if math.isfinite(percent) else None
+    return f"{name}<br>{fmt(solids, 't/h')} · {fmt_pct(fraction)} solids"
+
+
+def _replay_title(title: str, frame: Mapping[str, Any], passes: int) -> str:
+    """The title of one replay frame: the pass and the circulating load of each tear stream."""
+    loads = ", ".join(f"{name} {fmt_pct(value / 100.0)}" for name, value in frame["circulating_load_pct"].items())
+    return f"{title}: pass {frame['pass']} of {passes}" + (f", circulating load {loads}" if loads else "")
+
+
+def convergence_animation(flowsheet: Flowsheet, result: FlowsheetResult, positions: Mapping[str, Point],
+                          frames: Sequence[Mapping[str, Any]], title: str = "Replay convergence",
+                          routes: Routes | None = None) -> tuple[go.Figure, dict[str, Any]]:
+    """The flowsheet diagram replaying its solution: one frame per pass of models/plant.py
+    convergence_frames. Each frame shows that pass's stream labels (solids t/h and % solids) and
+    the circulating load of each tear stream in the title. The chart starts at the first pass."""
+    drawings = [flowsheet_geometry(flowsheet, result, positions, title=_replay_title(title, f, result.passes),
+                                   routes=routes, labels={n: replay_label(n, v) for n, v in f["flows"].items()})
+                for f in frames]
+    fig = drawing_figure(drawings[0])
+    arrows = list(fig.layout.annotations[:len(fig.layout.annotations) - len(drawings[0]["labels"])])
+    layouts = [{"name": f"Pass {f['pass']}",
+                "layout": {"title": {"text": d["title"]},
+                           "annotations": [*arrows, *(_label_annotation(label) for label in d["labels"])]}}
+               for f, d in zip(frames, drawings)]
+    add_animation(fig, layouts, prefix="", redraw=True, play_label="Replay")
+    return fig, {"kind": "replay", "title": title, "passes": [f["pass"] for f in frames]}

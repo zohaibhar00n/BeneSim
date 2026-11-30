@@ -9,7 +9,8 @@ import streamlit as st
 
 from models.settling import (DRAG_MODELS, G, SIZE_METHODS, Result, drag_coefficient, flow_regime,
                              size_for_velocity, terminal_velocity, terminal_velocity_nonspherical)
-from ui.charts import SIZE_TITLE, bar_chart, line_chart, show_chart
+from ui import motion
+from ui.charts import SIZE_TITLE, bar_chart, line_chart, settling_animation, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_table, unit_symbol
 from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
@@ -33,6 +34,7 @@ ARCHIMEDES_LINE = ("Karamanev as printed uses Φ1 in place of the Archimedes num
                    "to 15 % too high.")
 REGIME_HELP = ("Stokes below Rep = 1 (King Eq. 4.113); Newton above Rep = 1,000, a common "
                "textbook boundary that is not from King; intermediate in between.")
+RACE_SIZES = (0.5, 1.0, 2.0)  # animated chart: half, the same and twice this particle's size
 
 
 def key(name: str) -> str:
@@ -302,6 +304,17 @@ def methods_chart(methods: pd.DataFrame) -> dict:
     return data
 
 
+def settling_race(inp: Inputs, r: Result) -> None:
+    """Animated chart: this particle and particles half and twice its size (RACE_SIZES) falling at
+    the terminal velocities of the page's method."""
+    particles = {fmt(r["dp"] * factor * 1e6, "um"): route_1(r["dp"] * factor, inp.rho_s, inp)["vT"]
+                 for factor in RACE_SIZES}
+    fig, data = settling_animation(particles)
+    show_chart(fig, data, key=key("chart_race"))
+    st.caption("Press Play: each particle falls at its terminal velocity from the top of a still column; "
+               "the slider shows the time. The column depth is a drawing choice, not a model input.")
+
+
 def equations(inp: Inputs, r: Result) -> list[dict]:
     """The steps of the route taken, each with its numbers (SI units)."""
     numbers = {**r, "de": r["dp"], "rho_s": inp.rho_s, "rho_f": inp.rho_f, "mu": inp.mu, "g": G}
@@ -369,6 +382,8 @@ def show_results(inp: Inputs) -> None:
     tabs = result_tabs()
     with tabs.charts:
         charts = [drag_chart(r), velocity_chart(inp, r), methods_chart(methods)]
+        if motion.enabled():
+            settling_race(inp, r)
     with tabs.table:
         st.markdown("**This particle**")
         st.dataframe(values_table({name: (value, unit) for name, value, unit in result_rows(r)}),

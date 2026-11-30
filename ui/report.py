@@ -8,6 +8,7 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
+from ui import motion
 from ui.state import to_plain
 
 REPORT_KEY = "report_items"
@@ -81,7 +82,13 @@ def add_to_report(item: Mapping[str, Any]) -> None:
     st.toast(f"Added to report: {item.get('title', 'result')}", icon=":material/note_add:")
 
 
+def _add_and_confirm(item: Mapping[str, Any]) -> None:
+    """"Add to report" button callback: store `item`, then let its page show the check mark."""
+    add_to_report(item)
+    motion.confirm(str(item.get("page", "")))
+
+
 def add_to_report_button(item: Mapping[str, Any], key: str) -> None:
     """The primary "Add to report" button; it stores `item` when clicked."""
     st.button("Add to report", key=key, type="primary", icon=":material/note_add:",
-              on_click=add_to_report, args=(item,))
+              on_click=_add_and_confirm, args=(item,))

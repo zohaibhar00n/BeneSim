@@ -10,7 +10,8 @@ import streamlit as st
 
 from models.jig import (FIG_7_7, H, JigSplit, Stratification, binary_constant, mass_fractions, split, stratify,
                         volume_fractions)
-from ui.charts import bar_chart, line_chart, show_chart
+from ui import motion
+from ui.charts import bar_chart, jig_animation, line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
@@ -25,6 +26,9 @@ CHECK_IDS = ["RG-13.1"]
 NAME, DENSITY, FRACTION = "Component", "Density (kg/m3)", "Feed fraction (-)"
 BASES = {"volume": "Volume", "mass": "Mass"}
 CHART_STEP = 10  # every 10th of the 2001 heights in the charts
+# Animated chart: alpha from a poor (0.001) to a very sharp (0.5 m3/kg) stratification, as in the
+# help text of the alpha input, in 8 steps.
+ANIMATION_ALPHAS = np.geomspace(0.001, 0.5, 8)
 TABLE_HEIGHTS = np.linspace(0.0, 1.0, 21)
 WHAT_IF_CUTS = np.round(np.linspace(0.0, 1.0, 101), 2)
 # Load book example = King Fig. 7.7 values (Prompt 20): batch jig, no velocity profile.
@@ -217,6 +221,23 @@ def recovery_chart(inp: Inputs, cut: JigSplit) -> dict:
     return data
 
 
+def alpha_animation(inp: Inputs) -> None:
+    """Animated chart on request (8 stratified beds take about half a second the first time): the
+    bed profile C_i(h) as alpha rises from poor to very sharp stratification."""
+    if not st.toggle("Animate α from poor to sharp stratification", key=key("animate"),
+                     help="Eight stratified beds with α from 0.001 to 0.5 m³/kg and these components."):
+        return
+    try:
+        profiles = [(float(alpha), stratified(inp.densities, inp.cf, float(alpha), inp.kappa).c[:, ::CHART_STEP])
+                    for alpha in ANIMATION_ALPHAS]
+    except ValueError as exc:
+        show_error(exc)
+        return
+    fig, data = jig_animation(inp.names, H[::CHART_STEP], profiles)
+    show_chart(fig, data, key=key("chart_animation"))
+    st.caption("Press Play: each frame is the stratified bed of these components with a larger α.")
+
+
 def what_if(inp: Inputs, bed: Stratification) -> pd.DataFrame:
     """Light-product yield and recoveries to the light product for cut heights from 0 to 1."""
     rows = []
@@ -352,6 +373,8 @@ def show_results(inp: Inputs) -> None:
     tabs = result_tabs()
     with tabs.charts:
         charts = [profile_chart(inp, bed), density_chart(bed), recovery_chart(inp, cut), what_if_chart(inp, cut, cuts)]
+        if motion.enabled():
+            alpha_animation(inp)
     tables = {"Components": component_table(inp, bed, cut), "Bed profile": profile_table(inp, bed),
               "What if cut height": cuts}
     rows, steps = result_rows(inp, bed, cut), equations(inp, bed, cut)

@@ -9,10 +9,17 @@
 5. Rehearse the whole script once. The first visit of a page loads its models (up to about 2 s); after the
    rehearsal every page is quick, so do not restart the app between the rehearsal and the demo.
 6. Press **Reset all** (bottom of the sidebar, then Reset all in the dialog) so the demo starts clean.
+7. Check that **Animations** (bottom of the sidebar) is on, and that Windows' Settings > Accessibility > Visual
+   effects > Animation effects is on (otherwise the browser asks BeneSim for no motion and the intro does not show).
 
 ## The script (about 5 minutes)
 
-**1. Home and the tour (0:00-0:40)**
+**0. The intro (0:00-0:05)**
+- With Home on the screen, click **Replay intro** at the bottom of the sidebar: the hydrocyclone draws itself, the
+  coarse amber particles leave through the spigot and the fine teal ones through the vortex finder, then the name
+  appears. Say: "BeneSim simulates mineral processing with the models of King (2012)."
+
+**1. Home and the tour (0:05-0:40)**
 - Point at the four cards: **16** tools available, **14 / 40** book checks passed, **9** King chapters covered,
   **154** equations implemented. Say that the program counts them from its own code.
 - Click **Take the tour**: five steps (Home, a tool page, the Flowsheet studio, the Book checks page, the Report).
@@ -24,6 +31,9 @@
   solids, overflow **50.8 %** solids. Under the cards: the amber badge "Differs from King Example 10.2 by 1.4 %".
 - **Book check** tab: the book gives 254.8 t/h of underflow, BeneSim 258.5 t/h, because the book gives no ore density
   (BeneSim assumes 3,500 kg/m³). **Charts** tab: the partition curves and the cyclone drawn to scale.
+- Animated chart: scroll to the end of the **Charts** tab, "Partition curve and product sizes as the spigot diameter
+  grows", and press **Play**: 8 Plitt runs with the spigot from 0.05472 m to 0.1490 m. Point at the partition curve
+  and the two product size curves moving as the spigot widens; the slider shows the spigot of each frame.
 - Click **Add to report**.
 
 **3. The grinding circuit: Sankey and stream inspector (1:30-2:30)**

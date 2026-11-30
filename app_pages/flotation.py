@@ -9,7 +9,8 @@ import pandas as pd
 import streamlit as st
 
 from models.flotation import BatchFit, Mineral, batch_recovery, fit_batch, flotation_bank, size_factor
-from ui.charts import line_chart, show_chart
+from ui import motion
+from ui.charts import flotation_animation, line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
@@ -343,6 +344,15 @@ def cumulative_chart(cells: pd.DataFrame) -> dict:
     return data
 
 
+def bank_animation(cells: pd.DataFrame) -> None:
+    """Animated chart: cumulative recovery and grade, one more cell in each frame (2 cells or more)."""
+    if len(cells) < 2:
+        return
+    fig, data = flotation_animation(cells)
+    show_chart(fig, data, key=key("chart_animation"))
+    st.caption("Press Play: the bank's results cell by cell, from the first cell to the last.")
+
+
 def grade_recovery_chart(cells: pd.DataFrame) -> dict:
     """Cumulative concentrate grade against cumulative recovery, one point per cell."""
     series = {"Bank, cell by cell": {"y": cells["cum_grade_pct"], "role": "product1"},
@@ -496,6 +506,8 @@ def bank_results(table: pd.DataFrame, settings: dict[str, Any]) -> None:
     with tabs.charts:
         charts = [cumulative_chart(r["cells"]), grade_recovery_chart(r["cells"]),
                   *what_if_charts(inp, r, cells_what_if), size_chart(inp)]
+        if motion.enabled():
+            bank_animation(r["cells"])
     tables = {"Flows per cell": cell_table(r), "Minerals": mineral_table(r),
               "What if number of cells": cells_what_if}
     steps = bank_equations(inp, r)

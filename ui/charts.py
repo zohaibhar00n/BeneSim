@@ -9,13 +9,17 @@ points) and "dash". Line charts may carry "bands": shaded zones, each a dict wit
 "role" and either "y0" and "y1" (a horizontal zone) or "x0" and "x1" (a vertical zone).
 """
 
+import math
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from models.stream import Stream
 from ui.format import fmt, unit_symbol
 from ui.theme import COLORS, CONTOUR_SCALE, FONT_SIZES, SERIES_ORDER
 
@@ -147,6 +151,13 @@ def _xy_data(kind: str, title: str, x_title: str, y_title: str, series: list[dic
             "y_title": unit_symbol(y_title), "log_x": log_x, "log_y": log_y, "series": series}
 
 
+def _scatter(s: Mapping[str, Any]) -> go.Scatter:
+    """The Plotly line or marker trace of one plain series."""
+    return go.Scatter(name=s["name"], x=s["x"], y=s["y"], mode=s["mode"],
+                      line={"color": s["color"], "dash": s["dash"], "width": 2.5},
+                      marker={"color": s["color"], "size": s.get("size", 8), "symbol": s.get("symbol", "circle")})
+
+
 def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
     """Build the Plotly figure for a line or bar chart description."""
     fig = go.Figure()
@@ -154,9 +165,7 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
         if data["kind"] == "bar":
             fig.add_bar(name=s["name"], x=s["x"], y=s["y"], marker_color=s["color"])
         else:
-            fig.add_scatter(name=s["name"], x=s["x"], y=s["y"], mode=s["mode"],
-                            line={"color": s["color"], "dash": s["dash"], "width": 2.5},
-                            marker={"color": s["color"], "size": 8, "symbol": s.get("symbol", "circle")})
+            fig.add_trace(_scatter(s))
     for band in data.get("bands", []):
         shade = fig.add_vrect if band["axis"] == "x" else fig.add_hrect
         low, high = (band["x0"], band["x1"]) if band["axis"] == "x" else (band["y0"], band["y1"])
@@ -297,3 +306,186 @@ def tornado_chart(labels: Sequence[str], low: Sequence[float], high: Sequence[fl
               _series(high_name, {"y": high, "role": "product2"}, 1, labels)]
     data = {**_xy_data("hbar", title, x_title, "Parameter", series), "zero_color": COLORS["feed"]}
     return hbar_figure(data), data
+
+
+# ---- Animated charts: Plotly frames with a Play button and a slider; they start paused -------------
+
+FRAME_MS = 600  # time each frame is shown while playing
+TRANSITION_MS = 300  # smooth move between frames of an x-y chart
+ANIMATION_MARGIN_B = 120  # room under the plot for the buttons and the slider
+COLUMN_M = 1.0  # depth of the settling column drawn by settling_animation (a drawing choice)
+PARTICLE_SIZE = 14  # marker size of the falling particles
+
+
+def animation_controls(names: Sequence[str], prefix: str, redraw: bool = False,
+                       play_label: str = "Play") -> dict[str, Any]:
+    """Layout of an animation's Play and Pause buttons and its frame slider (labelled `names`,
+    the current one shown after `prefix`). `redraw` is needed when frames change the layout
+    (titles, annotations); then frames jump instead of gliding."""
+    play = {"frame": {"duration": FRAME_MS, "redraw": redraw}, "fromcurrent": True, "mode": "immediate",
+            "transition": {"duration": 0 if redraw else TRANSITION_MS, "easing": "cubic-in-out"}}
+    jump = {"frame": {"duration": 0, "redraw": redraw}, "transition": {"duration": 0}, "mode": "immediate"}
+    return {
+        "updatemenus": [{"type": "buttons", "direction": "left", "showactive": False, "x": 0, "xanchor": "left",
+                         "y": 0, "yanchor": "top", "pad": {"t": 62, "r": 10},
+                         "buttons": [{"label": play_label, "method": "animate", "args": [None, play]},
+                                     {"label": "Pause", "method": "animate", "args": [[None], jump]}]}],
+        "sliders": [{"active": 0, "x": 0.22, "len": 0.78, "y": 0, "yanchor": "top", "pad": {"t": 46},
+                     "currentvalue": {"prefix": prefix, "font": {"size": FONT_SIZES["chart_label"]}},
+                     "steps": [{"label": n, "method": "animate", "args": [[n], jump]} for n in names]}],
+    }
+
+
+def add_animation(fig: go.Figure, frames: Sequence[Mapping[str, Any]], prefix: str, redraw: bool = False,
+                  play_label: str = "Play") -> go.Figure:
+    """Give `fig` its frames ({"name", and "data" (traces) and/or "layout"}) with the Play and Pause
+    buttons and the slider; the figure shows its own state until Play is pressed."""
+    if len(frames) < 2:
+        raise ValueError(f"An animated chart needs at least 2 frames; got {len(frames)}.")
+    fig.frames = [go.Frame(name=f["name"], data=f.get("data"), layout=f.get("layout")) for f in frames]
+    fig.update_layout(**animation_controls([f["name"] for f in frames], prefix, redraw, play_label))
+    fig.update_layout(margin={"b": ANIMATION_MARGIN_B})
+    return fig
+
+
+def _axis_range(values: Sequence[Any], log: bool) -> list[float] | None:
+    """A fixed axis range round all finite numbers of all frames (log10 units on a log axis), 5 %
+    padding; None for category labels."""
+    numbers = [float(v) for v in values if isinstance(v, (int, float)) and math.isfinite(v) and (v > 0 or not log)]
+    if not numbers:
+        return None
+    low, high = min(numbers), max(numbers)
+    if log:
+        low, high = math.log10(low), math.log10(high)
+    pad = 0.05 * (high - low) or 0.5
+    return [low - pad, high + pad]
+
+
+def animation_figure(data: Mapping[str, Any]) -> go.Figure:
+    """The Plotly figure of a stored "animation" description (see animated_chart)."""
+    first = data["frames"][0]["series"]
+    fig = figure_from_data({**data, "kind": "line", "series": first})
+    fig.update_layout(hovermode="closest", showlegend=True)
+    for axis, update in (("x", fig.update_xaxes), ("y", fig.update_yaxes)):
+        if data[f"{axis}_range"] is not None:
+            update(range=data[f"{axis}_range"], autorange=False)
+    frames = [{"name": f["name"], "data": [_scatter(s) for s in f["series"]]} for f in data["frames"]]
+    return add_animation(fig, frames, data["prefix"])
+
+
+def animated_chart(frames: Sequence[Mapping[str, Any]], x_title: str, y_title: str, title: str, prefix: str,
+                   log_x: bool = False, log_y: bool = False, x_range: Sequence[float] | None = None,
+                   y_range: Sequence[float] | None = None) -> tuple[go.Figure, dict[str, Any]]:
+    """An x-y chart that steps through `frames`, each {"name": slider label, "series": {name: spec},
+    optional "x": shared x}; every frame holds the same series in the same order. The axes stay
+    fixed (`x_range`, `y_range` in axis units, log10 on a log axis; by default round all frames).
+    Series specs may carry "size", the marker size."""
+    plain = []
+    for f in frames:
+        series = []
+        for i, (name, spec) in enumerate(f["series"].items()):
+            item = _series(name, spec, i, f.get("x"))
+            series.append({**item, "size": spec["size"]} if isinstance(spec, Mapping) and "size" in spec else item)
+        plain.append({"name": str(f["name"]), "series": series})
+    if len(plain) < 2:
+        raise ValueError(f"An animated chart needs at least 2 frames; got {len(plain)}.")
+    xs = [v for f in plain for s in f["series"] for v in s["x"]]
+    ys = [v for f in plain for s in f["series"] for v in s["y"] if v is not None]
+    data = {**_xy_data("animation", title, x_title, y_title, plain[0]["series"], log_x, log_y),
+            "frames": plain, "prefix": prefix,
+            "x_range": list(x_range) if x_range is not None else _axis_range(xs, log_x),
+            "y_range": list(y_range) if y_range is not None else _axis_range(ys, log_y)}
+    return animation_figure(data), data
+
+
+def _passing(stream: Stream) -> np.ndarray:
+    """% passing at each mesh; empty (NaN) for a stream without solids."""
+    return stream.passing if stream.solids_tph > 0 else np.full(stream.grid.n, np.nan)
+
+
+def settling_animation(particles: Mapping[str, float], height_m: float = COLUMN_M,
+                       n_frames: int = 16) -> tuple[go.Figure, dict[str, Any]]:
+    """Particles (label -> terminal velocity in m/s, from models/settling.py) falling from the top of
+    a still column `height_m` deep at constant velocity; the frames run until the slowest particle
+    reaches the bottom, so the slider shows who arrives first."""
+    if not particles or any(not (math.isfinite(v) and v > 0) for v in particles.values()):
+        raise ValueError("Every particle needs a terminal velocity above 0 m/s.")
+    labels = list(particles)
+    frames = []
+    for t in np.linspace(0.0, height_m / min(particles.values()), n_frames):
+        series = {label: {"x": [label], "y": [min(v * t, height_m)], "role": SERIES_ORDER[i % len(SERIES_ORDER)],
+                          "markers": True, "size": PARTICLE_SIZE} for i, (label, v) in enumerate(particles.items())}
+        series["Bottom of the column"] = {"x": labels, "y": [height_m] * len(labels), "role": "feed", "dash": True}
+        frames.append({"name": fmt(float(t), "s"), "series": series})
+    return animated_chart(frames, "Particle (-)", "Depth below the surface (m)", prefix="Time: ",
+                          title=f"Settling race in a {fmt(height_m, 'm')} column",
+                          y_range=[1.08 * height_m, -0.08 * height_m])
+
+
+def cyclone_animation(feed: Stream, runs: Sequence[tuple[float, Stream, Stream, Mapping[str, Any]]],
+                      roles: Mapping[str, str]) -> tuple[go.Figure, dict[str, Any]]:
+    """The partition curve (first particle type) and the size curves of the feed and both products, one
+    frame per spigot diameter: `runs` holds (Du in m, underflow, overflow, results) of
+    models/cyclone.py cyclone_plitt; `roles` gives the colour of "Feed", "Underflow" and "Overflow"."""
+    frames = []
+    for du, underflow, overflow, r in runs:
+        series = {"Partition to underflow": {"x": feed.grid.rep, "y": 100.0 * np.asarray(r["c"])[:, 0],
+                                             "role": "extra"},
+                  **{f"{name} passing": {"x": s.grid.meshes, "y": _passing(s), "role": roles[name]}
+                     for name, s in (("Feed", feed), ("Underflow", underflow), ("Overflow", overflow))}}
+        frames.append({"name": fmt(du, "m"), "series": series})
+    return animated_chart(frames, SIZE_TITLE, "Partition or cumulative passing (%)", log_x=True,
+                          prefix="Spigot diameter Du: ", y_range=[-5.0, 105.0],
+                          title="Partition curve and product sizes as the spigot diameter grows")
+
+
+def mill_animation(feed: Stream, runs: Sequence[tuple[float, Stream]]) -> tuple[go.Figure, dict[str, Any]]:
+    """The mill product size curve, one frame per net power: `runs` holds (net power in kW, product)
+    of the ball-mill model; the feed curve stays for comparison."""
+    frames = [{"name": fmt(power, "kW"),
+               "series": {"Feed": {"x": feed.grid.meshes, "y": _passing(feed), "role": "feed"},
+                          "Product": {"x": product.grid.meshes, "y": _passing(product), "role": "product1"}}}
+              for power, product in runs]
+    return animated_chart(frames, SIZE_TITLE, "Cumulative passing (%)", log_x=True, prefix="Net power: ",
+                          y_range=[-5.0, 105.0], title="Mill product getting finer as the net power rises")
+
+
+def flotation_animation(cells: pd.DataFrame) -> tuple[go.Figure, dict[str, Any]]:
+    """Cumulative metal recovery and concentrate grade cell by cell along a flotation bank: frame k
+    shows cells 1 to k of the bank results ("cell", "cum_recovery_pct", "cum_grade_pct")."""
+    frames = []
+    for k in range(1, len(cells) + 1):
+        part = cells.iloc[:k]
+        frames.append({"name": f"Cell {k}", "x": part["cell"],
+                       "series": {"Cumulative metal recovery": {"y": part["cum_recovery_pct"], "role": "product1"},
+                                  "Cumulative concentrate grade": {"y": part["cum_grade_pct"], "role": "product2"}}})
+    return animated_chart(frames, "Cell (-)", "Recovery and grade (%)", prefix="Up to ",
+                          x_range=[0.5, len(cells) + 0.5],
+                          y_range=_axis_range([*cells["cum_recovery_pct"], *cells["cum_grade_pct"], 0.0], False),
+                          title="Cumulative recovery and grade, cell by cell")
+
+
+def jig_animation(names: Sequence[str], heights: Sequence[float],
+                  profiles: Sequence[tuple[float, np.ndarray]]) -> tuple[go.Figure, dict[str, Any]]:
+    """The volume fraction of each component against relative height in a jig bed, one frame per
+    stratification constant: `profiles` holds (alpha in m3/kg, C[component, height]) of
+    models/jig.py stratify at the `heights`."""
+    frames = [{"name": fmt(alpha, "m3/kg"), "x": heights,
+               "series": {name: {"y": c[i]} for i, name in enumerate(names)}} for alpha, c in profiles]
+    return animated_chart(frames, "Relative height in the bed h (-)", "Volume fraction C (-)",
+                          prefix="Stratification constant α: ", x_range=[0.0, 1.0], y_range=[-0.05, 1.05],
+                          title="Stratified bed as α rises from poor to sharp stratification")
+
+
+def dense_medium_animation(curves: pd.DataFrame,
+                           points: Sequence[tuple[float, float, float]]) -> tuple[go.Figure, dict[str, Any]]:
+    """The clean coal on the washability curve, one frame per cut density: `curves` holds the
+    cumulative floats ("floats_ash", "floats_yield" in %) and `points` (cut density in t/m3,
+    clean-coal ash %, clean-coal yield %) of models/dense_medium.py."""
+    frames = [{"name": fmt(cut, "t/m3"),
+               "series": {"Cumulative floats": {"x": curves["floats_ash"], "y": curves["floats_yield"],
+                                                "role": "product1"},
+                          "This separation": {"x": [ash], "y": [yield_pct], "role": "extra", "markers": True}}}
+              for cut, ash, yield_pct in points]
+    return animated_chart(frames, "Ash (%)", "Cumulative yield (%)", prefix="Cut density: ",
+                          title="Clean coal moving along the washability curve as the cut density rises")

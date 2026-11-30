@@ -51,7 +51,7 @@ def test_css_is_short_and_only_in_style() -> None:
     block = css[css.index("<style>"):css.index("</style>")]
     assert len(block.splitlines()) <= 60
     for path in (ROOT / "ui").glob("*.py"):
-        if path.name != "style.py":
+        if path.name not in ("style.py", "motion.py"):  # P24: motion.py holds the animation CSS
             assert "<style" not in path.read_text(encoding="utf-8"), path.name
 
 

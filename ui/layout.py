@@ -11,6 +11,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all
 from models.stream import Stream
+from ui import motion
 from ui.cases import save_case
 from ui.export import excel_download
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
@@ -157,7 +158,8 @@ def example_badge(button_key: str, check_ids: Sequence[str], ignore: Sequence[st
     if not check_ids or not example_loaded(button_key, ignore):
         return
     results = check_results(tuple(check_ids))
-    with st.container(horizontal=True, gap="small"):
+    green = all(r.status in (PASS, EXPLAINED) and abs(r.diff_book) <= r.tolerance for r in results.itertuples())
+    with st.container(horizontal=True, gap="small", key=f"badges-{button_key}{'-pass' if green else ''}"):
         for row in results.itertuples():
             if row.status in (PASS, EXPLAINED):
                 book_badge(row.source.split(",")[0].removeprefix("King "), row.diff_book, row.tolerance)
@@ -171,6 +173,7 @@ def _save_case_from_popover(page: str, inputs: RowsInput | None, results: RowsIn
     name_key = page_key(page, "case_name")
     save_case(page, st.session_state.get(name_key, ""), inputs, results, charts)
     st.session_state[name_key] = ""
+    motion.confirm(page)
 
 
 def page_actions(page: str, title: str, king_ref: str, inputs: RowsInput | None,
@@ -196,6 +199,7 @@ def page_actions(page: str, title: str, king_ref: str, inputs: RowsInput | None,
                       args=(page, inputs, results, charts))
         workbook = {"Inputs": rows_frame(inputs), "Results": rows_frame(results), **(sheets or {})}
         excel_download(workbook, f"BeneSim_{page}", title, key=page_key(page, "excel"))
+        motion.check_mark(page)
 
 
 def status_footer(model: str, king_ref: str, seconds: float, extra: str = "") -> None:

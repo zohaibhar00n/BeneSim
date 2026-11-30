@@ -14,12 +14,13 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
-from models.plant import (ASSAY_BASIS, WATER_COLUMN, assay_names, plant_kpis, sankey_bases, sankey_data,
-                          stream_summary, water_balance)
+from models.plant import (ASSAY_BASIS, WATER_COLUMN, assay_names, convergence_frames, plant_kpis, sankey_bases,
+                          sankey_data, stream_summary, water_balance)
 from models.stream import Stream
+from ui import motion
 from ui.charts import bar_chart, sankey_chart, select_chart, show_chart, size_curve_chart
 from ui.circuit import history_chart, passes_table
-from ui.diagrams import SIZE_UNITS, Point, Routes, flowsheet_diagram
+from ui.diagrams import SIZE_UNITS, Point, Routes, convergence_animation, flowsheet_diagram
 from ui.equations import show_equations
 from ui.export import excel_download
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
@@ -357,10 +358,27 @@ def water_tab(view: PlantView) -> dict:
     return data
 
 
+def replay_convergence(view: PlantView) -> None:
+    """Animated chart on request: the diagram's stream labels and the circulating load pass by pass
+    (up to 40 passes)."""
+    frames = convergence_frames(view.result)
+    if len(frames) < 2 or not st.toggle("Replay convergence", key=view.key("replay"),
+                                        help="The diagram as the passes of the solution went, up to 40 passes."):
+        return
+    fig, data = convergence_animation(view.plant, view.result, view.positions, frames, view.diagram_title,
+                                      view.routes)
+    show_chart(fig, data, key=view.key("chart_replay"))
+    st.caption("Press Replay: the stream labels show solids and % solids after each pass; the title gives the "
+               "circulating load of the tear streams.")
+
+
 def convergence_tab(view: PlantView) -> dict:
-    """The change of each pass (log axis), the passes and the tear streams."""
+    """The change of each pass (log axis), the passes and the tear streams; with Animations on, the
+    convergence replay."""
     data = history_chart(view.result, view.key("chart_history"))
     st.caption(f"{view.result.passes} passes; tear streams: {', '.join(view.result.tears) or 'none'}.")
+    if motion.enabled():
+        replay_convergence(view)
     show_table(passes_table(view.result))
     return data
 

@@ -11,7 +11,8 @@ import streamlit as st
 from models.dense_medium import (FORMS, composite_washability, cut_point_constants, density_labels,
                                  ideal_partition, imperfection, load_table_10_6, partition, separate,
                                  short_circuit, size_labels, washability_curves)
-from ui.charts import bar_chart, line_chart, show_chart
+from ui import motion
+from ui.charts import bar_chart, dense_medium_animation, line_chart, show_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
 from ui.layout import (Kpi, check_panel, example_badge, example_button, kpi_row, page_actions, page_header,
@@ -32,6 +33,7 @@ DENSITY_NAMES = density_labels(COAL.densities)
 SHARP_MODES = {"ic": "Imperfection Ic", "epm": "EPM"}
 SEPARATORS = list(cut_point_constants())
 WHAT_IF_CUTS = np.round(np.linspace(1.30, 1.90, 61), 2)  # t/m3
+ANIMATION_CUTS = WHAT_IF_CUTS[::5]  # animated chart: 1.30 to 1.90 t/m3 in steps of 0.05
 CHART_DENSITIES = np.linspace(1.2, 2.6, 281)  # t/m3, the axis of the partition chart
 DATA_RANGE = (float(COAL.densities["sg_float"].min()), float(COAL.densities["sg_sink"].max()))
 # King Table 10.6 coal, cut 1.50, Ic 0.02, form 3, no short circuits (Prompt 9). The EPM
@@ -237,6 +239,16 @@ def what_if_charts(inp: Inputs, r: dict[str, Any], table: pd.DataFrame) -> list[
     return charts
 
 
+def cut_animation(curves: pd.DataFrame, table: pd.DataFrame) -> None:
+    """Animated chart: the clean coal (ash, yield) of the what-if runs at cut densities 1.30 to 1.90
+    t/m3 moving along the cumulative floats curve."""
+    rows = table[table["Cut density (t/m3)"].isin(ANIMATION_CUTS)]
+    points = list(zip(rows["Cut density (t/m3)"], rows["Clean-coal ash (%)"], rows["Clean-coal yield (%)"]))
+    fig, data = dense_medium_animation(curves, points)
+    show_chart(fig, data, key=key("chart_animation"))
+    st.caption("Press Play: each frame is the separation of this coal at a higher cut density.")
+
+
 def size_chart(r: dict[str, Any]) -> dict:
     """Chart 5: clean-coal yield of each size fraction."""
     fig, data = bar_chart(SIZE_NAMES, {"Clean-coal yield": {"y": r["by_size"]["floats_yield"],
@@ -376,6 +388,8 @@ def show_results(inp: Inputs) -> None:
     with tabs.charts:
         charts = [partition_curve(inp, r), washability_chart(curves, r), *what_if_charts(inp, r, cuts),
                   size_chart(r)]
+        if motion.enabled():
+            cut_animation(curves, cuts)
     tables = {"Density fractions": density_table(r), "Size fractions": size_table(r),
               "Washability of the feed": washability_table(curves), "What if cut density": cuts}
     steps = equations(inp, curves, r)

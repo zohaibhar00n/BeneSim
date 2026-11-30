@@ -114,3 +114,33 @@ Load book example (or Run on the Book checks page):
 - Reset all (sidebar footer of app.py) and Load demo project (Project popover in the sidebar) are on every page;
   tests/test_app_smoke.py::test_demo_project_and_reset_from_every_page loads the demo project and opens the Reset
   all dialog from each of the 22 pages.
+
+## Motion review (P24)
+
+Date: 2026-11-30. Every page was opened in AppTest inside the app with **Animations** on and off
+(tests/test_motion.py, 44 runs). The seven pages with an animated chart were also opened with their book example
+loaded, on and off. The result cards are identical both ways; with Animations on there is exactly one more chart,
+and with it off the page is the one from before P24. No browser is used in autopilot (AUTOPILOT.md rule 8), so the
+motion itself, the 1366 x 768 window and 125 % zoom were not seen on a screen. Please watch them once in the
+rehearsal (docs/DEMO.md, step 7 of the preparation).
+
+What could look worse with motion, and what was done about it:
+
+| Risk | Fix |
+|---|---|
+| Streamlit's HTML sanitizer drops `<svg>` from st.html, so an inline SVG intro would show nothing | The intro is one style-only st.html block; the SVG is a base64 data URI inside the CSS (still offline, no file) |
+| An overlay inside the page would take a row of space and would move with the page's 8 px entrance (a moving element becomes the frame of a fixed one) | The overlay is drawn as `::before`/`::after` of `[data-testid="stApp"]`, outside the page block; style-only st.html takes no space |
+| On a 1366 x 768 projector at 125 % zoom the window is about 1093 x 614 px | The intro picture is sized `min(92vw, 640px, 100vh)` wide (at most 560 px tall); the text is part of the picture, so it scales with it |
+| A replay after the intro was already shown would not restart CSS animations | Every replay gets new keyframe names and a new picture (`benesim-intro-out-<n>`) |
+| Cards flickering on every input change | The card entrance keyframes are named after the page, so they play when a page opens, not on each rerun |
+| Endless motion on Home | The logo floats two times (6 s) and stops; nothing uses `infinite` (a test checks this) |
+| Hydrocyclone example: 2 of 8 evenly spaced spigots (0.1 and 0.23 Do) have no Plitt answer, so the animation had 6 frames | The 8 spigots are spread over the what-if spigots that have an answer (0.05472 to 0.1490 m for Example 10.2) |
+| Jig (8 stratified beds, about 0.56 s the first time) and flowsheet replay (40 diagram frames, about 0.2 s) would slow the page | Both run on a toggle (**Animate α from poor to sharp stratification**, **Replay convergence**), so opening the page costs nothing extra |
+| Animated charts jumping as frames change | Fixed axis ranges for every frame (from all frames, or 0-100 % and 0-1 where the quantity is bounded) |
+| A check mark left over from another page | The confirmation is kept for the page that pressed the button and removed the first time it is shown |
+
+Time added by the animations (AppTest, quickest of two reruns with the example loaded, animations on minus off;
+the test allows 0.3 s): Settling 0.06 s, Hydrocyclone 0.06 s, Grinding mill 0.08 s, Flotation 0.03 s,
+Jig 0.00 s (toggle off), Dense-medium 0.06 s, Flowsheet studio 0.00 s (toggle off). With its toggle on, the jig
+animation adds about 0.6 s the first time for a set of components (8 stratified beds, then cached) and the
+flowsheet replay about 0.2 s.

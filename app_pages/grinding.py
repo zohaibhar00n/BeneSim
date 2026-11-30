@@ -12,7 +12,8 @@ import streamlit as st
 from models.mill import (ENERGY_LAWS, FIG_10_12, MILL_TYPES, MORRELL_K, UNCONFIRMED, ball_mill, bond_duty,
                          loading_factor, morrell_power, selection_function, simple_power, work_index_metric)
 from models.stream import Stream
-from ui.charts import line_chart, show_chart, size_curve_chart
+from ui import motion
+from ui.charts import line_chart, mill_animation, show_chart, size_curve_chart
 from ui.diagrams import mill_section
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_fixed, fmt_pct, fmt_table, unit_symbol
@@ -35,6 +36,7 @@ WI_BASIS = {"tonne": "kWh/t", "short": "kWh/short ton"}
 SPEEDS_PCT = np.linspace(50.0, 95.0, 46)  # what-if: % of the critical speed
 FILLINGS_PCT = np.linspace(15.0, 50.0, 36)  # what-if: charge filling Jt in %
 WHAT_IF_POWER = np.linspace(0.25, 2.0, 36)  # what-if: multiples of the net power
+ANIMATION_POWER = np.linspace(WHAT_IF_POWER[0], WHAT_IF_POWER[-1], 8)  # animated chart: multiples of it
 FEED_WIDGETS = ("source", "retained", "solids", "pct_solids", "density")
 
 # The ball-mill feed of the reference case: King Fig. 10.8 with 100 % passing 6717 um at
@@ -554,6 +556,15 @@ def what_if_chart(inp: ProductInputs, r: dict[str, Any], table: pd.DataFrame) ->
     return data
 
 
+def power_animation(inp: ProductInputs) -> None:
+    """Animated chart: the ball-mill product size curve for 8 net powers from 0.25 to 2 times the
+    current one, each frame one run of the model."""
+    runs = [(float(power), inp.run(float(power))[0]) for power in ANIMATION_POWER * inp.power_kw]
+    fig, data = mill_animation(inp.feed, runs)
+    show_chart(fig, data, key=key("chart_animation"))
+    st.caption("Press Play: each frame is the ball-mill model at a higher net power, with the same feed.")
+
+
 def class_label(meshes: np.ndarray, i: int) -> str:
     """Size range of class i in um, e.g. "6,717 to 4,750"; the last class "below 53.00"."""
     if i == len(meshes) - 1:
@@ -634,7 +645,10 @@ def product_charts(inp: ProductInputs, streams: dict[str, Stream], r: dict[str, 
     if what_if is None:
         st.info("The what-if against the net power needs a net power above 0 kW.", icon=":material/info:")
         return charts
-    return charts + [what_if_chart(inp, r, what_if)]
+    charts.append(what_if_chart(inp, r, what_if))
+    if motion.enabled():
+        power_animation(inp)
+    return charts
 
 
 def show_product(inp: ProductInputs) -> None:

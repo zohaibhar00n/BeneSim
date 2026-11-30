@@ -80,7 +80,9 @@ class FlowsheetResult:
     and balance_water: feeds plus water added minus products, in t/h; balance_error: the
     largest of these and of the solids balance of each particle type, over the total flow in
     (feeds plus water added); water_added_tph: water added by the units; recycles: the
-    streams that lie on loops.
+    streams that lie on loops; pass_flows: after each pass, (solids, water) in t/h of every
+    stream calculated in that pass, the tear streams included (recorded only, for the
+    convergence replay).
     """
 
     streams: dict[str, Stream]
@@ -99,6 +101,7 @@ class FlowsheetResult:
     products: list[str]
     feeds: list[str]
     recycles: list[str] = field(default_factory=list)
+    pass_flows: list[dict[str, tuple[float, float]]] = field(default_factory=list)
 
 
 def _mixer(unit: str) -> tuple[str, str]:
@@ -318,12 +321,16 @@ class Flowsheet:
         empty = next(iter(self.feeds.values()))[0].scaled(0.0)
         guesses = {name: start.get(name, empty) for name in structure.tears}
         changes: list[float] = []
+        flows: list[dict[str, tuple[float, float]]] = []
         for passes in range(1, int(max_passes) + 1):
             streams, feeds, results = self._pass(structure, guesses)
             change, worst = _largest_change(guesses, streams)
             changes.append(change)
+            flows.append({name: (s.solids_tph, s.water_tph) for name, s in streams.items()})
             if change < tol:
-                return self._result(structure, streams, feeds, results, passes, changes)
+                result = self._result(structure, streams, feeds, results, passes, changes)
+                result.pass_flows = flows
+                return result
             guesses = {name: _damped(streams[name], guesses[name], damping) for name in guesses}
         raise FlowsheetError(
             f"The recycle did not settle after {passes} passes: the last change was {change:.3g} "
