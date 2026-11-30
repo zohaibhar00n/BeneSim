@@ -60,6 +60,7 @@ def status_colors(styler: Styler, column: str, roles: Mapping[str, str]) -> Styl
     """Colour the words of a status `column` (e.g. "Pass" in green): `roles` maps each status word
     to its colour name in ui/theme.py; the word stays, so the table also reads in black and white."""
     def style(value: object) -> str:
+        """CSS of one cell: the colour of its status word, or none."""
         role = roles.get(str(value))
         return f"color: {COLORS[role]}; font-weight: 600" if role else ""
     return styler.map(style, subset=[column])

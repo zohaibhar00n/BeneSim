@@ -95,3 +95,12 @@ def test_every_check_of_the_built_prompts_is_registered_with_a_note_and_none_fai
     assert wanted <= set(results.index), sorted(wanted - set(results.index))
     assert FAIL not in set(results["status"])
     assert results.loc[sorted(wanted), "note"].str.strip().ne("").all()
+
+
+def test_report_notes_hold_the_current_checks_table() -> None:
+    # docs/REPORT_NOTES.md is refreshed with .venv/Scripts/python.exe tests/make_report_notes.py
+    from tests.make_report_notes import BEGIN, END, NOTES, checks_section
+
+    text = NOTES.read_text(encoding="utf-8")
+    assert text.index(BEGIN) < text.index(END)
+    assert checks_section(run_all()) in text

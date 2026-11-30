@@ -824,11 +824,38 @@ written down so you can change it.
      the Wi-Fi-off test need a browser and a person; docs/DEMO.md puts them in the rehearsal.
 239. **Cached CSV.** The models stay free of Streamlit: the pages wrap the book-table readers with st.cache_data.
 
-## Open questions for you (all prompts, as of P22)
+## P23 - user guide, report notes and hand-in (unattended choices)
+240. **Cover logos renamed.** The two pictures in assets/ are clearly the UET logo ("uet logo.png") and the
+     department logo (1000292132.png); they are now assets/uet_logo.png and assets/dept_logo.png (git mv), the names
+     the Report page looks for, so reports have their cover logos. This closes open question 2 of P22.
+241. **A page test followed the logos.** test_report_page_with_two_items expected the "no logos" warning, which was
+     only true while the logo files were missing. It now expects that warning exactly when the files are missing;
+     the warning itself is still tested by test_without_logos_and_pandoc_warns. No book value changed.
+242. **Clean-install folder inside the project.** AUTOPILOT.md forbids deleting anything outside the project folder,
+     so the temporary copy for the clean-install test was made in BeneSim/_clean_install_tmp (not tracked by git)
+     and deleted afterwards, instead of in the system's temp folder.
+243. **Scripts in tests/.** The checks table of docs/REPORT_NOTES.md is written by tests/make_report_notes.py and
+     docs/sample_report.docx by tests/make_sample_report.py, next to tests/make_demo_project.py. A test checks that
+     the notes hold the current table.
+244. **Sample report contents.** The demo steps of docs/DEMO.md that have Add to report: Hydrocyclone (Example 10.2),
+     the grinding circuit, the cyclone survey calibration and the Sensitivity goal seek, after Load demo project.
+     Only the report title was typed; the other cover fields keep their placeholders ([Course code], [Supervisor
+     name]) for you to fill in.
+245. **Screenshots.** The guide and the README point to docs/screenshots/<name>.png; the folder does not exist yet
+     and the list of pictures to take is at the end of docs/USER_GUIDE.md.
+246. **Nested helpers.** Five small functions inside other functions (and one test fixture) got one-line
+     docstrings; reports/uet_builder.py is left without them because it must stay identical to the kit file.
+
+247. **Every package pinned.** A second clean install failed: pip picked lxml 6.2.1 (needed by python-docx), released
+     after the first install, which has no Windows wheel for Python 3.14 and cannot be compiled without build tools.
+     requirements.txt now also pins the 42 packages that the direct ones need, at the versions of the tested .venv
+     (lxml 6.1.3), so every new install gets the tested set.
+
+## Open questions for you (all prompts, as of P23)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).
-2. Copy the two cover logos to `assets/uet_logo.png` and `assets/dept_logo.png` (P12; two files with other names are
-   in assets/).
+2. The cover logos are now assets/uet_logo.png and assets/dept_logo.png (item 240): please check them on the
+   cover of docs/sample_report.docx.
 3. Flow regime: Rep above 1,000 is called "Newton"; please give King's boundary (item 29).
 4. The feed editor adds a top mesh at 100 % passing (item 16); the T-2.1 page number is missing (item 22).
 5. The input ranges of the screen page (items 40-52) and of the library units and the Sensitivity studio
@@ -844,3 +871,5 @@ Please answer or confirm these; the item numbers above give the details.
 11. Please look at every page at 1366 x 768, at 125 % zoom and in dark mode, and run the demo once with Wi-Fi off
     (item 238, docs/DEMO.md).
 12. Please confirm "Run what-if" on the Flowsheet studio (item 234) and the badge choice of item 233.
+13. Take the screenshots listed at the end of docs/USER_GUIDE.md (item 245).
+14. Rewrite docs/REPORT_NOTES.md in your own words before you use it in the CEP report.

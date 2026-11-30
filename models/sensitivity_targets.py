@@ -485,6 +485,7 @@ def template_target(key: str) -> Target:
 def _metric(name: str, label: str, unit: str, key: str, factor: float = 1.0) -> TargetMetric:
     """A metric read from a results dict (or the field of a named tuple) by key."""
     def read(results: Any, size: float) -> float:
+        """The metric's value from one run's results."""
         value = results[key] if isinstance(results, Mapping) else getattr(results, key)
         return factor * float(value)
     return TargetMetric(name, label, unit, read)

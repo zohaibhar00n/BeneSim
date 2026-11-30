@@ -25,8 +25,9 @@
 | P20 | done | 2026-11-29 | 992 passed | Jig stratification: models/jig.py (two components Eq. 7.32-7.34, many components by iteration Eq. 7.24-7.27 and 7.41-7.42 from the perfectly stratified bed with damping 1/2 to 1e-10, continuous jig with v(h) = κh + (1 − κ)h² Eq. 7.43-7.48, split with a mixed zone Eq. 7.49-7.51, 2001 points and Simpson's rule, mass-to-volume fractions), jig unit (light, heavy) in the unit library and the Sensitivity studio, Jig stratification page (Separation, stacks) with components table, bed profile, mean density, recoveries and what-if against cut height, check RG-13.1 |
 | P21 | done | 2026-11-29 | 1036 passed | Bubbles and froth: models/bubbles.py (bubble rise Eq. 9.50-9.59 with the ratio Dbe/Dbh damped by half to 1e-10, bubble load, collision Eq. 9.8, 9.14 and 9.25-9.26, sliding time Eq. 9.27-9.28, gamma-distributed induction times Eq. 9.36-9.40, attachment Eq. 9.44, detachment Eq. 9.65, rate constant Eq. 9.33-9.34), models/froth.py (stream function of the froth by finite differences Eq. 9.66-9.71, weir streamlines traced with solve_ivp Eq. 9.87-9.88, transmission and lamellar water, first terms of Eq. 9.108-9.109), Bubbles and froth page (Separation, bubble_chart) with Bubble rise, Collision and attachment and Froth, "Use this gamma in Flotation" read by the Flotation page and new flotation banks of the builder, named marker on contour charts, checks EX-9.1a, EX-9.1b, EX-9.2, EX-9.3 and RG-14.1 |
 | P22 | done | 2026-11-29 | 1110 passed | Book checks page (Evidence, verified: Run all checks in st.status, cards, filters by tool and status, table with coloured status words, the note of a chosen row, donut, Excel with the notes), check IDs per page in ui/registry.py, equations counted from docstrings, Take the tour on Home, Corrections to the printed book in Help, design review of every page (docs/DESIGN_REVIEW.md: book badge after Load book example on every tool, chart and format fixes), demo readiness (cached book checks and CSV tables, Flowsheet what-if on its own button, timings), docs/DEMO.md, open questions in docs/QUESTIONS.md |
+| P23 | done | 2026-11-30 | 1111 passed | Hand-in: docs/USER_GUIDE.md (start, page layout, every tool with an example and its number, Flowsheet studio, mass balance, projects, library, cases, sensitivity, report, book checks, troubleshooting, limits, 24 screenshots to take), docs/REPORT_NOTES.md (to rewrite in your own words; checks table written by tests/make_report_notes.py from checks.run_all()), docs/sample_report.docx (built by tests/make_sample_report.py through the app), final README.md, docs/DEPLOY.md, cover logos renamed to assets/uet_logo.png and dept_logo.png, every package pinned in requirements.txt, clean-install test (1111 passed), tag v1.0, ../BeneSim_hand_in.zip |
 
-Last test run (P22): `1110 passed`
+Last test run (P23): `1111 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -166,6 +167,14 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   on its own "Run what-if" button (docs/QUESTIONS.md, items 233-234). The look at 1366 x 768, 125 % zoom and dark
   mode and the Wi-Fi-off test were not seen on a screen: please check them in the rehearsal (docs/DEMO.md). Every
   open question of all prompts is listed at the end of docs/QUESTIONS.md.
+
+- P23: the hand-in is ready: tag v1.0 and ../BeneSim_hand_in.zip (made with git archive, so without .venv). Three
+  things are yours to do: take the 24 screenshots listed at the end of docs/USER_GUIDE.md into docs/screenshots/,
+  rewrite docs/REPORT_NOTES.md in your own words, and fill in the supervisor and course code (ui/about.py and the
+  Report page). The cover logos are now assets/uet_logo.png and assets/dept_logo.png (docs/QUESTIONS.md, item 240).
+- P23: a second clean install failed because lxml 6.2.1 (released that day) has no Windows wheel for Python 3.14;
+  requirements.txt now pins all 53 packages at the tested versions and the third clean install passed 1111 tests
+  (item 247). The clean-install copy was made inside the project folder and deleted (item 242).
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -377,3 +386,11 @@ instead of its square), see the donut under Charts and download the Excel file w
 book that BeneSim corrects. On any tool page, **Load book example** now shows a badge under the cards (Vibrating
 screen: "Matches King Example 10.1 within 1.0 %"). docs/DEMO.md is the five-minute demo script with the numbers to
 point at, and docs/DESIGN_REVIEW.md the table of pages against the design checks.
+
+## P23 - how to use the hand-in documents
+Open docs/USER_GUIDE.md for the guide (section 13 lists the screenshots to take with Win+Shift+S into docs/screenshots/).
+Open docs/sample_report.docx in Word and click Yes to update the fields: four chapters (Hydrocyclone, grinding circuit,
+cyclone calibration, goal seek), 12 figures, the book checks and both logos. docs/REPORT_NOTES.md holds the material for
+your written report, including the table of all 40 checks; after a model change, refresh it with
+`.venv/Scripts/python.exe tests/make_report_notes.py` and the sample report with
+`.venv/Scripts/python.exe tests/make_sample_report.py`. docs/DEPLOY.md gives the optional steps for a public link.

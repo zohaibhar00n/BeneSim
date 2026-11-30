@@ -362,6 +362,7 @@ def cut_density_for_ash(target_ash: float, table: ArrayLike, size_weights: Array
     rho = np.asarray(sg_rep, dtype=float)
 
     def gap(rho50: float) -> float:
+        """Clean-coal ash at the cut density rho50 less the target ash (%)."""
         result = separate(table, size_weights, rep_sizes_mm, rho, ash, rho50, Ic, form, alpha, beta,
                           size_unit, n)
         return result["floats_ash"] - target_ash

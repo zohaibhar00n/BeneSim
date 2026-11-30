@@ -219,6 +219,8 @@ def test_report_page_with_two_items(items: list[dict], monkeypatch: pytest.Monke
     at.button(key="report_build_excel").click().run()
     at.button(key="report_build_word").click().run()
     assert not at.exception
-    assert any("no logos" in w.value for w in at.warning)
+    # The page warns "no logos" only while assets/uet_logo.png and assets/dept_logo.png are missing.
+    logos_present = all((PAGE.parent.parent / "assets" / name).exists() for name in ("uet_logo.png", "dept_logo.png"))
+    assert any("no logos" in w.value for w in at.warning) != logos_present
     assert "report_built_docx" in at.session_state and "report_built_xlsx" in at.session_state
     assert any("update the fields" in i.value for i in at.info)

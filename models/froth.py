@@ -133,6 +133,7 @@ def trace(field: FrothField, psi: float) -> tuple[float, np.ndarray, np.ndarray]
         raise ValueError(f"A streamline over the weir has Psi from alpha ({field.alpha:g}) to 1; got {psi}.")
 
     def slope(y: float, state: np.ndarray) -> list[float]:
+        """dx'/dy' and dtau'/dy' along the streamline at height y'."""
         ux, uy = field.velocity(state[0], y)
         uy = max(uy, SLOWEST)
         return [ux / uy, 1.0 / uy]

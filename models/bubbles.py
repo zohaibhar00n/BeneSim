@@ -295,6 +295,7 @@ def attachment(rp_m: float, rb_m: float, ub_star: float, vt: float, mean: float,
     gamma_parameters(mean, variance)
 
     def integrand(thc: float) -> float:
+        """cos(theta_c) times the share attached within the sliding time at theta_c (Eq. 9.44)."""
         return math.cos(thc) * induction_cdf(sliding_time(thc, rp_m, rb_m, ub_star, vt), mean, variance)
 
     ea = quad(integrand, 0.0, math.pi / 2.0, limit=200)[0]

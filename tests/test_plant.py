@@ -23,6 +23,7 @@ def solved(key: str):
 
 @pytest.fixture(scope="module")
 def grinding():
+    """The grinding circuit template, solved once for the module."""
     return solved("grinding")
 
 
