@@ -1,0 +1,98 @@
+# BeneSim settings. Colours must match ui/theme.py.
+# Both themes are defined, so the user can switch in the app's settings menu.
+# Fonts: Inter (SIL Open Font License, static/fonts/Inter-LICENSE.txt), served by the app
+# itself so the demo works offline.
+
+[server]
+enableStaticServing = true
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+font = "Inter, sans-serif"
+headingFont = "InterDisplay, Inter, sans-serif"
+headingFontSizes = ["2.1rem", "1.45rem", "1.15rem", "1rem", "0.95rem", "0.9rem"]
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+metricValueFontSize = "1.7rem"
+metricValueFontWeight = 600
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
+showWidgetBorder = true
+showSidebarBorder = false
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-Regular.woff2"
+weight = 400
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-Medium.woff2"
+weight = 500
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-SemiBold.woff2"
+weight = 600
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/fonts/Inter-Bold.woff2"
+weight = 700
+style = "normal"
+
+[[theme.fontFaces]]
+family = "InterDisplay"
+url = "app/static/fonts/InterDisplay-SemiBold.woff2"
+weight = 600
+style = "normal"
+
+[[theme.fontFaces]]
+family = "InterDisplay"
+url = "app/static/fonts/InterDisplay-Bold.woff2"
+weight = 700
+style = "normal"
+
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F6F9"
+textColor = "#0F172A"
+linkColor = "#0F766E"
+borderColor = "#E3E8EF"
+dataframeHeaderBackgroundColor = "#F3F6F9"
+greenColor = "#15803D"
+orangeColor = "#B45309"
+blueColor = "#1D4ED8"
+redColor = "#B91C1C"
+
+[theme.light.sidebar]
+backgroundColor = "#0B2530"
+secondaryBackgroundColor = "#12343F"
+textColor = "#E2EEF0"
+primaryColor = "#2DD4BF"
+borderColor = "#1E4652"
+linkColor = "#5EEAD4"
+
+[theme.dark]
+primaryColor = "#2DD4BF"
+backgroundColor = "#0B1220"
+secondaryBackgroundColor = "#111C2E"
+textColor = "#E2E8F0"
+borderColor = "#1E293B"
+linkColor = "#5EEAD4"
+dataframeHeaderBackgroundColor = "#111C2E"
+
+[theme.dark.sidebar]
+backgroundColor = "#07161D"
+secondaryBackgroundColor = "#0E2630"
+textColor = "#E2EEF0"
+primaryColor = "#2DD4BF"
+borderColor = "#16323C"

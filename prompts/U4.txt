@@ -1,0 +1,56 @@
+PROMPT U4 - PUBLISH AN UPDATE TO THE PUBLIC APP (STREAMLIT COMMUNITY CLOUD)
+
+Read CLAUDE.md. This prompt is my explicit permission to run git push to origin, for this
+prompt only (it overrides the "never git push" rule of AUTOPILOT.md once). Explain each step in
+one simple sentence. Stop and ask me if anything below fails.
+
+1. WHERE WE ARE
+   - git status (nothing half-done), git branch --show-current, git remote -v, git log --oneline -5.
+   - Which branch does the cloud app use? It is normally main. If the current branch is not
+     main, ask me before going on.
+
+2. CHECKS BEFORE PUBLISHING
+   - Run the full test suite: everything passes.
+   - requirements.txt: every package the app imports (app.py, app_pages/, ui/, models/,
+     reports/) is listed and pinned; development tools (playwright, ruff, pytest-cov) are NOT.
+   - .streamlit/config.toml has [server] enableStaticServing = true, and the fonts are in git
+     (git ls-files static/fonts shows the .woff2 files and Inter-LICENSE.txt).
+   - No file over 10 MB is tracked; no secrets are tracked (.env, keys, tokens, passwords):
+     search the tracked files and tell me what you checked.
+   - .gitignore contains .venv/, __pycache__/, .pytest_cache/, logs/, docs/ui_review/ and .vscode/.
+     If .vscode/settings.json is tracked, remove it from git (git rm --cached) - it is an editor
+     setting, not part of the app.
+   - Ask me one question and wait: "Keep the AI build kit (prompts/, AUTOPILOT.md, run_all.ps1,
+     kit_assets/) in the public repository, or move it into a folder named development/?"
+     Keeping it is honest and fine; moving it only tidies the top folder. Do what I answer.
+
+3. RELEASE NOTE
+   Add a dated entry to docs/RELEASES.md: version (v1.1 or the next number), what changed in
+   plain words. If several prompts are waiting to be published (for example P25 and P26), write
+   one entry per version (v1.1 interface redesign; v1.2 validity limits, reconciliation
+   uncertainty, cyclone head from flow, design study page) and publish them together.
+
+4. COMMIT, TAG AND PUSH
+   git add -A
+   git commit -m "Release vX.Y: <summary>"       (only if something changed)
+   git tag -a vX.Y -m "BeneSim vX.Y"            (skip if the tag already exists)
+   git push origin main
+   git push origin --tags                        (sends every version tag, old ones too)
+   If the push asks for a sign-in or fails with an authentication error, stop and tell me to
+   run "git push origin main" and then "git push origin --tags" myself in the VS Code terminal (a browser window
+   will ask me to sign in to GitHub).
+
+5. TELL ME WHAT TO DO NEXT (copy this list into your answer)
+   a) Open the app's address. Community Cloud normally updates the app by itself a few moments
+      after the push. Press Ctrl+F5 to reload without the browser cache.
+   b) If it still shows the old version after 5 minutes: open share.streamlit.io, click the
+      three dots next to the app and choose Reboot. Changes in files other than app.py
+      sometimes need this.
+   c) If the app shows an error or "Oh no": click "Manage app" at the bottom right of the app
+      and read the log. The usual cause is a package version that does not exist for the
+      cloud's Python version. The Python version cannot be changed on a deployed app: delete
+      the app and deploy it again with the same address, choosing the Python version under
+      "Advanced settings".
+   d) Check on the live app: Home shows the dark hero; every page in the navigation opens;
+      Load book example works on two tool pages; the fonts look like Inter (not Times); dark
+      mode (Settings in the app menu) looks right; it works on a phone.

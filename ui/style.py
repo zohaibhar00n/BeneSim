@@ -1,52 +1,33 @@
-"""The only place with CSS. The app still works, only looks plainer, without it.
+"""Loads the CSS design layer (ui/benesim.css). The app still works, only looks plainer, without it.
 
 Selectors are limited to data-testid attributes and the st-key-<key> classes that
 Streamlit gives keyed containers.
 """
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 import streamlit as st
 from pandas.io.formats.style import Styler
 
 from ui.theme import COLORS, FONT_SIZES
 
-_CSS = f"""
-<style>
-/* Less empty space above the page title. */
-[data-testid="stMainBlockContainer"] {{
-    padding-top: 2.5rem;
-}}
+CSS_FILE = Path(__file__).with_name("benesim.css")
 
-/* Large hero title on Home (container key "card-hero"). */
-.st-key-card-hero [data-testid="stHeading"] h1 {{
-    font-size: {FONT_SIZES["hero_title"]}px;
-    line-height: 1.1;
-    padding-bottom: 0.1rem;
-}}
 
-/* Soft shadow on containers whose key starts with "card-". */
-[class*="st-key-card-"] {{
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.06);
-}}
-
-/* Large answer card of the goal seek (container key "card-answer"). */
-.st-key-card-answer [data-testid="stMetricValue"] {{
-    font-size: 2.6rem;
-}}
-
-/* Spaced capitals for the group label above a page title. */
-.st-key-page-group p {{
-    letter-spacing: 0.08em;
-    font-weight: 600;
-}}
-</style>
+def _css() -> str:
+    """The stylesheet ui/benesim.css (design layer of P25) plus the few rules that use tokens
+    from ui/theme.py."""
+    tokens = f"""
+.st-key-card-hero [data-testid="stHeading"] h1 {{ font-size: {FONT_SIZES["hero_title"]}px; line-height: 1.1; }}
+.st-key-card-answer [data-testid="stMetricValue"] {{ font-size: 2.6rem; }}
 """
+    return f"<style>\n{CSS_FILE.read_text(encoding='utf-8')}{tokens}</style>"
 
 
 def apply() -> None:
     """Add BeneSim's small CSS layer to the current page."""
-    st.html(_CSS)
+    st.html(_css())
 
 
 def highlight_rows(styler: Styler, rows: Sequence[bool]) -> Styler:

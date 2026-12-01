@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from ui.about import APP_HEADLINE
 from ui.registry import existing_pages, tools
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,9 +42,8 @@ def press_example(at: AppTest, stem: str) -> None:
 def test_app_runs() -> None:
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=TIMEOUT).run()
     assert not at.exception
-    assert at.title[0].value == "BeneSim"
-    assert [m.label for m in at.metric] == [
-        "Tools available", "Book checks passed", "Chapters covered", "Equations implemented"]
+    assert at.title[0].value == APP_HEADLINE  # P25: Home opens with the hero headline
+    assert [m.label for m in at.metric] == ["Tools", "Equations", "King chapters", "Checks failing"]
     assert "Report items: 0" in at.sidebar.caption[0].value
 
 
@@ -98,7 +98,7 @@ def test_demo_project_and_reset_from_every_page(page) -> None:
     at.button(key="project_demo").click().run()
     assert not at.exception
     assert at.session_state["project_name"] == "BeneSim demo project"
-    assert at.title[0].value == ("BeneSim" if page.default else page.title)
+    assert at.title[0].value == (APP_HEADLINE if page.default else page.title)
     at.button(key="app_reset_all").click().run()
     assert at.button(key="app_reset_yes").label == "Reset all"
 

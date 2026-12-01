@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
-from models.checks import PASS, registered, run_all, status_counts
+from models.checks import FAIL, PASS, registered, run_all, status_counts
 from ui import layout
 from ui.export import build_workbook
 from ui.registry import PAGES, chapters_covered, equations_implemented, tool_of_check, tools
@@ -100,10 +100,11 @@ def test_home_figures_come_from_the_code() -> None:
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=TIMEOUT).run()
     counts = status_counts(run_all())
     values = {m.label: m.value for m in at.metric}
-    assert values == {"Tools available": str(len(tools())),
-                      "Book checks passed": f"{counts[PASS]} / {sum(counts.values())}",
-                      "Chapters covered": str(chapters_covered()),
-                      "Equations implemented": str(equations_implemented())}
+    # P25: the hero numbers; failing checks instead of "passed", which read as 26 failures
+    assert values == {"Tools": str(len(tools())),
+                      "Equations": str(equations_implemented()),
+                      "King chapters": str(chapters_covered()),
+                      "Checks failing": f"{counts[FAIL]} of {sum(counts.values())}"}
 
 
 def test_equations_are_counted_from_docstrings_only(tmp_path: Path) -> None:
@@ -136,15 +137,18 @@ def test_help_lists_the_corrections_to_the_book() -> None:
 
 
 def book_badges(at: AppTest) -> list[str]:
-    """The texts of the "Matches King" and "Differs from King" badges on a page."""
-    return [m.value for m in at.markdown if "atches King" in m.value or "Differs from King" in m.value]
+    """The texts of the "Matches King", "Differs from King" and "explained difference" badges on a page."""
+    words = ("atches King", "Differs from King", "explained difference")
+    return [m.value for m in at.markdown if any(w in m.value for w in words)]
 
 
 def test_book_badge_shows_while_the_example_is_loaded() -> None:
     at = AppTest.from_file(str(ROOT / "app_pages" / "hydrocyclone.py"), default_timeout=TIMEOUT).run()
     assert book_badges(at) == []  # not before the button is pressed
     at.button(key="hydrocyclone_example").click().run()
-    assert book_badges(at) == [":orange-badge[:material/warning: Differs from King Example 10.2 by 1.4 %]"]
+    # P25: an explained difference is a blue info badge that points to the Book check tab
+    assert book_badges(at) == [
+        ":blue-badge[:material/info: Example 10.2: explained difference of 1.4 % - see Book check]"]
     at.number_input(key="hydrocyclone_Dc").set_value(0.5).run()
     assert book_badges(at) == []
 

@@ -123,7 +123,7 @@ def overview_cards(view: PlantView, values: Mapping[str, Any]) -> None:
                             "Size that 80 % of the product passes."))
     cards.append(Kpi("Balance error", fmt(values["balance_error"]),
                      help="Largest imbalance of feeds, water added, size change and products, over the flow in."))
-    kpi_row(cards[:MAX_CARDS])
+    kpi_row(cards[:MAX_CARDS], key=view.page)  # the Templates and Builder tabs both show these cards
 
 
 def products_table(view: PlantView) -> pd.DataFrame:

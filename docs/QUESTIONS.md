@@ -884,6 +884,39 @@ written down so you can change it.
 259. **Not seen on a screen.** The motion, the intro at 1366 x 768 and 125 % zoom and the dark theme were checked
      only by code and AppTest (AUTOPILOT.md rule 8); please watch them once (docs/DESIGN_REVIEW.md, Motion review).
 
+## P25 - BeneSim 2.0 interface (choices and changed tests)
+
+260. **Kit installed by hand.** `git apply --3way` of kit_assets/ui_v2/ui_v2.patch failed on every file: the patch
+     mixes CRLF and LF line endings, and P24 changed app.py, ui/charts.py and ui/layout.py after the hand-in it was
+     made on. Each file was merged with `git merge-file` (base: the hand-in 461d477; mine: P24; theirs:
+     kit_assets/ui_v2/files/). ui/layout.py, ui/style.py and app_pages/home.py merged cleanly. Two conflicts: app.py
+     takes the kit's `st.navigation(..., expanded=True)`; ui/charts.py keeps P24's animated charts and adds the kit's
+     `share_bar_chart`. The .streamlit/config.toml hunks were applied by script (the file was unchanged since the
+     hand-in). A check confirmed that every line the kit adds and every line P24 added is in the result.
+261. **Headline in one place.** The Home hero headline is `APP_HEADLINE` in ui/about.py, so the page and the tests
+     read the same text.
+262. **Changed interface tests (Stage A; the prompt names each one).**
+     - tests/test_app_smoke.py::test_app_runs: Home's first title is the hero headline (was "BeneSim"); the cards
+       are Tools, Equations, King chapters, Checks failing (were Tools available, Book checks passed, Chapters
+       covered, Equations implemented).
+     - tests/test_app_smoke.py::test_demo_project_and_reset_from_every_page[Home] and
+       tests/test_motion.py::test_every_page_runs_with_animations_on_and_off[Home-on/off]: Home's first title is
+       the hero headline.
+     - tests/test_book_checks_page.py::test_home_figures_come_from_the_code: the hero numbers, with "Checks failing:
+       0 of 40" instead of "Book checks passed 14 / 40" (which read as 26 failures).
+     - tests/test_book_checks_page.py::test_book_badge_shows_while_the_example_is_loaded: an explained difference is
+       now the blue info badge "Example 10.2: explained difference of 1.4 % - see Book check" (was the orange
+       "Differs from King Example 10.2 by 1.4 %"); the badge helper also finds this wording.
+     - tests/test_design.py::test_css_is_short_and_only_in_style: the CSS is in ui/benesim.css, at most 250 lines,
+       without "<" and without hashed class names (was: at most 60 lines inside ui/style.py).
+     No engineering test and no expected value changed.
+263. **Duplicate card-row key (bug in the kit, found by the tests).** The kit's kpi_row names its row after a hash
+     of the card labels. The Flowsheet studio shows the same plant cards in the Templates and the Builder tab, so
+     both rows got the same key and Streamlit stopped the page after Solve in the Builder
+     (tests/test_flowsheet_page.py::test_builder_starts_from_a_template). kpi_row now takes an optional `key`
+     (default: the label hash, as in the kit) and the plant results pass their tab prefix. The test was not
+     changed, and its AppTest timeout was not raised: it was not a timeout.
+
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).

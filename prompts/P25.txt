@@ -1,0 +1,171 @@
+PROMPT 25 - BENESIM 2.0 INTERFACE: PROFESSIONAL REDESIGN AND INTERFACE FIXES
+
+Read CLAUDE.md and AUTOPILOT.md first. Plan first and show me the plan. Work in the four stages
+below; after each stage run the tests, commit, show me screenshots and wait for my OK.
+
+BeneSim is published on Streamlit Community Cloud from this repository. Work locally only:
+nothing changes online until I run prompts/U4.txt. Never run git push in this prompt.
+
+GOAL
+Make BeneSim look like polished commercial simulation software - calm, modern, eye-catching
+but professional - and fix every interface bug found in the review, without changing a single
+engineering result. A tested design layer is ready in kit_assets/ui_v2/ (built and screenshot-
+tested against this repository's hand-in with Streamlit 1.67): install it first, then fix and
+polish page by page, then check every page by looking at real screenshots.
+Look at the pictures in kit_assets/ui_v2/screens/ before you start: target_*.png show the tested
+look, before_after.png the change, review_issues.png and to_fix_flowsheet_labels.png the bugs
+that Stage B fixes, charts_fixed.png the formerly blank charts after the fix.
+
+RULES FOR THIS PROMPT (on top of CLAUDE.md)
+1. No model, equation, constant or engineering expected value changes. Before Stage A, save
+   models/checks.run_all() to docs/ui_v2_checks_before.csv (id, value, status); after Stage C,
+   save it again as docs/ui_v2_checks_after.csv; the two must be identical (compare in a test
+   run and tell me). The only model-file change allowed is the floating-point tolerance in
+   Stage B item 1, which changes no book value.
+2. Interface tests (titles, wording, badges, layout) may be updated when the design changes
+   them. Engineering tests may not. List every test you change in docs/QUESTIONS.md with the
+   reason.
+3. CSS lives only in ui/benesim.css (loaded by ui/style.py) and the animation CSS in ui/motion.py.
+   Selectors: data-testid attributes, ARIA role and state attributes (role="tab",
+   aria-selected), and st-key-KEY classes of keyed containers only. Never hashed class names
+   (st-emotion-cache-..., css-..., e1...). They change with every Streamlit release.
+4. NEVER put the character "<" anywhere in the CSS, not even in a comment. Streamlit's HTML
+   sanitiser then silently drops the whole style block (found while testing this design: a
+   comment saying "st-key-<key>" switched the whole design off).
+5. Colours that must work in light AND dark mode are transparent tints (rgba); fixed colours
+   only on surfaces that are always dark (sidebar, Home hero). Text contrast at least 4.5:1.
+6. Offline: fonts are served by the app itself (static/fonts, server.enableStaticServing).
+   No web fonts, CDN files or remote images.
+7. No new runtime dependency. Playwright is a development tool only: install it into .venv for
+   Stage D, never add it to requirements.txt.
+
+THE DESIGN SYSTEM (what the kit already implements; keep to it on every page)
+- Type: Inter for text, Inter Display for headings (both SIL Open Font License, licence file in
+  static/fonts); tabular numbers in result cards and tables; page titles 2.1 rem.
+- Colour: petrol sidebar #0B2530 with a soft teal glow; brand teal #0F766E (light theme) and
+  #2DD4BF (dark theme); stream colours unchanged; status colours pass #15803D, explained
+  #B45309, reference #1D4ED8, fail #B91C1C; section colours for icon tiles: Particles indigo,
+  Classification teal, Comminution copper, Plant blue, Separation violet.
+- Header band on every tool page (ui/layout.page_header, key "page-hero"): section label,
+  title with icon, one-line purpose, King and steady-state badges, on a light teal gradient with
+  an original contour-line pattern.
+- Result cards (ui/layout.kpi_row): a wrapping row (key "kpis-..."), at least 165 px per card,
+  3 px teal top edge, values never cut off; on a narrow screen they move to a second line.
+- Cards: 16 px radius, soft shadow; settings panel with a faint teal top tint; result tabs as
+  pills; primary buttons in a teal gradient.
+- Home: dark petrol hero with contour lines, a headline, three actions (Open Flowsheet studio,
+  Take the tour, Load demo project) and four numbers counted from the code (tools, equations,
+  King chapters, checks failing); "Verified against the book" as one share bar with a sentence
+  that reads the numbers; tool cards with coloured icon tiles per section.
+- Charts (ui/charts.base_layout): Inter, title top-left with the legend under it (both in the
+  top margin, so a long legend never covers the title), thin axis lines, outside ticks, white
+  hover labels, rounded bar ends; text labels get a category axis; powers of ten only for tiny or
+  huge numbers; no axis "hoverformat" (in this Plotly version it also formats the ticks).
+- Navigation shows all pages (st.navigation(..., expanded=True)); the sidebar starts collapsed
+  on phones (initial_sidebar_state="auto").
+
+STAGE A - INSTALL THE TESTED DESIGN LAYER
+1. Save docs/ui_v2_checks_before.csv (rule 1).
+2. Copy kit_assets/ui_v2/files/static/fonts/ to static/fonts/ (6 .woff2 files + Inter-LICENSE.txt).
+3. Apply the patch:
+     git apply --3way --whitespace=nowarn kit_assets/ui_v2/ui_v2.patch
+   It changes .streamlit/config.toml, app.py, app_pages/home.py, ui/charts.py, ui/layout.py,
+   ui/style.py and adds ui/benesim.css. If it does not apply (because I changed one of these
+   files after the hand-in), compare each file with kit_assets/ui_v2/files/ and merge by hand,
+   keeping my later changes. Tell me which way you used.
+4. Copy kit_assets/ui_v2/test_ui_v2.py to tests/ and kit_assets/ui_v2/ui_screens.py to tools/.
+5. Update these interface tests to the new design (expected failures after the patch):
+   - tests/test_app_smoke.py::test_app_runs and ::test_demo_project_and_reset_from_every_page[Home]
+     (Home's first title is now the headline; check the hero headline instead of "BeneSim")
+   - tests/test_motion.py::test_every_page_runs_with_animations_on_and_off[Home-on] and [Home-off]
+     (same reason)
+   - tests/test_book_checks_page.py::test_home_figures_come_from_the_code (the hero numbers are
+     Tools, Equations, King chapters and "Checks failing: 0 of 40")
+   - tests/test_book_checks_page.py::test_book_badge_shows_while_the_example_is_loaded (an
+     explained difference is now a blue info badge: "Example 10.2: explained difference of
+     1.4 % - see Book check")
+   - tests/test_design.py::test_css_is_short_and_only_in_style (new rule: the CSS is in
+     ui/benesim.css, at most 250 lines, no "<", no hashed class names)
+   If tests/test_flowsheet_page.py::test_builder_starts_from_a_template times out while the
+   whole suite runs, raise its AppTest timeout; do not change what it checks.
+6. Run the tests, commit "P25a: BeneSim 2.0 design layer", then install Playwright
+   (.venv/Scripts/python.exe -m pip install playwright) and run
+     .venv/Scripts/python.exe tools/ui_screens.py --pages home,hydrocyclone,flowsheet --widths 1366,1920
+   Look at the screenshots, show them to me, and wait.
+
+STAGE B - FIX THE INTERFACE BUGS FROM THE REVIEW
+1. Gaps in Grinding mill > What if filling at 18, 36 and 37 %: in floating point 0.35*0.18/0.35
+   is larger than 0.18, so the check "Jb > Jt" in models/mill.py refuses the point. Compare with a
+   tolerance (Jb > Jt*(1 + 1e-9)) and in app_pages/grinding.py compute the what-if Jb as
+   min(Jb/Jt, 1)*Jt_new. Add a test: the filling what-if has a value at every point from 15 to
+   50 %. The book checks must not change.
+2. Flowsheet studio "Balance error" card shows "6.936e-11": show "below 1e-9 (closed)" when the
+   relative error is below 1e-9, otherwise 2 significant figures in powers of ten.
+3. Flowsheet diagram (ui/diagrams.py): stream labels overlap each other and the unit names.
+   Put each label in a small rounded box (Plotly annotation, background = page colour at 85 %
+   opacity, thin grid-colour border), offset to the side of its arrow; when two label boxes
+   overlap, move the later one along its arrow; leave a gap between unit symbols and names;
+   make the figure at least 520 px tall and use the full width. Check the grinding, crushing,
+   Fig. 10.1 and flotation templates at 1366 and 1920 with tools/ui_screens.py.
+4. Sankey (ui/charts.sankey_chart): the recycle loop leaves the plot. Give nodes fixed x
+   positions by calculation order (feeds near 0.02, units spread between 0.2 and 0.8, products
+   near 0.98) and spread y positions, arrangement "fixed", pad 24, thickness 18, label size 13,
+   right margin 40. Check every template.
+5. Stream inspector and other narrow panels (ui/layout.kpi_grid): use the same wrapping row as
+   kpi_row, so "264.3 m3/h" is never cut off.
+6. Vibrating screen > "Karra factors A to G": A carries a unit (t/h per m2) and is about 18,
+   while B to G are dimensionless and near 1. Plot B to G only and show A in a result card or a
+   note (or use a log axis); tell me which.
+7. Report figures (reports/figures.py): chart titles are printed over the legends in
+   docs/sample_report.docx. Put the legend under the plot area (or the title above the legend),
+   then rebuild docs/sample_report.docx and look at every figure page (convert it to PDF with
+   Word or LibreOffice if available, or look at the PNGs the report builder makes).
+8. Wording: anywhere the app or the report says "14 of the 40 book checks pass" or "Book checks
+   passed 14 / 40", use the reading from Home: "40 checks: 14 match King's printed result, 7
+   differ for a documented reason, 19 are reference values, 0 fail" (numbers counted by code).
+9. Two tests compare floats exactly and fail on Linux (99.99999999999999 against 100.0):
+   tests/test_crusher.py::test_crusher_jaw_product and
+   tests/test_crushers_page.py::test_jaw_product_table_shows_the_reference_values. Use
+   pytest.approx(100.0, abs=1e-9). This is a test fix, not a value change.
+10. Run the tests, commit "P25b: interface fixes", show me the screenshots of items 3 to 6, wait.
+
+STAGE C - POLISH EVERY PAGE WITH THE DESIGN SYSTEM
+Go through every page in ui/registry.py. Use only ui/layout.py, ui/charts.py and keyed
+containers styled in ui/benesim.css; no HTML in pages.
+- Tool pages: settings sections all have icons; inputs grouped as Feed, Equipment, Operating
+  conditions, Model; main charts 420 px tall, what-if charts 320 px; tables with hide_index and
+  number formats; one empty state wherever a panel has nothing to show yet.
+- Book checks: four status cards (pass, explained, reference, fail) each with its colour on the
+  card's top edge (keys "kpis-status-..."), the share bar from Home, filters as pills, the table
+  with coloured status words.
+- Report page: three numbered steps in cards (1 Choose items, 2 Cover details, 3 Build), the
+  outline preview as a card list, the build buttons primary.
+- Library, Case manager, Help: card grids and headings consistent with Home; Help gets a short
+  table of contents at the top.
+- Flowsheet studio, Mass balance, Sensitivity studio: result cards through kpi_row, the goal-seek
+  answer card (key "card-answer") with the teal top edge, the diagram as the main visual of the
+  Diagram tab.
+- Optional, only if everything else is done: sparklines in result cards where a what-if series
+  already exists (st.metric chart_data), for example cut size against spigot diameter.
+Save docs/ui_v2_checks_after.csv and confirm it equals the "before" file. Commit "P25c: page polish".
+
+STAGE D - VISUAL CHECK BY LOOKING AT REAL PAGES (the most important stage)
+1. Run tools/ui_screens.py for all pages: --widths 1366,1536,1920 (light), then --dark
+   (1920), then --phone. Open and look at EVERY screenshot (you can read images). For each page
+   check: nothing cut off or overlapping; every chart drawn (no empty axes); legends clear of
+   titles; numbers readable; dark mode readable; on a phone nothing covers the page.
+2. Fix what you find and repeat until every page is clean. Write docs/UI_REVIEW.md: a table of
+   pages against these checks with PASS or FIXED.
+3. Run tools/ui_screens.py --guide: it saves docs/screenshots/*.png with the names that
+   docs/USER_GUIDE.md already links to. Check the links work.
+4. Add docs/ui_review/ to .gitignore and do not commit those review screenshots.
+
+FINISH
+- docs/DESIGN.md: the design system (fonts, colours, tints for dark mode, components, the CSS
+  rules above, how to add a page, how to run tools/ui_screens.py).
+- CLAUDE.md DESIGN RULES: update to this design (CSS file, no "<", stable selectors only, tints,
+  ui_screens.py check after interface changes).
+- README.md: two screenshots (Home and a tool page) from docs/screenshots.
+- DONE checklist of CLAUDE.md; commit "P25: BeneSim 2.0 interface"; tag v1.1.
+- Do not push. Tell me in five plain sentences what changed and to run prompts/U4.txt to
+  publish it.

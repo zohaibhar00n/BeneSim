@@ -25,6 +25,7 @@ from tests.test_dense_medium import CURVES, DATA
 from tests.test_flotation import MINERALS
 from tests.test_mill import ball_feed
 from ui import motion
+from ui.about import APP_HEADLINE
 from ui.charts import (COLUMN_M, FRAME_MS, cyclone_animation, dense_medium_animation, flotation_animation,
                        jig_animation, mill_animation, settling_animation)
 from ui.diagrams import convergence_animation
@@ -318,7 +319,7 @@ def test_every_page_runs_with_animations_on_and_off(page, on: bool) -> None:
     if not page.default:
         at.switch_page(page.file).run()
     assert not at.exception
-    assert at.title[0].value == ("BeneSim" if page.default else page.title)
+    assert at.title[0].value == (APP_HEADLINE if page.default else page.title)
     assert at.toggle(key=motion.ANIMATIONS_KEY).value is on
 
 

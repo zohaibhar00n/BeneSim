@@ -47,9 +47,14 @@ def test_no_emojis_and_material_icons_only() -> None:
 
 
 def test_css_is_short_and_only_in_style() -> None:
-    css = (ROOT / "ui" / "style.py").read_text(encoding="utf-8")
-    block = css[css.index("<style>"):css.index("</style>")]
-    assert len(block.splitlines()) <= 60
+    # P25: the CSS lives in ui/benesim.css (loaded by ui/style.py): at most 250 lines, no "<"
+    # (Streamlit then drops the whole style block) and no hashed class names (they change with
+    # every Streamlit release).
+    css = (ROOT / "ui" / "benesim.css").read_text(encoding="utf-8")
+    assert len(css.splitlines()) <= 250
+    assert "<" not in css
+    assert not re.search(r"st-emotion-cache|\.css-[a-z0-9]+|\.e[0-9][a-z0-9]{4,}", css)
+    assert "benesim.css" in (ROOT / "ui" / "style.py").read_text(encoding="utf-8")
     for path in (ROOT / "ui").glob("*.py"):
         if path.name not in ("style.py", "motion.py"):  # P24: motion.py holds the animation CSS
             assert "<style" not in path.read_text(encoding="utf-8"), path.name

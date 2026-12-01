@@ -1,0 +1,681 @@
+diff --git a/.streamlit/config.toml b/.streamlit/config.toml
+index a17cc79..e33c462 100644
+--- a/.streamlit/config.toml
++++ b/.streamlit/config.toml
+@@ -1,5 +1,10 @@
+ # BeneSim settings. Colours must match ui/theme.py.
+ # Both themes are defined, so the user can switch in the app's settings menu.
++# Fonts: Inter (SIL Open Font License, static/fonts/Inter-LICENSE.txt), served by the app
++# itself so the demo works offline.
++
++[server]
++enableStaticServing = true
+ 
+ [browser]
+ gatherUsageStats = false
+@@ -7,16 +12,66 @@ gatherUsageStats = false
+ [client]
+ toolbarMode = "viewer"
+ 
++[theme]
++font = "Inter, sans-serif"
++headingFont = "InterDisplay, Inter, sans-serif"
++headingFontSizes = ["2.1rem", "1.45rem", "1.15rem", "1rem", "0.95rem", "0.9rem"]
++headingFontWeights = [700, 650, 600, 600, 600, 600]
++metricValueFontSize = "1.7rem"
++metricValueFontWeight = 600
++baseRadius = "0.75rem"
++buttonRadius = "0.6rem"
++showWidgetBorder = true
++showSidebarBorder = false
++
++[[theme.fontFaces]]
++family = "Inter"
++url = "app/static/fonts/Inter-Regular.woff2"
++weight = 400
++style = "normal"
++
++[[theme.fontFaces]]
++family = "Inter"
++url = "app/static/fonts/Inter-Medium.woff2"
++weight = 500
++style = "normal"
++
++[[theme.fontFaces]]
++family = "Inter"
++url = "app/static/fonts/Inter-SemiBold.woff2"
++weight = 600
++style = "normal"
++
++[[theme.fontFaces]]
++family = "Inter"
++url = "app/static/fonts/Inter-Bold.woff2"
++weight = 700
++style = "normal"
++
++[[theme.fontFaces]]
++family = "InterDisplay"
++url = "app/static/fonts/InterDisplay-SemiBold.woff2"
++weight = 600
++style = "normal"
++
++[[theme.fontFaces]]
++family = "InterDisplay"
++url = "app/static/fonts/InterDisplay-Bold.woff2"
++weight = 700
++style = "normal"
++
+ [theme.light]
+ primaryColor = "#0F766E"
+ backgroundColor = "#FFFFFF"
+-secondaryBackgroundColor = "#F1F5F9"
++secondaryBackgroundColor = "#F3F6F9"
+ textColor = "#0F172A"
+ linkColor = "#0F766E"
+-borderColor = "#E2E8F0"
+-showWidgetBorder = true
+-baseRadius = "0.6rem"
+-font = "sans-serif"
++borderColor = "#E3E8EF"
++dataframeHeaderBackgroundColor = "#F3F6F9"
++greenColor = "#15803D"
++orangeColor = "#B45309"
++blueColor = "#1D4ED8"
++redColor = "#B91C1C"
+ 
+ [theme.light.sidebar]
+ backgroundColor = "#0B2530"
+@@ -32,11 +87,12 @@ backgroundColor = "#0B1220"
+ secondaryBackgroundColor = "#111C2E"
+ textColor = "#E2E8F0"
+ borderColor = "#1E293B"
+-showWidgetBorder = true
+-baseRadius = "0.6rem"
+-font = "sans-serif"
++linkColor = "#5EEAD4"
++dataframeHeaderBackgroundColor = "#111C2E"
+ 
+ [theme.dark.sidebar]
+ backgroundColor = "#07161D"
+ secondaryBackgroundColor = "#0E2630"
+ textColor = "#E2EEF0"
++primaryColor = "#2DD4BF"
++borderColor = "#16323C"
+diff --git a/app.py b/app.py
+index fea3a73..90be673 100644
+--- a/app.py
++++ b/app.py
+@@ -50,12 +50,12 @@ def sidebar_footer() -> None:
+ 
+ 
+ st.set_page_config(page_title=APP_NAME, page_icon=str(ICON), layout="wide",
+-                   initial_sidebar_state="expanded")
++                   initial_sidebar_state="auto")
+ st.logo(str(LOGO), icon_image=str(ICON), size="large")
+ style.apply()
+ 
+ menu = st.sidebar.container()
+-page = st.navigation(navigation_pages())
++page = st.navigation(navigation_pages(), expanded=True)
+ motion.apply(page.title)
+ motion.show_intro()
+ page.run()
+diff --git a/app_pages/home.py b/app_pages/home.py
+index 1818c91..bd268d7 100644
+--- a/app_pages/home.py
++++ b/app_pages/home.py
+@@ -4,16 +4,16 @@ import streamlit as st
+ 
+ from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all, status_counts
+ from ui.about import APP_NAME, APP_TAGLINE, APP_VERSION, AUTHOR, DEPARTMENT, REG_NO
+-from ui.charts import donut_chart, show_chart
+-from ui.layout import Kpi, empty_state, kpi_row
++from ui.charts import share_bar_chart, show_chart
++from ui.layout import Kpi, empty_state, kpi_grid
+ from ui.project import demo_button
+-from ui.registry import (ROOT, PageInfo, by_section, chapters_covered, equations_implemented,
+-                         existing_pages, tools)
++from ui.registry import (PageInfo, by_section, chapters_covered, equations_implemented, existing_pages,
++                         tools)
+ 
+-STATUS_LEGEND = {PASS: ("Pass", "pass"), EXPLAINED: ("Differs explained", "explained"),
+-                 REFERENCE: ("Reference", "reference"), FAIL: ("Fail", "fail")}
++STATUS_LEGEND = {PASS: ("match King", "pass"), EXPLAINED: ("explained", "explained"),
++                 REFERENCE: ("reference", "reference"), FAIL: ("fail", "fail")}
+ STEPS = (
+-    ("Choose a tool", "Pick a tool in the navigation bar or on a card above."),
++    ("Choose a tool", "Pick a tool in the navigation bar or on a card below."),
+     ("Load the book example", "Press Load book example to fill in King's worked example."),
+     ("Change one setting at a time", "Watch how the cards and charts respond to each change."),
+     ("Add results to your report", "Press Add to report; save cases and download Excel tables."),
+@@ -29,6 +29,7 @@ TOUR = (
+                                                 "(2012), with the reason for each difference."),
+     ("app_pages/report.py", "Report", "The results you added, written as a Word report in the UET CEP format."),
+ )
++FEATURED = "app_pages/flowsheet.py"  # the hero's main button opens this page
+ 
+ 
+ @st.cache_data(show_spinner=False)
+@@ -47,58 +48,66 @@ def tour() -> None:
+             st.page_link(pages[file].st_page(), label=f"Open {pages[file].title}")
+ 
+ 
+-def hero() -> None:
+-    """Logo mark, name, tagline, the tour, links to the main tools and Help, and Load demo project."""
+-    with st.container(border=True, key="card-hero"):
+-        mark, text = st.columns([1, 9], vertical_alignment="center")
+-        mark.image(str(ROOT / "assets" / "benesim_icon.png"), width=96)
+-        text.title(APP_NAME, anchor=False)
+-        text.markdown(f"**{APP_TAGLINE}**")
+-        st.markdown(":gray[Steady-state models from King (2012), checked against the book's "
+-                    "worked examples]")
+-        links = sorted((p for p in existing_pages() if p.main), key=lambda p: not p.tool)
+-        with st.container(horizontal=True, gap="small"):
+-            if st.button("Take the tour", key="home_tour", icon=":material/tour:", type="primary"):
+-                tour()
+-            for p in links:
+-                st.page_link(p.st_page())
+-            demo_button("home_demo", width="content")
+-
+-
+-def metrics(counts: dict[str, int]) -> None:
+-    """Four numbers counted from the code: tools, checks passed, chapters, equations."""
++def hero(counts: dict[str, int]) -> None:
++    """Dark hero band: headline, one sentence, the main actions, and four numbers counted from the code."""
++    pages = {p.file: p for p in existing_pages()}
+     total = sum(counts.values())
+-    kpi_row([
+-        Kpi("Tools available", len(tools()), help="Tool pages built so far."),
+-        Kpi("Book checks passed", f"{counts[PASS]} / {total}",
+-            help="Checks that match King's worked examples, out of all registered checks."),
+-        Kpi("Chapters covered", chapters_covered(), help="King chapters that the tools cover."),
+-        Kpi("Equations implemented", equations_implemented(),
+-            help="Distinct King equation numbers cited in the model code."),
+-    ])
++    with st.container(key="home-hero"):
++        text, numbers = st.columns([3, 2], gap="large", vertical_alignment="center")
++        with text:
++            with st.container(key="home-eyebrow"):
++                st.markdown(f"{APP_TAGLINE.upper()} · KING (2012)")
++            st.title("Simulate a concentrator, unit by unit and as a whole plant", anchor=False)
++            st.markdown(f"{len(tools())} steady-state tools, from sieve analysis to flotation, with recycle "
++                        "circuits, mass balancing and model calibration. Every model cites King's equation "
++                        "numbers and is checked against the book's worked examples.")
++            with st.container(horizontal=True, gap="small"):
++                if FEATURED in pages and st.button("Open Flowsheet studio", key="home_open_flowsheet",
++                                                   type="primary", icon=":material/account_tree:"):
++                    st.switch_page(pages[FEATURED].st_page())
++                if st.button("Take the tour", key="home_tour", icon=":material/tour:"):
++                    tour()
++                demo_button("home_demo", width="content")
++        with numbers:
++            kpi_grid([
++                Kpi("Tools", len(tools()), help="Tool pages built so far."),
++                Kpi("Equations", equations_implemented(),
++                    help="Distinct King equation numbers cited in the model code."),
++                Kpi("King chapters", chapters_covered(), help="King chapters that the tools cover."),
++                Kpi("Checks failing", f"{counts[FAIL]} of {total}",
++                    help="Book checks whose result is outside its tolerance."),
++            ])
+ 
+ 
+ def verification(counts: dict[str, int]) -> None:
+-    """Donut of book-check statuses, or a note while no checks exist."""
++    """One bar of book-check statuses with a sentence that reads the numbers."""
+     st.subheader("Verified against the book", anchor=False)
+-    if not sum(counts.values()):
++    total = sum(counts.values())
++    if not total:
+         empty_state(":material/fact_check:", "No checks registered yet",
+                     "Each tool adds checks against the book's worked examples.")
+         return
++    st.markdown(f":gray[{total} checks: {counts[PASS]} match King's printed result, {counts[EXPLAINED]} differ "
++                f"for a documented reason (mostly printing errors in the book), {counts[REFERENCE]} are "
++                f"reference values computed by BeneSim. {counts[FAIL]} fail.]")
+     labels = [STATUS_LEGEND[s][0] for s in counts]
+     roles = [STATUS_LEGEND[s][1] for s in counts]
+-    fig, data = donut_chart(labels, list(counts.values()), roles, "Book checks by status")
++    fig, data = share_bar_chart(labels, list(counts.values()), roles, "Book checks by status")
+     show_chart(fig, data, key="home_checks")
+ 
+ 
+ def tool_card(page: PageInfo) -> None:
+-    """One tool card: icon, name, one sentence, King chapter badge and an Open link."""
++    """One tool card: coloured icon tile, name, one sentence, King chapter badge and an Open link."""
+     with st.container(border=True, key=f"card-tool-{page.path.stem}", height="stretch"):
+-        st.markdown(f"**{page.icon} {page.title}**")
++        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
++            with st.container(key=f"tile-{page.section.lower()}-{page.path.stem}", width="content"):
++                st.markdown(page.icon)
++            st.markdown(f"**{page.title}**")
+         st.caption(page.summary)
+-        if page.chapter is not None:
+-            st.badge(f"King Ch. {page.chapter}", icon=":material/menu_book:", color="blue")
+-        st.page_link(page.st_page(), label="Open", icon=":material/arrow_forward:")
++        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
++            if page.chapter is not None:
++                st.badge(f"King Ch. {page.chapter}", icon=":material/menu_book:", color="blue")
++            st.page_link(page.st_page(), label="Open", icon=":material/arrow_forward:")
+ 
+ 
+ def tool_cards() -> None:
+@@ -110,7 +119,7 @@ def tool_cards() -> None:
+                     "Tools appear here as they are built, one per prompt.")
+         return
+     for section, pages in sections.items():
+-        st.markdown(f"**{section}**")
++        st.caption(f":primary[{section.upper()}]")
+         for start in range(0, len(pages), 3):
+             for column, page in zip(st.columns(3), pages[start:start + 3]):
+                 with column:
+@@ -121,15 +130,14 @@ def how_to_use() -> None:
+     """Four numbered steps in one row."""
+     st.subheader("How to use", anchor=False)
+     for number, (column, (title, text)) in enumerate(zip(st.columns(4), STEPS), start=1):
+-        with column.container(border=True, height="stretch"):
++        with column.container(border=True, height="stretch", key=f"card-step-{number}"):
+             st.markdown(f"### :primary[{number}]")
+             st.markdown(f"**{title}**")
+             st.caption(text)
+ 
+ 
+-hero()
+ counts = check_counts(tuple(c.id for c in registered()))
+-metrics(counts)
++hero(counts)
+ verification(counts)
+ tool_cards()
+ how_to_use()
+diff --git a/ui/benesim.css b/ui/benesim.css
+new file mode 100644
+index 0000000..3737aa9
+--- /dev/null
++++ b/ui/benesim.css
+@@ -0,0 +1,118 @@
++/* BeneSim design layer (P25). Tokens, cards, headers, sidebar, tabs and the Home hero.
++   Selectors: data-testid attributes, ARIA roles and states, and st-key-KEY classes only,
++   so a Streamlit upgrade does not break them. Colours that must suit light and dark mode are
++   written as transparent tints. */
++:root {
++  --bs-brand: #0F766E;
++  --bs-brand-2: #14B8A6;
++  --bs-brand-3: #5EEAD4;
++  --bs-line: rgba(100, 116, 139, 0.24);
++  --bs-tint: rgba(20, 184, 166, 0.07);
++  --bs-shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 10px 28px -16px rgba(15, 23, 42, 0.22);
++  --bs-shadow-lift: 0 2px 6px rgba(15, 23, 42, 0.08), 0 24px 48px -24px rgba(6, 32, 42, 0.55);
++}
++
++/* Page frame and headings */
++[data-testid="stMainBlockContainer"] { padding-top: 4rem; }
++[data-testid="stHeader"] { background: transparent; }
++[data-testid="stHeading"] h1, [data-testid="stHeading"] h2 { letter-spacing: -0.02em; }
++[data-testid="stMetricValue"], [data-testid="stDataFrame"] { font-variant-numeric: tabular-nums; }
++
++/* Sidebar: soft teal glow at the top, quiet section labels, rounded links */
++[data-testid="stSidebar"] {
++  background-image: radial-gradient(120% 40% at 0% 0%, rgba(45, 212, 191, 0.16), rgba(45, 212, 191, 0) 70%);
++}
++[data-testid="stNavSectionHeader"] {
++  text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.68rem; font-weight: 600; opacity: 0.62;
++}
++[data-testid="stSidebarNavLink"] { border-radius: 10px; }
++
++/* Tool-page header band (ui/layout.page_header, key "page-hero") */
++.st-key-page-hero {
++  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 300'%3E%3Cg stroke='%230F766E' stroke-opacity='0.16' stroke-width='1.2'%3E%3Cpath d='M0 250 C120 205 230 290 350 238 S560 175 720 215' fill='none'/%3E%3Cpath d='M0 222 C115 178 225 262 345 210 S555 148 720 186' fill='none'/%3E%3Cpath d='M0 194 C110 150 220 234 340 182 S550 121 720 157' fill='none'/%3E%3Cpath d='M0 166 C105 122 215 206 335 154 S545 94 720 128' fill='none'/%3E%3Cpath d='M0 138 C100 94 210 178 330 126 S540 67 720 99' fill='none'/%3E%3Cpath d='M0 110 C95 66 205 150 325 98 S535 40 720 70' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='92' ry='40' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='62' ry='25' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='34' ry='12' fill='none'/%3E%3C/g%3E%3C/svg%3E"),
++    linear-gradient(115deg, rgba(20, 184, 166, 0.14) 0%, rgba(20, 184, 166, 0.05) 45%, rgba(20, 184, 166, 0) 80%);
++  background-repeat: no-repeat;
++  background-position: right -60px top -40px, 0 0;
++  background-size: 760px auto, cover;
++  border: 1px solid var(--bs-line);
++  border-radius: 18px;
++  padding: 1.15rem 1.5rem 1.1rem;
++  margin-bottom: 0.35rem;
++  gap: 0.45rem;
++}
++.st-key-page-group p { letter-spacing: 0.12em; font-weight: 600; font-size: 0.72rem; }
++
++/* Cards: settings panel, tool cards and other keyed "card-" containers */
++[class*="st-key-card-"] { border-radius: 16px; box-shadow: var(--bs-shadow); }
++.st-key-card-settings { background-image: linear-gradient(180deg, var(--bs-tint), rgba(0, 0, 0, 0) 140px); }
++[data-testid="stExpander"] details { border-radius: 12px; }
++[data-testid="stExpander"] summary p { font-weight: 600; }
++
++/* Result cards: wrap instead of cutting values off (ui/layout.kpi_row, key "kpis-...") */
++[class*="st-key-kpis"] > div { flex: 1 1 165px; min-width: 165px; }
++[data-testid="stMetric"] {
++  box-shadow: var(--bs-shadow);
++  background-image: linear-gradient(180deg, var(--bs-tint), rgba(0, 0, 0, 0) 75%);
++  border-top: 3px solid var(--bs-brand-2) !important;
++}
++[data-testid="stMetricLabel"] p { font-size: 0.8rem; font-weight: 600; opacity: 0.72; }
++[data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal; overflow: visible; text-overflow: clip; }
++[data-testid="stMetricValue"] { letter-spacing: -0.015em; }
++[data-testid="stMetricValue"] * { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
++
++/* Result tabs as pills */
++[data-testid="stTab"] { border-radius: 999px; padding: 0.3rem 0.95rem; margin-right: 0.2rem; }
++[data-testid="stTab"][aria-selected="true"] { background: rgba(20, 184, 166, 0.13); }
++
++/* Buttons and tables */
++[data-testid="stBaseButton-primary"] {
++  background-image: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
++  border-color: transparent;
++  box-shadow: 0 8px 18px -10px rgba(15, 118, 110, 0.8);
++}
++[data-testid="stBaseButton-secondary"]:hover { border-color: var(--bs-brand-2); }
++[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
++
++/* Home hero (app_pages/home.py, key "home-hero"): dark petrol with contour lines */
++.st-key-home-hero {
++  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 720 300'%3E%3Cg stroke='%23FFFFFF' stroke-opacity='0.1' stroke-width='1.2'%3E%3Cpath d='M0 250 C120 205 230 290 350 238 S560 175 720 215' fill='none'/%3E%3Cpath d='M0 222 C115 178 225 262 345 210 S555 148 720 186' fill='none'/%3E%3Cpath d='M0 194 C110 150 220 234 340 182 S550 121 720 157' fill='none'/%3E%3Cpath d='M0 166 C105 122 215 206 335 154 S545 94 720 128' fill='none'/%3E%3Cpath d='M0 138 C100 94 210 178 330 126 S540 67 720 99' fill='none'/%3E%3Cpath d='M0 110 C95 66 205 150 325 98 S535 40 720 70' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='92' ry='40' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='62' ry='25' fill='none'/%3E%3Cellipse cx='560' cy='62' rx='34' ry='12' fill='none'/%3E%3C/g%3E%3C/svg%3E"),
++    radial-gradient(60% 90% at 88% 10%, rgba(45, 212, 191, 0.32), rgba(45, 212, 191, 0) 70%),
++    linear-gradient(135deg, #06202A 0%, #0B2530 48%, #0E4A46 100%);
++  background-repeat: no-repeat;
++  background-position: right -80px bottom -60px, 0 0, 0 0;
++  background-size: 900px auto, cover, cover;
++  border-radius: 24px;
++  padding: 2.4rem 2.6rem 2.2rem;
++  box-shadow: var(--bs-shadow-lift);
++}
++.st-key-home-hero h1 { color: #FFFFFF; font-size: 2.55rem; line-height: 1.12; }
++.st-key-home-hero p, .st-key-home-hero li { color: rgba(226, 238, 240, 0.9); }
++.st-key-home-eyebrow p { color: #5EEAD4; letter-spacing: 0.16em; font-weight: 600; font-size: 0.74rem; }
++.st-key-home-hero [data-testid="stBaseButton-secondary"] {
++  background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.3); color: #FFFFFF;
++}
++.st-key-home-hero [data-testid="stBaseButton-primary"] {
++  background-image: linear-gradient(135deg, #2DD4BF 0%, #5EEAD4 100%);
++}
++.st-key-home-hero [data-testid="stBaseButton-primary"] * { color: #06202A; }
++.st-key-home-hero [data-testid="stMetric"] {
++  background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); box-shadow: none;
++}
++.st-key-home-hero [data-testid="stMetric"] { border-top-color: #2DD4BF !important; }
++.st-key-home-hero [data-testid="stMetricValue"], .st-key-home-hero [data-testid="stMetricLabel"] p { color: #FFFFFF; }
++
++/* Tool cards: coloured icon tile per section (key "tile-SECTION-PAGE") */
++[class*="st-key-tile-"] {
++  width: 2.6rem; min-width: 2.6rem; height: 2.6rem; flex: 0 0 auto; border-radius: 12px;
++  display: flex; align-items: center; justify-content: center;
++}
++[class*="st-key-tile-"] { gap: 0; padding: 0; }
++[class*="st-key-tile-"] [data-testid="stMarkdownContainer"], [class*="st-key-tile-"] p {
++  display: flex; align-items: center; justify-content: center; margin: 0; line-height: 1;
++}
++[class*="st-key-tile-"] [data-testid="stIconMaterial"] { font-size: 1.45rem !important; }
++[class*="st-key-tile-particles"] { background: rgba(79, 70, 229, 0.13); color: #4F46E5; }
++[class*="st-key-tile-classification"] { background: rgba(13, 148, 136, 0.14); color: #0F766E; }
++[class*="st-key-tile-comminution"] { background: rgba(194, 65, 12, 0.13); color: #C2410C; }
++[class*="st-key-tile-plant"] { background: rgba(29, 78, 216, 0.13); color: #1D4ED8; }
++[class*="st-key-tile-separation"] { background: rgba(124, 58, 237, 0.13); color: #7C3AED; }
+diff --git a/ui/charts.py b/ui/charts.py
+index b4165a8..dfd631a 100644
+--- a/ui/charts.py
++++ b/ui/charts.py
+@@ -41,28 +41,61 @@ PLOT_CONFIG: dict[str, Any] = {
+ }
+ 
+ SeriesSpec = Sequence[float] | Mapping[str, Any]
++CHART_FONT = "Inter, sans-serif"  # served by the app (static/fonts)
+ 
+ 
+ def base_layout(hovermode: str | bool = "x unified") -> dict[str, Any]:
+-    """Return the shared Plotly layout: 13 px labels, 15 px titles, legend on top, light grid."""
++    """Return the shared Plotly layout: Inter labels, a left title with the legend under it (both
++    in the top margin, so a long legend never covers the title), light grid, thin axis lines,
++    outside ticks, white hover labels and powers of ten for very large or small numbers.
++
++    No "hoverformat" on the axes: in this Plotly version it also formats the tick labels
++    (giving "10.00" and "0.000001000")."""
+     axis = {
+         "showgrid": True,
+         "gridcolor": COLORS["grid"],
+         "zeroline": False,
+-        "hoverformat": ",.4r",
+-        "title": {"font": {"size": FONT_SIZES["chart_label"]}},
++        "showline": True,
++        "linecolor": COLORS["grid"],
++        "ticks": "outside",
++        "tickcolor": COLORS["grid"],
++        "ticklen": 4,
++        "automargin": True,
++        "title": {"font": {"size": FONT_SIZES["chart_label"]}, "standoff": 8},
+     }
+     return {
+-        "font": {"size": FONT_SIZES["chart_label"]},
+-        "title": {"font": {"size": FONT_SIZES["chart_title"]}, "x": 0, "xanchor": "left"},
+-        "legend": {"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
++        "font": {"family": CHART_FONT, "size": FONT_SIZES["chart_label"]},
++        "title": {"font": {"family": CHART_FONT, "size": FONT_SIZES["chart_title"], "weight": 600},
++                  "x": 0, "xanchor": "left", "xref": "paper", "y": 0.985, "yanchor": "top", "yref": "container"},
++        "legend": {"orientation": "h", "yanchor": "top", "y": 0.91, "yref": "container", "xanchor": "left",
++                   "x": 0, "font": {"size": FONT_SIZES["chart_label"] - 1}},
+         "hovermode": hovermode,
+-        "margin": {"l": 10, "r": 10, "t": 80, "b": 10},
++        "hoverlabel": {"bgcolor": "white", "bordercolor": COLORS["border"], "font": {"family": CHART_FONT,
++                       "size": FONT_SIZES["chart_label"], "color": COLORS["text"]}},
++        "margin": {"l": 10, "r": 10, "t": 96, "b": 10},
++        "barcornerradius": 4,
+         "xaxis": dict(axis),
+         "yaxis": dict(axis),
+     }
+ 
+ 
++def number_format(values: Sequence[Any]) -> dict[str, Any]:
++    """Powers of ten on an axis whose numbers are tiny or huge (e.g. forces of 1e-11 N), otherwise
++    Plotly's plain numbers."""
++    numbers = [abs(float(v)) for v in values if isinstance(v, (int, float)) and math.isfinite(v) and v != 0]
++    if numbers and (max(numbers) < 1e-3 or max(numbers) >= 1e6):
++        return {"exponentformat": "power", "showexponent": "all"}
++    return {}
++
++
++def axis_type(values: Sequence[Any], log: bool) -> str:
++    """Plotly axis type: "log", "category" for text labels, otherwise "-" (Plotly decides).
++    Forcing "linear" on text labels draws nothing (the blank bar charts found in the review)."""
++    if log:
++        return "log"
++    return "category" if any(isinstance(v, str) for v in values) else "-"
++
++
+ def chart_config(title: str) -> dict[str, Any]:
+     """Return PLOT_CONFIG with the PNG download named after the chart title."""
+     name = re.sub(r"[^a-z0-9]+", "_", title.lower()).strip("_") or "benesim_chart"
+@@ -173,8 +206,10 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
+               annotation_position="top left")
+     fig.update_layout(**base_layout("x unified" if data["kind"] == "line" else "closest"))
+     fig.update_layout(title_text=data["title"], showlegend=len(data["series"]) > 1)
+-    fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
+-    fig.update_yaxes(title_text=data["y_title"], type="log" if data["log_y"] else "linear")
++    xs = [v for s in data["series"] for v in s["x"]]
++    ys = [v for s in data["series"] for v in s["y"]]
++    fig.update_xaxes(title_text=data["x_title"], type=axis_type(xs, data["log_x"]), **number_format(xs))
++    fig.update_yaxes(title_text=data["y_title"], type=axis_type(ys, data["log_y"]), **number_format(ys))
+     return fig
+ 
+ 
+@@ -267,8 +302,8 @@ def contour_figure(data: Mapping[str, Any]) -> go.Figure:
+                             "line": {"color": COLORS["surface"], "width": 1}})
+     fig.update_layout(**base_layout(hovermode="closest"))
+     fig.update_layout(title_text=data["title"], showlegend=True)
+-    fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
+-    fig.update_yaxes(title_text=data["y_title"], type="log" if data["log_y"] else "linear")
++    fig.update_xaxes(title_text=data["x_title"], type=axis_type(data["x"], data["log_x"]))
++    fig.update_yaxes(title_text=data["y_title"], type=axis_type(data["y"], data["log_y"]))
+     return fig
+ 
+ 
+@@ -489,3 +524,25 @@ def dense_medium_animation(curves: pd.DataFrame,
+               for cut, ash, yield_pct in points]
+     return animated_chart(frames, "Ash (%)", "Cumulative yield (%)", prefix="Cut density: ",
+                           title="Clean coal moving along the washability curve as the cut density rises")
++
++
++def share_bar_chart(labels: Sequence[str], values: Sequence[float], roles: Sequence[str],
++                    title: str) -> tuple[go.Figure, dict[str, Any]]:
++    """One horizontal bar split into coloured shares (e.g. book-check statuses), each share
++    labelled with its count and name; `roles` are colour names from ui/theme.py."""
++    data = {"kind": "share", "title": title, "labels": list(labels), "values": _plain(values),
++            "colors": [COLORS[r] for r in roles]}
++    fig = go.Figure()
++    for label, value, colour in zip(data["labels"], data["values"], data["colors"]):
++        if value <= 0:
++            continue
++        fig.add_bar(y=[""], x=[value], orientation="h", name=label, marker_color=colour,
++                    text=[f"{value:g} {label}"], textposition="inside", insidetextanchor="middle",
++                    textfont={"color": "white", "size": FONT_SIZES["chart_label"]},
++                    hovertemplate=f"{label}: %{{x:g}}<extra></extra>")
++    fig.update_layout(**base_layout(hovermode="closest"))
++    fig.update_layout(barmode="stack", showlegend=False, height=64, margin={"l": 0, "r": 0, "t": 8, "b": 0},
++                      barcornerradius=8)
++    fig.update_xaxes(visible=False)
++    fig.update_yaxes(visible=False)
++    return fig, data
+diff --git a/ui/layout.py b/ui/layout.py
+index 10debce..85130be 100644
+--- a/ui/layout.py
++++ b/ui/layout.py
+@@ -1,6 +1,7 @@
+ """Shared page parts. Tool pages call them in this order: page_header, settings_panel,
+ kpi_row, result_tabs, page_actions, status_footer."""
+ 
++import hashlib
+ from collections.abc import Mapping, Sequence
+ from dataclasses import dataclass
+ from typing import Any, NamedTuple
+@@ -56,14 +57,16 @@ class ResultTabs(NamedTuple):
+ 
+ 
+ def page_header(title: str, purpose: str, king_ref: str, group: str, icon: str) -> None:
+-    """Group label, title with icon, purpose in muted text, and King / steady-state badges."""
+-    with st.container(key="page-group"):
+-        st.caption(f":primary[{group.upper()}]")
+-    st.title(title, icon=icon, anchor=False)
+-    st.markdown(f":gray[{purpose}]")
+-    with st.container(horizontal=True, gap="small"):
+-        st.badge(king_ref, icon=":material/menu_book:", color="blue")
+-        st.badge("Steady state", icon=":material/balance:", color="gray")
++    """The header band of a tool page (key "page-hero"): section label, title with icon, purpose
++    in muted text, and King / steady-state badges."""
++    with st.container(key="page-hero"):
++        with st.container(key="page-group"):
++            st.caption(f":primary[{group.upper()}]")
++        st.title(title, icon=icon, anchor=False)
++        st.markdown(f":gray[{purpose}]")
++        with st.container(horizontal=True, gap="small"):
++            st.badge(king_ref, icon=":material/menu_book:", color="blue")
++            st.badge("Steady state", icon=":material/balance:", color="gray")
+ 
+ 
+ def settings_panel(card: str = "settings") -> tuple[DeltaGenerator, DeltaGenerator]:
+@@ -88,15 +91,19 @@ def _metric_value(kpi: Kpi) -> str:
+ 
+ 
+ def kpi_row(items: Sequence[Kpi | Mapping[str, Any]]) -> None:
+-    """Show 3 to 5 bordered metric cards with units, optional delta and sparkline."""
++    """Show 3 to 5 bordered metric cards with units, optional delta and sparkline. The cards sit in
++    a wrapping row (key "kpis-..."), so on a narrow screen they move to a second line instead of
++    cutting their values off."""
+     kpis = [k if isinstance(k, Kpi) else Kpi(**k) for k in items]
+     if not 3 <= len(kpis) <= 5:
+         raise ValueError(f"kpi_row shows 3 to 5 cards, but got {len(kpis)}.")
+-    for column, kpi in zip(st.columns(len(kpis)), kpis):
+-        delta = None
+-        if kpi.delta is not None:
+-            delta = ("+" if kpi.delta > 0 else "") + fmt(kpi.delta, kpi.unit)
+-        column.metric(kpi.label, _metric_value(kpi), delta=delta, help=kpi.help or None,
++    row_key = "kpis-" + hashlib.md5("|".join(k.label for k in kpis).encode()).hexdigest()[:10]
++    with st.container(horizontal=True, gap="small", key=row_key):
++        for kpi in kpis:
++            delta = None
++            if kpi.delta is not None:
++                delta = ("+" if kpi.delta > 0 else "") + fmt(kpi.delta, kpi.unit)
++            st.metric(kpi.label, _metric_value(kpi), delta=delta, help=kpi.help or None,
+                       border=True, chart_data=kpi.sparkline)
+ 
+ 
+@@ -161,8 +168,12 @@ def example_badge(button_key: str, check_ids: Sequence[str], ignore: Sequence[st
+     green = all(r.status in (PASS, EXPLAINED) and abs(r.diff_book) <= r.tolerance for r in results.itertuples())
+     with st.container(horizontal=True, gap="small", key=f"badges-{button_key}{'-pass' if green else ''}"):
+         for row in results.itertuples():
+-            if row.status in (PASS, EXPLAINED):
+-                book_badge(row.source.split(",")[0].removeprefix("King "), row.diff_book, row.tolerance)
++            name = row.source.split(",")[0].removeprefix("King ")
++            if row.status == EXPLAINED:
++                st.badge(f"{name}: explained difference of {fmt_pct(abs(row.diff_book))} - see Book check",
++                         icon=":material/info:", color="blue")
++            elif row.status == PASS:
++                book_badge(name, row.diff_book, row.tolerance)
+             else:
+                 status_badge(row.status, row.id)
+ 
+diff --git a/ui/style.py b/ui/style.py
+index b677484..b961bd9 100644
+--- a/ui/style.py
++++ b/ui/style.py
+@@ -1,52 +1,33 @@
+-"""The only place with CSS. The app still works, only looks plainer, without it.
++"""Loads the CSS design layer (ui/benesim.css). The app still works, only looks plainer, without it.
+ 
+ Selectors are limited to data-testid attributes and the st-key-<key> classes that
+ Streamlit gives keyed containers.
+ """
+ 
+ from collections.abc import Mapping, Sequence
++from pathlib import Path
+ 
+ import streamlit as st
+ from pandas.io.formats.style import Styler
+ 
+ from ui.theme import COLORS, FONT_SIZES
+ 
+-_CSS = f"""
+-<style>
+-/* Less empty space above the page title. */
+-[data-testid="stMainBlockContainer"] {{
+-    padding-top: 2.5rem;
+-}}
++CSS_FILE = Path(__file__).with_name("benesim.css")
+ 
+-/* Large hero title on Home (container key "card-hero"). */
+-.st-key-card-hero [data-testid="stHeading"] h1 {{
+-    font-size: {FONT_SIZES["hero_title"]}px;
+-    line-height: 1.1;
+-    padding-bottom: 0.1rem;
+-}}
+ 
+-/* Soft shadow on containers whose key starts with "card-". */
+-[class*="st-key-card-"] {{
+-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 2px 8px rgba(15, 23, 42, 0.06);
+-}}
+-
+-/* Large answer card of the goal seek (container key "card-answer"). */
+-.st-key-card-answer [data-testid="stMetricValue"] {{
+-    font-size: 2.6rem;
+-}}
+-
+-/* Spaced capitals for the group label above a page title. */
+-.st-key-page-group p {{
+-    letter-spacing: 0.08em;
+-    font-weight: 600;
+-}}
+-</style>
++def _css() -> str:
++    """The stylesheet ui/benesim.css (design layer of P25) plus the few rules that use tokens
++    from ui/theme.py."""
++    tokens = f"""
++.st-key-card-hero [data-testid="stHeading"] h1 {{ font-size: {FONT_SIZES["hero_title"]}px; line-height: 1.1; }}
++.st-key-card-answer [data-testid="stMetricValue"] {{ font-size: 2.6rem; }}
+ """
++    return f"<style>\n{CSS_FILE.read_text(encoding='utf-8')}{tokens}</style>"
+ 
+ 
+ def apply() -> None:
+     """Add BeneSim's small CSS layer to the current page."""
+-    st.html(_CSS)
++    st.html(_css())
+ 
+ 
+ def highlight_rows(styler: Styler, rows: Sequence[bool]) -> Styler:

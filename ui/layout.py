@@ -1,6 +1,7 @@
 """Shared page parts. Tool pages call them in this order: page_header, settings_panel,
 kpi_row, result_tabs, page_actions, status_footer."""
 
+import hashlib
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, NamedTuple
@@ -56,14 +57,16 @@ class ResultTabs(NamedTuple):
 
 
 def page_header(title: str, purpose: str, king_ref: str, group: str, icon: str) -> None:
-    """Group label, title with icon, purpose in muted text, and King / steady-state badges."""
-    with st.container(key="page-group"):
-        st.caption(f":primary[{group.upper()}]")
-    st.title(title, icon=icon, anchor=False)
-    st.markdown(f":gray[{purpose}]")
-    with st.container(horizontal=True, gap="small"):
-        st.badge(king_ref, icon=":material/menu_book:", color="blue")
-        st.badge("Steady state", icon=":material/balance:", color="gray")
+    """The header band of a tool page (key "page-hero"): section label, title with icon, purpose
+    in muted text, and King / steady-state badges."""
+    with st.container(key="page-hero"):
+        with st.container(key="page-group"):
+            st.caption(f":primary[{group.upper()}]")
+        st.title(title, icon=icon, anchor=False)
+        st.markdown(f":gray[{purpose}]")
+        with st.container(horizontal=True, gap="small"):
+            st.badge(king_ref, icon=":material/menu_book:", color="blue")
+            st.badge("Steady state", icon=":material/balance:", color="gray")
 
 
 def settings_panel(card: str = "settings") -> tuple[DeltaGenerator, DeltaGenerator]:
@@ -87,16 +90,21 @@ def _metric_value(kpi: Kpi) -> str:
     return f":{TEXT_COLORS[kpi.color]}[{text}]" if kpi.color else text
 
 
-def kpi_row(items: Sequence[Kpi | Mapping[str, Any]]) -> None:
-    """Show 3 to 5 bordered metric cards with units, optional delta and sparkline."""
+def kpi_row(items: Sequence[Kpi | Mapping[str, Any]], key: str | None = None) -> None:
+    """Show 3 to 5 bordered metric cards with units, optional delta and sparkline. The cards sit in
+    a wrapping row (key "kpis-..."), so on a narrow screen they move to a second line instead of
+    cutting their values off. Pass `key` when the same cards can appear twice on one page (e.g.
+    in two tabs); otherwise the row is named after the card labels."""
     kpis = [k if isinstance(k, Kpi) else Kpi(**k) for k in items]
     if not 3 <= len(kpis) <= 5:
         raise ValueError(f"kpi_row shows 3 to 5 cards, but got {len(kpis)}.")
-    for column, kpi in zip(st.columns(len(kpis)), kpis):
-        delta = None
-        if kpi.delta is not None:
-            delta = ("+" if kpi.delta > 0 else "") + fmt(kpi.delta, kpi.unit)
-        column.metric(kpi.label, _metric_value(kpi), delta=delta, help=kpi.help or None,
+    row_key = "kpis-" + (key or hashlib.md5("|".join(k.label for k in kpis).encode()).hexdigest()[:10])
+    with st.container(horizontal=True, gap="small", key=row_key):
+        for kpi in kpis:
+            delta = None
+            if kpi.delta is not None:
+                delta = ("+" if kpi.delta > 0 else "") + fmt(kpi.delta, kpi.unit)
+            st.metric(kpi.label, _metric_value(kpi), delta=delta, help=kpi.help or None,
                       border=True, chart_data=kpi.sparkline)
 
 
@@ -161,8 +169,12 @@ def example_badge(button_key: str, check_ids: Sequence[str], ignore: Sequence[st
     green = all(r.status in (PASS, EXPLAINED) and abs(r.diff_book) <= r.tolerance for r in results.itertuples())
     with st.container(horizontal=True, gap="small", key=f"badges-{button_key}{'-pass' if green else ''}"):
         for row in results.itertuples():
-            if row.status in (PASS, EXPLAINED):
-                book_badge(row.source.split(",")[0].removeprefix("King "), row.diff_book, row.tolerance)
+            name = row.source.split(",")[0].removeprefix("King ")
+            if row.status == EXPLAINED:
+                st.badge(f"{name}: explained difference of {fmt_pct(abs(row.diff_book))} - see Book check",
+                         icon=":material/info:", color="blue")
+            elif row.status == PASS:
+                book_badge(name, row.diff_book, row.tolerance)
             else:
                 status_badge(row.status, row.id)
 

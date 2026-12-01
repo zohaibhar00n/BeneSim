@@ -41,26 +41,59 @@ PLOT_CONFIG: dict[str, Any] = {
 }
 
 SeriesSpec = Sequence[float] | Mapping[str, Any]
+CHART_FONT = "Inter, sans-serif"  # served by the app (static/fonts)
 
 
 def base_layout(hovermode: str | bool = "x unified") -> dict[str, Any]:
-    """Return the shared Plotly layout: 13 px labels, 15 px titles, legend on top, light grid."""
+    """Return the shared Plotly layout: Inter labels, a left title with the legend under it (both
+    in the top margin, so a long legend never covers the title), light grid, thin axis lines,
+    outside ticks, white hover labels and powers of ten for very large or small numbers.
+
+    No "hoverformat" on the axes: in this Plotly version it also formats the tick labels
+    (giving "10.00" and "0.000001000")."""
     axis = {
         "showgrid": True,
         "gridcolor": COLORS["grid"],
         "zeroline": False,
-        "hoverformat": ",.4r",
-        "title": {"font": {"size": FONT_SIZES["chart_label"]}},
+        "showline": True,
+        "linecolor": COLORS["grid"],
+        "ticks": "outside",
+        "tickcolor": COLORS["grid"],
+        "ticklen": 4,
+        "automargin": True,
+        "title": {"font": {"size": FONT_SIZES["chart_label"]}, "standoff": 8},
     }
     return {
-        "font": {"size": FONT_SIZES["chart_label"]},
-        "title": {"font": {"size": FONT_SIZES["chart_title"]}, "x": 0, "xanchor": "left"},
-        "legend": {"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
+        "font": {"family": CHART_FONT, "size": FONT_SIZES["chart_label"]},
+        "title": {"font": {"family": CHART_FONT, "size": FONT_SIZES["chart_title"], "weight": 600},
+                  "x": 0, "xanchor": "left", "xref": "paper", "y": 0.985, "yanchor": "top", "yref": "container"},
+        "legend": {"orientation": "h", "yanchor": "top", "y": 0.91, "yref": "container", "xanchor": "left",
+                   "x": 0, "font": {"size": FONT_SIZES["chart_label"] - 1}},
         "hovermode": hovermode,
-        "margin": {"l": 10, "r": 10, "t": 80, "b": 10},
+        "hoverlabel": {"bgcolor": "white", "bordercolor": COLORS["border"], "font": {"family": CHART_FONT,
+                       "size": FONT_SIZES["chart_label"], "color": COLORS["text"]}},
+        "margin": {"l": 10, "r": 10, "t": 96, "b": 10},
+        "barcornerradius": 4,
         "xaxis": dict(axis),
         "yaxis": dict(axis),
     }
+
+
+def number_format(values: Sequence[Any]) -> dict[str, Any]:
+    """Powers of ten on an axis whose numbers are tiny or huge (e.g. forces of 1e-11 N), otherwise
+    Plotly's plain numbers."""
+    numbers = [abs(float(v)) for v in values if isinstance(v, (int, float)) and math.isfinite(v) and v != 0]
+    if numbers and (max(numbers) < 1e-3 or max(numbers) >= 1e6):
+        return {"exponentformat": "power", "showexponent": "all"}
+    return {}
+
+
+def axis_type(values: Sequence[Any], log: bool) -> str:
+    """Plotly axis type: "log", "category" for text labels, otherwise "-" (Plotly decides).
+    Forcing "linear" on text labels draws nothing (the blank bar charts found in the review)."""
+    if log:
+        return "log"
+    return "category" if any(isinstance(v, str) for v in values) else "-"
 
 
 def chart_config(title: str) -> dict[str, Any]:
@@ -173,8 +206,10 @@ def figure_from_data(data: Mapping[str, Any]) -> go.Figure:
               annotation_position="top left")
     fig.update_layout(**base_layout("x unified" if data["kind"] == "line" else "closest"))
     fig.update_layout(title_text=data["title"], showlegend=len(data["series"]) > 1)
-    fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
-    fig.update_yaxes(title_text=data["y_title"], type="log" if data["log_y"] else "linear")
+    xs = [v for s in data["series"] for v in s["x"]]
+    ys = [v for s in data["series"] for v in s["y"]]
+    fig.update_xaxes(title_text=data["x_title"], type=axis_type(xs, data["log_x"]), **number_format(xs))
+    fig.update_yaxes(title_text=data["y_title"], type=axis_type(ys, data["log_y"]), **number_format(ys))
     return fig
 
 
@@ -267,8 +302,8 @@ def contour_figure(data: Mapping[str, Any]) -> go.Figure:
                             "line": {"color": COLORS["surface"], "width": 1}})
     fig.update_layout(**base_layout(hovermode="closest"))
     fig.update_layout(title_text=data["title"], showlegend=True)
-    fig.update_xaxes(title_text=data["x_title"], type="log" if data["log_x"] else "linear")
-    fig.update_yaxes(title_text=data["y_title"], type="log" if data["log_y"] else "linear")
+    fig.update_xaxes(title_text=data["x_title"], type=axis_type(data["x"], data["log_x"]))
+    fig.update_yaxes(title_text=data["y_title"], type=axis_type(data["y"], data["log_y"]))
     return fig
 
 
@@ -489,3 +524,25 @@ def dense_medium_animation(curves: pd.DataFrame,
               for cut, ash, yield_pct in points]
     return animated_chart(frames, "Ash (%)", "Cumulative yield (%)", prefix="Cut density: ",
                           title="Clean coal moving along the washability curve as the cut density rises")
+
+
+def share_bar_chart(labels: Sequence[str], values: Sequence[float], roles: Sequence[str],
+                    title: str) -> tuple[go.Figure, dict[str, Any]]:
+    """One horizontal bar split into coloured shares (e.g. book-check statuses), each share
+    labelled with its count and name; `roles` are colour names from ui/theme.py."""
+    data = {"kind": "share", "title": title, "labels": list(labels), "values": _plain(values),
+            "colors": [COLORS[r] for r in roles]}
+    fig = go.Figure()
+    for label, value, colour in zip(data["labels"], data["values"], data["colors"]):
+        if value <= 0:
+            continue
+        fig.add_bar(y=[""], x=[value], orientation="h", name=label, marker_color=colour,
+                    text=[f"{value:g} {label}"], textposition="inside", insidetextanchor="middle",
+                    textfont={"color": "white", "size": FONT_SIZES["chart_label"]},
+                    hovertemplate=f"{label}: %{{x:g}}<extra></extra>")
+    fig.update_layout(**base_layout(hovermode="closest"))
+    fig.update_layout(barmode="stack", showlegend=False, height=64, margin={"l": 0, "r": 0, "t": 8, "b": 0},
+                      barcornerradius=8)
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return fig, data

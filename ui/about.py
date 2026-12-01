@@ -2,6 +2,7 @@
 
 APP_NAME = "BeneSim"
 APP_TAGLINE = "Mineral Processing Simulation Suite"
+APP_HEADLINE = "Simulate a concentrator, unit by unit and as a whole plant"  # Home hero title
 APP_VERSION = "1.0"
 AUTHOR = "Zohaib"
 REG_NO = "2023-MIN-06"

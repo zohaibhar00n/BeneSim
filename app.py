@@ -50,12 +50,12 @@ def sidebar_footer() -> None:
 
 
 st.set_page_config(page_title=APP_NAME, page_icon=str(ICON), layout="wide",
-                   initial_sidebar_state="expanded")
+                   initial_sidebar_state="auto")
 st.logo(str(LOGO), icon_image=str(ICON), size="large")
 style.apply()
 
 menu = st.sidebar.container()
-page = st.navigation(navigation_pages())
+page = st.navigation(navigation_pages(), expanded=True)
 motion.apply(page.title)
 motion.show_intro()
 page.run()

@@ -1,0 +1,260 @@
+PROMPT 26 - ENGINEERING FIXES FROM THE REVIEW: VALIDITY LIMITS, UNCERTAINTY, CYCLONE
+PRESSURE, DESIGN STUDY, BALL-MILL CONFIRMATION, HONEST HAND-IN AND VIVA
+
+Read CLAUDE.md and AUTOPILOT.md first. Plan first and show me the plan. Work in the stages
+below; after each stage run the tests, commit, tell me in plain words what changed, show me a
+screenshot where a page changed (tools/ui_screens.py), and wait for my OK.
+
+BeneSim is published on Streamlit Community Cloud. Work locally only. Never run git push in this
+prompt; I publish later with prompts/U4.txt.
+
+WHY THIS PROMPT
+A review rated BeneSim 7.8/10: the models reproduce King well, but the app never says when a
+result is physically unrealistic, the reconciled flows have no uncertainty, the cyclone head is
+fixed whatever the flow, there is no design study (a CEP needs one: conflicting requirements),
+the ball-mill model is unconfirmed, and the hand-in needs an honest method statement and viva
+preparation. The interface fixes from that review are in P25. This prompt does the rest.
+Every number quoted below was computed with BeneSim's own engine plus the equations written
+independently in kit_assets/p26/p26_reference.py. Use the numbers as test values; do not copy
+code from that script into the app - write the app code yourself and check it against them.
+
+STAGE 0 - PREFLIGHT
+1. P25 must be finished: "git log --oneline" shows a commit starting "P25:". If not, stop and
+   tell me to finish P25 first.
+2. Run the full test suite; it must pass. Save models/checks.run_all() to
+   docs/p26_checks_before.csv (id, value, status).
+3. Run .venv/Scripts/python.exe kit_assets/p26/p26_reference.py. It writes
+   kit_assets/p26/design_grid_check.csv; compare it with design_grid_reference.csv (relative
+   difference at most 1e-3 in every number). If they differ, stop and tell me: the engine has
+   changed since the review and the test values below need recomputing.
+
+RULES FOR THIS PROMPT (on top of CLAUDE.md)
+1. No existing equation, constant, default or engineering expected value changes. At the end,
+   docs/p26_checks_after.csv must equal docs/p26_checks_before.csv for every existing check.
+   Do not add book checks (the Home figure "40 checks" stays); new behaviour gets pytest tests.
+2. Every new threshold is labelled in the app with its basis, exactly as given below:
+   "physics", "published equation (source)" or "engineering judgement - adjustable". Never
+   present engineering judgement as a published value.
+3. Every new equation shows its source in the app, the docstring and docs/REPORT_NOTES.md.
+4. Interface tests may be updated where a page gains a section; list each change and why in
+   docs/QUESTIONS.md. Engineering tests may not change.
+5. ASCII in code, CSS rules of P25 (no "<" in CSS, stable selectors), no new dependency.
+
+STAGE 1 - PHYSICAL VALIDITY CHECKS (models/validity.py)
+The default grinding template makes an underflow of 87.5 % solids by mass = 66.7 % by volume
+(ore 3.5 t/m3), and a 60 mm spigot gives 99.7 % by volume - almost dry solids - with no
+warning. Plitt's water split has no spigot-capacity limit, so the model can send more solids to
+the spigot than can flow out of it; a real cyclone ropes long before that.
+1. models/validity.py with a frozen dataclass Limits and a Finding (level "info", "warning" or
+   "error"; where; quantity; value; limit; message; basis):
+   - UF_WARN = 0.55 solids volume fraction of a cyclone underflow: level "warning", message
+     "Dense underflow: roping is likely", basis "engineering judgement - adjustable (set it from
+     a roping criterion you can cite or from plant data)".
+   - UF_LIMIT = 0.64: level "error", message "Underflow denser than a random packing of equal
+     spheres: outside the range where the cyclone model can be trusted; a real cyclone would
+     rope", basis "physics: random close packing of equal spheres is about 0.64 by volume (a
+     wide size distribution packs somewhat denser, so this is a plausibility limit, not an
+     impossibility)".
+   - CL_WARN = 400 % circulating load: level "warning", "Very high circulating load: check mill
+     and pump capacity", basis "engineering judgement - adjustable".
+   - HEAD_TOL = 0.25: in fixed-head mode, level "info" when the head that Plitt's pressure
+     equation needs for the actual flow (Stage 3, kP = 1) differs from the fixed head by more
+     than 25 %: "At this flow the Plitt pressure equation needs about X m of head; the model uses
+     Y m. Switch on head from flow to compare." basis "published equation (Plitt 1976)".
+   Solids volume fraction of a stream = solids_volume_m3_h / volume_flow_m3_h (water 1 t/m3).
+2. check_unit(...) for one cyclone result and check_plant(plant, result, limits) for a solved
+   flowsheet: every stream leaving a cyclone unit (Plitt or simple) by its underflow port, the
+   circulating load of every recycle, and the head check of every fixed-head Plitt unit.
+   One finding per quantity: the highest level that applies (an underflow above UF_LIMIT gives
+   only the error, not the warning as well).
+3. Show the findings, colour by level (st.warning / st.error / st.info via ui/layout, one short
+   line each, an expander "Why?" with the basis): on the Hydrocyclone page under the result
+   cards, in the Flowsheet studio Overview tab above the stream table, and as a "Validity"
+   paragraph in the Word report when a flowsheet is included. Add a "Solids (% by volume)"
+   column to the flowsheet stream table.
+4. A settings expander "Validity limits" (Flowsheet studio and Hydrocyclone page) lets me
+   change UF_WARN, UF_LIMIT and CL_WARN; defaults as above; a "Reset" button.
+5. Tests (tests/test_validity.py), grinding template with fixed head:
+   - default: UF 0.6667 by volume -> one "error"; CL 238.5 % -> no CL finding; head info:
+     Plitt needs 7.04 m against 3.81 m (+85 %).
+   - spigot Du 0.085 m: UF 0.5721 -> "warning"; Du 0.090 m: 0.5350 -> no UF finding;
+     Du 0.100 m: UF 0.4827, CL 455.0 % -> CL "warning"; Du 0.060 m: UF 0.9966 -> "error".
+   - Du 0.050 m: the cyclone raises its "water split Rf ... lies outside 0 to 1" ValueError; the
+     Flowsheet studio shows it as a red message, not a traceback (AppTest).
+   - King Example 10.2 single cyclone (417.96 t/h, 66.9 % solids, 3.5 t/m3, 3 cyclones,
+     H 3.81 m): no head info (Plitt needs 4.29 m, +12.5 %).
+   Tolerance: relative 1e-3.
+6. The Home page and the demo project still run; the default template now shows the red
+   underflow message. That is intended: docs/USER_GUIDE.md (Flowsheet studio section) explains
+   it in three sentences and points to the design study.
+Commit "P26a: physical validity checks".
+
+STAGE 2 - UNCERTAINTY OF RECONCILED FLOWS (Mass balance page)
+1. In models/massbal.reconcile_flows add to FlowReconciliation: covariance (n x n) and
+   reconciled_sigma, from V^ = V - V A^T (A V A^T)^-1 A V with V = diag(sigma^2) (standard
+   least-squares result; cite it as "covariance of least-squares reconciled values", e.g.
+   Narasimhan and Jordache, Data Reconciliation and Gross Error Detection, 2000). Clip tiny
+   negative diagonal values from rounding to 0. Existing fields and values stay identical.
+2. Mass balance page table: columns "Reconciled (t/h)", "+- 1 sd (t/h)", "95 % interval
+   (t/h)" (1.96 sd), "sd after / sd before". One sentence under the table: "Reconciliation
+   uses the node balances as extra information, so every reconciled flow is known more
+   precisely than it was measured." Add the same columns to the Excel/CSV export.
+3. Tests:
+   - single node F = C + T, measured 100, 61, 41 with sigma 2, 1, 1: reconciled 101.333,
+     60.667, 40.667 (J 0.6667); sd after 1.1547, 0.9129, 0.9129.
+   - grinding survey (fresh feed, mill discharge, cyclone feed, underflow, overflow) 160, 395,
+     560, 380, 166 t/h, sigma 2 %: reconciled 163.217, 389.057, 552.274, 389.057, 163.217;
+     sd after 2.2656, 4.9396, 5.2489, 4.9396, 2.2656.
+   - A V^ A^T = 0 (within 1e-9) and V^ symmetric for both.
+Commit "P26b: uncertainty of reconciled flows".
+
+STAGE 3 - CYCLONE FEED HEAD FROM THE FLOW (optional mode, off by default)
+King's model takes the head H as an input (3.81 m in Example 10.2). In a closed circuit the
+flow changes, but the head stays fixed: diluting the cyclone feed from 66.9 to 58 % solids sends
+2.4 times the flow through the same cyclones at the same head. Plitt's pressure equation links
+flow and head.
+1. Equation (Plitt 1976, original units; source: L.R. Plitt, "A mathematical model of the
+   hydrocyclone classifier", CIM Bulletin 69(776), 1976; as given on the SysCAD help page
+   "Cyclone", Plitt pressure drop):
+       dP = kP * 1.88 Q^1.78 exp(0.0055 Cv) / (Dc^0.37 Di^0.94 h^0.28 (Du^2 + Do^2)^0.87)
+   dP in kPa; Q in L/min per cyclone; Dc, Di, Do, Du, h in cm; Cv = feed solids in % by
+   volume; free discharge of both products. Head H = dP / (rho_pulp * 9.81), m of slurry
+   (rho_pulp in t/m3, as models/cyclone.head_from_pressure). kP is a calibration factor
+   (default 1.0), like kS, kD and kL.
+   Check the units: Plitt's water-split constant 1.9 in these units becomes King's 3.79 in SI
+   (1.9 * (1e4)^0.36 * 100^0.54 / 100^1.11 = 3.791); write that as a test. Ask me to look in my
+   copy of King Sec. 4.4 whether King prints this pressure equation; if he does, add his
+   equation number to the citation. If my copy disagrees with the form above, stop and show me.
+2. In models/cyclone.py add plitt_pressure_kpa(...), plitt_head_m(feed, Dc, Di, Do, Du, h,
+   n_cyclones, kP) and cyclone_plitt_flow(feed, Dc, Di, Do, Du, h, n_cyclones, kS, kD, kL, kP),
+   which computes H from its own feed and then calls cyclone_plitt unchanged; its results add
+   "head_m", "pressure_kpa" and "kP". Add calibrate_kP(measured_head_m, ...) = measured head /
+   head with kP = 1. cyclone_plitt itself does not change.
+3. Register cyclone_plitt_flow in models/unit_library.py ("Hydrocyclone, Plitt, head from
+   flow"). In models/templates.py the grinding template gets the setting
+   cyclones.head_mode = "fixed" (default, King) or "flow" plus cyclones.kP = 1.0; with "fixed"
+   everything is as before. Hydrocyclone page: a switch "Feed head: fixed / from flow", the kP
+   input, a "Calibrate kP from a measured head" helper and cards for pressure (kPa) and head (m).
+   Flowsheet studio: the same switch in the grinding template settings.
+4. Tests (relative tolerance 1e-3):
+   - SI form: the same equation with Q in m3/s, sizes in m and exp(0.55 phi) has the constant
+     131.60; both forms agree to 1e-9 on any input.
+   - Example 10.2 feed (417.96 t/h solids, 66.9 % by mass, 3.5 t/m3, 3 cyclones, Dc 0.38, Di
+     0.100, Do 0.152, Du 0.076, h 1.281 m): Q 108.74 m3/h per cyclone, feed 0.3661 by volume,
+     dP 80.52 kPa, pulp 1.9152 t/m3, H 4.286 m; calibrate_kP(3.81) = 0.8890.
+   - Grinding template, head_mode "flow", kP 1: converges; CL 225.9 %, underflow 89.65 % by mass
+     = 71.22 % by volume, product P80 392.2 um, water added 179.8 t/h, head 6.581 m.
+   - head_mode "fixed": every existing number identical (the book checks file proves it).
+Commit "P26c: cyclone head from flow".
+
+STAGE 4 - DESIGN STUDY: THE CYCLONE BATTERY (new page, Plant section)
+The CEP needs a problem with conflicting requirements. Here it is, with real numbers: diluting
+the cyclone feed makes the product finer but raises the circulating load, the water use and
+the flow; a bigger spigot thins the underflow (less roping) but makes the product coarser; more
+cyclones handle the flow but cost money. Fixed head and head from flow give different answers.
+1. models/design_study.py: run_grid(fresh_tph, n_values, du_values_m, sump_values_pct,
+   head_mode, kP, limits, max_passes=2000) -> DataFrame, one row per combination: n cyclones,
+   Du (mm), cyclone feed solids (% by mass), CL (%), underflow solids (% by mass and % by
+   volume), product P80 (um), water added (t/h), overflow solids (% by mass), flow per cyclone
+   (m3/h), feed head used (m), head Plitt needs (m, kP 1), passes, meets limits (yes/no) and the
+   reasons it fails. A point that does not converge or raises a ValueError is a row with
+   "no result" and the reason, never a crash. Limits are inputs (defaults: P80 at most 400 um,
+   underflow at most UF_WARN, CL at most CL_WARN), labelled "my design limits".
+2. app_pages/design_study.py "Design study" in the Plant section: inputs (fresh feed, head mode,
+   kP, the value lists - defaults n 3, 4, 5, 6; Du 76, 85, 90, 95, 100 mm; feed solids 60, 62,
+   64, 66.9 %), a Run button with a progress bar (cache the grid), the table with rows that meet
+   the limits highlighted, a scatter chart of P80 against circulating load (colour = underflow %
+   by volume, marker = meets / fails, hover shows all inputs), and CSV/Excel export. An expander
+   "How to use this in your CEP" with the questions of item 4. Use ui/layout and ui/charts only.
+3. Tests: run_grid on the defaults must match kit_assets/p26/design_grid_reference.csv (all
+   160 rows, both head modes, relative 1e-3). Spot values to quote in the test file:
+   - fixed, 3 cyclones, Du 76, 66.9 %: CL 238.5 %, UF 66.67 % vol, P80 400.4 um, water 176.9 t/h
+   - fixed, 3, 76, 60 %: CL 434.9 %, P80 357.2 um, water 429.3 t/h, Plitt head needed 23.91 m
+   - fixed, 6, 85, 62 %: CL 353.6 %, UF 52.13 % vol, P80 394.8 um, meets the default limits
+   - flow, 6, 85, 62 %: CL 349.0 %, UF 52.85 % vol, P80 392.5 um, head 4.34 m, meets them
+   - flow, 3, 76, 60 %: UF 88.8 % vol -> fails (error level)
+   With the default limits exactly 3 of 80 points meet them in each head mode.
+4. docs/DESIGN_STUDY.md (for my report; I write the conclusion myself): the design question,
+   the variables and ranges, the limits and their basis, the method (BeneSim, both head modes),
+   the result tables pasted from the page export, two charts, then these headings with EMPTY
+   space under each for me: "Which design I choose and why", "What it costs (cyclones, water,
+   pump head)", "What I am not sure of (model limits)", "What I would measure in the plant to
+   check it". Under each heading put 2 or 3 guiding questions in italics, not answers.
+5. Add to the Sensitivity studio flowsheet targets the metrics "<stream> solids by volume" for
+   cyclone underflows and "Water added" (models/sensitivity_targets._plant_metrics).
+Commit "P26d: design study", then show me the Design study page and wait.
+
+STAGE 5 - CONFIRM THE BALL-MILL MODEL AND ADD MY OWN DATA
+1. Ball mill: King pp. 202-252 are missing from my PDF, so models/mill.py Part B says
+   "UNCONFIRMED". Ask me to photograph those pages from a library copy and put the photos in
+   docs/king_pages/ (any names). If the folder is empty, skip this item, write "still
+   unconfirmed" in docs/QUESTIONS.md, and go on.
+   If photos are there: read them, and for every equation and constant in Part B list in
+   docs/MILL_CONFIRMATION.md: King's equation number and page, what King prints, what the code
+   uses, same or different. Photos of a damaged book can be misread too: ask me to confirm each
+   row (yes / no / unsure) before you change anything. Only rows I confirm remove the
+   UNCONFIRMED label; a confirmed difference becomes a code fix with a test, and a check whose
+   value King prints changes from "Reference" to a book comparison. Never change a check's
+   expected value to make it pass.
+2. Reference checks: list the 19 "Reference" checks in a table in docs/QUESTIONS.md with one
+   column "Does King print this result? Page?" and ask me to fill it from my copy (in batches
+   of 5). Convert only the ones I give a page for.
+3. My own data: create data/own/README.txt and data/own/sieve_template.csv (size um, mass
+   retained g). The Size analysis page gets "Load my lab data" when a file is there. In
+   docs/REPORT_NOTES.md add a section "Validation with my own data" with a placeholder table,
+   and ask me whether I have lab sieve results from my own lab work to use.
+Commit "P26e: ball-mill confirmation and own data".
+
+STAGE 6 - HONEST HAND-IN, CLEAN-UP AND VIVA
+1. Supervisor: ask me for my supervisor's name and replace "[Supervisor name]" everywhere.
+2. AI use statement: docs/AI_USE.md, a draft for me to rewrite in my own words: BeneSim was
+   built with an AI coding assistant (Claude Code) working from prompts I wrote and ran (they
+   are in prompts/); what I decided (scope, models, tolerances, my answers in QUESTIONS.md, the
+   design study conclusion); how results were checked (40 book checks, the test suite, the
+   independent reference script, the review); what I would do differently. Add one line on the
+   About/Help page: "Developed by <my name and registration number, as on the report cover>
+   with the help of an AI coding assistant; models from King (2012); results checked against
+   the book or by tests." Do not hide or
+   delete the prompts.
+3. tools/make_handin.py builds dist/BeneSim_hand_in.zip: app, models, ui, app_pages, reports,
+   data, assets, static, docs (without docs/ui_review), tests, .streamlit, requirements.txt,
+   README.md, SETUP.md, run_app.bat; no __pycache__, .pytest_cache, .venv, .vscode, .git, logs
+   or dist. Ask me once whether the AI build material (prompts/, CLAUDE.md, AUTOPILOT.md,
+   ORDER.txt, run_all.ps1, kit_assets/, docs/plans, docs/done) goes in a development/ folder
+   inside the zip (recommended: it shows the method honestly) or stays out. Print the zip size;
+   unzip it to a temporary folder and run the tests there to prove it is complete.
+4. docs/VIVA.md: likely examiner questions with short answers in plain English, every number
+   taken from the app (run it; do not write numbers from memory):
+   a) Why does Example 10.2 differ from King by about 1.4 %? (find the check and its note -
+      the ore density of 3500 kg/m3 is assumed)
+   b) What is the difference between d50 and d50c, and what is the bypass Rf?
+   c) Why does the circulating load rise when the spigot gets bigger?
+   d) The reconciliation gives J = 4.18 against 7.81: what does that mean, and why 3 degrees of
+      freedom? What does "+- 2.27 t/h" on the fresh feed mean?
+   e) Is 87.5 % solids by mass in the underflow plausible? (66.7 % by volume; the validity
+      check; what roping is; what Plitt's model does not include)
+   f) Why does a fixed head stop being realistic when you dilute the cyclone feed?
+   g) Which design did the study suggest, and what are its costs? (leave the answer for me -
+      write "my answer:" and the numbers I should quote)
+   h) Why is the ball-mill model marked unconfirmed, and what did you do about it?
+   i) What are the limits of the models in BeneSim? (empirical fits, steady state, ranges)
+   j) What exactly did the AI do and what did you do?
+5. docs/QUESTIONS.md: list every item that still waits for me ("please confirm", "fill in",
+   "[...]", "unconfirmed", unanswered choices). Ask me about them in groups of at most 5 with
+   short choices; write each answer under its item ("Answer, date: ..."); change code only
+   where an answer requires it.
+Commit "P26f: hand-in, AI use statement and viva notes".
+
+FINISH
+- Save docs/p26_checks_after.csv; it must equal docs/p26_checks_before.csv for all 40 checks
+  (show me the comparison). Full test suite passes.
+- docs/REPORT_NOTES.md: sections for validity limits (with their basis), reconciliation
+  uncertainty, the Plitt pressure equation (source and units), and the design study method.
+- docs/USER_GUIDE.md: the Design study page, the validity messages and the head switch.
+- tools/ui_screens.py --pages design_study,flowsheet,hydrocyclone,mass_balance --widths 1366,1920
+  and --dark: look at every screenshot and fix what you see.
+- DONE checklist of CLAUDE.md; commit "P26: validity limits, uncertainty, cyclone head, design
+  study, honest hand-in"; annotated tag: git tag -a v1.2 -m "BeneSim 1.2".
+- Do not push. Tell me in six plain sentences what changed, what I must still do myself
+  (rewrite AI_USE.md and the design-study conclusion in my own words, answer QUESTIONS.md,
+  read VIVA.md), and to run prompts/U4.txt to publish.

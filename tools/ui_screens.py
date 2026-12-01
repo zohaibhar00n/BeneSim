@@ -1,0 +1,143 @@
+"""BeneSim visual check: start the app, open every page, press "Load book example", and save
+screenshots, so the interface can be reviewed by looking at real pages.
+
+Usage (from the project folder, with the project environment):
+    .venv/Scripts/python.exe tools/ui_screens.py                 all pages, 3 widths, light
+    .venv/Scripts/python.exe tools/ui_screens.py --dark          the same in dark mode
+    .venv/Scripts/python.exe tools/ui_screens.py --phone         all pages at 390 x 844
+    .venv/Scripts/python.exe tools/ui_screens.py --guide         docs/screenshots/<name>.png for USER_GUIDE.md
+    .venv/Scripts/python.exe tools/ui_screens.py --pages home,hydrocyclone --widths 1366
+
+Needs Playwright in the project environment (a development tool, NOT in requirements.txt):
+    .venv/Scripts/python.exe -m pip install playwright
+It drives the Microsoft Edge that comes with Windows (channel "msedge"), so no browser download
+is needed. Screenshots go to docs/ui_review/ (or docs/screenshots/ with --guide).
+"""
+
+from __future__ import annotations
+
+import argparse
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SIZES = {1366: 768, 1536: 864, 1920: 1080}
+# USER_GUIDE.md names that are not simply the page file name
+GUIDE_EXTRA = {"page_layout": ("hydrocyclone", None), "flowsheet_overview": ("flowsheet", None),
+               "flowsheet_diagram": ("flowsheet", "Diagram"), "flowsheet_builder": ("flowsheet", "Builder")}
+
+
+def free_port() -> int:
+    """A free TCP port on this computer."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def start_app(port: int) -> subprocess.Popen:
+    """Start BeneSim headless on `port` and wait until it answers (at most 60 s)."""
+    cmd = [sys.executable, "-m", "streamlit", "run", "app.py", "--server.headless", "true",
+           "--server.port", str(port), "--browser.gatherUsageStats", "false"]
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/_stcore/health", timeout=1)
+            return proc
+        except OSError:
+            time.sleep(0.5)
+    proc.kill()
+    raise SystemExit("The app did not start within 60 s.")
+
+
+def settle(page, extra: float = 1.5) -> None:
+    """Wait until Streamlit has finished running the page, then a little longer for charts."""
+    try:
+        page.wait_for_selector('[data-testid="stStatusWidget"]', state="detached", timeout=60000)
+    except Exception:
+        pass
+    time.sleep(extra)
+
+
+def page_names() -> list[str]:
+    """URL names of the pages in ui/registry.py ("home" for the default page)."""
+    sys.path.insert(0, str(ROOT))
+    from ui.registry import existing_pages
+    return ["home" if p.default else p.path.stem for p in existing_pages()]
+
+
+def launch(playwright, browser_path: str | None):
+    """Edge on Windows; Chrome or a given browser executable otherwise."""
+    if browser_path:
+        return playwright.chromium.launch(executable_path=browser_path)
+    for channel in ("msedge", "chrome"):
+        try:
+            return playwright.chromium.launch(channel=channel)
+        except Exception:
+            continue
+    return playwright.chromium.launch()
+
+
+def shoot(args: argparse.Namespace) -> None:
+    """Take the screenshots described by the command-line arguments."""
+    from playwright.sync_api import sync_playwright
+    names = args.pages.split(",") if args.pages else page_names()
+    out = ROOT / "docs" / ("screenshots" if args.guide else "ui_review")
+    out.mkdir(parents=True, exist_ok=True)
+    port = free_port()
+    proc = start_app(port)
+    jobs = []
+    if args.guide:
+        jobs = [(n, n, None) for n in names] + [(k, v[0], v[1]) for k, v in GUIDE_EXTRA.items()]
+    try:
+        with sync_playwright() as p:
+            browser = launch(p, args.browser_path)
+            scheme = "dark" if args.dark else "light"
+            sizes = [(390, 844)] if args.phone else [(w, SIZES.get(w, 1080)) for w in args.widths]
+            for width, height in sizes:
+                ctx = browser.new_context(viewport={"width": width, "height": height}, color_scheme=scheme)
+                page = ctx.new_page()
+                todo = jobs or [(n, n, None) for n in names]
+                for label, name, tab in todo:
+                    page.goto(f"http://127.0.0.1:{port}/" + ("" if name == "home" else name))
+                    page.wait_for_selector('[data-testid="stApp"]', timeout=60000)
+                    settle(page, 5.0 if name == todo[0][1] else 2.0)  # the first page also plays the intro
+                    button = page.get_by_role("button", name="Load book example")
+                    if button.count():
+                        try:
+                            button.first.click(timeout=5000)
+                            settle(page)
+                        except Exception:
+                            print(f"  {label}: could not press Load book example (something covers it)")
+                    if tab:
+                        page.get_by_role("tab", name=tab).first.click()
+                        settle(page, 1.0)
+                    file = out / (f"{label}.png" if args.guide else f"{label}_{width}_{scheme}.png")
+                    page.screenshot(path=str(file), full_page=False)
+                    errors = page.locator('[data-testid="stException"]').count()
+                    print(f"{file.relative_to(ROOT)}" + (f"  ({errors} error box(es) on the page)" if errors else ""))
+                ctx.close()
+            browser.close()
+    finally:
+        proc.terminate()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--pages", default="", help="comma-separated page names (default: all)")
+    parser.add_argument("--widths", type=lambda s: [int(w) for w in s.split(",")], default=[1366, 1536, 1920])
+    parser.add_argument("--dark", action="store_true", help="dark colour scheme")
+    parser.add_argument("--phone", action="store_true", help="390 x 844 phone screen")
+    parser.add_argument("--guide", action="store_true", help="1920 x 1080 shots named for USER_GUIDE.md")
+    parser.add_argument("--browser-path", default=None, help="path of a Chromium-based browser (optional)")
+    args = parser.parse_args()
+    if args.guide:
+        args.widths = [1920]
+    shoot(args)
+
+
+if __name__ == "__main__":
+    main()
