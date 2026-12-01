@@ -12,9 +12,9 @@ from models.project import (MINERALS_FILE, USER_SOURCE, feed_csv, feed_from_csv,
                             read_minerals, stream_from_points)
 from models.stream import Stream
 from ui.charts import show_chart, size_curve_chart
-from ui.format import fmt_table, unit_symbol
+from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import BOOK_FEEDS, book_feeds, delete_feed, keep_feed, rename_feed, stored_feeds
-from ui.layout import Kpi, kpi_row, page_header, section, settings_panel, show_error
+from ui.layout import Kpi, card_cells, info_card, kpi_row, page_header, section, settings_panel, show_error
 from ui.project import demo_button
 from ui.state import page_key
 
@@ -144,6 +144,25 @@ def manage_section() -> None:
             st.button("Delete", key=key("delete"), icon=":material/delete:", on_click=delete_stored)
 
 
+def choose_preview(name: str) -> None:
+    """Button callback of a feed card: show this feed in the preview."""
+    st.session_state[key("preview")] = name
+
+
+def feed_cards(feeds: dict[str, tuple[str, Stream]]) -> None:
+    """A card per feed, two to a row: book feeds in teal, stored feeds in blue, each with its key
+    numbers and a Preview button."""
+    book = set(book_streams())
+    rows = [feed_row(name, source, stream) for name, (source, stream) in feeds.items()]
+    for n, (cell, row) in enumerate(zip(card_cells(len(rows), 2), rows)):
+        with cell, info_card(f"feed-{n}", ":material/input:", row["Name"], row["Source"],
+                             "brand" if row["Name"] in book else "plant"):
+            st.markdown(f"{fmt(row['Solids (t/h)'], 't/h')} · {fmt_pct(row['Solids (%)'] / 100.0)} solids · "
+                        f"D80 {fmt(row['D80 (um)'], 'um')}")
+            st.button("Preview", key=key(f"preview_{n}"), icon=":material/show_chart:", on_click=choose_preview,
+                      args=(row["Name"],), help="Draw this feed's size curve below.")
+
+
 def preview(feeds: dict[str, tuple[str, Stream]]) -> None:
     """Size curve of one feed and its CSV export."""
     names = list(feeds)
@@ -173,9 +192,13 @@ def feeds_tab() -> None:
                  Kpi("Book feeds", len(book_streams()), help="Sieve analyses of King (2012) in data/."),
                  Kpi("Stored feeds", len(stored_feeds()),
                      help="Feeds stored by pages, imported from CSV or opened with the project.")])
-        table = feeds_table(feeds).rename(columns=unit_symbol)
-        st.dataframe(fmt_table(table, {"Solids (%)": "percent", "Particle types": "int"}), hide_index=True,
-                     width="stretch")
+        st.subheader("Feeds", anchor=False)
+        feed_cards(feeds)
+        with st.expander("Table of all feeds", icon=":material/table:"):
+            table = feeds_table(feeds).rename(columns=unit_symbol)
+            st.dataframe(fmt_table(table, {"Solids (%)": "percent", "Particle types": "int"}), hide_index=True,
+                         width="stretch")
+        st.subheader("Preview", anchor=False)
         preview(feeds)
 
 
@@ -231,6 +254,7 @@ def minerals_tab() -> None:
                  Kpi("From the prompts", len(book), help=f"Particle data used in the prompts ({MINERALS_FILE.name})."),
                  Kpi("Added by you", len(added), help=f"Minerals you added; without a source they are marked "
                                                       f"{USER_SOURCE}.")])
+        st.subheader("Minerals", anchor=False)
         shown = table.rename(columns=MINERAL_COLUMNS).rename(columns=unit_symbol)
         st.dataframe(fmt_table(shown, {unit_symbol("Density (kg/m3)"): "int"}), hide_index=True, width="stretch")
         st.caption("Densities are of the solid minerals. Each value comes from the source given; BeneSim adds no "

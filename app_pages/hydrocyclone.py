@@ -446,17 +446,28 @@ def simple_equations(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any])
     ]
 
 
-def cards(streams: dict[str, Stream], r: dict[str, Any]) -> None:
-    """The five result cards."""
+SPARK_NOTE = " The small line: the what-if against spigot diameter (Charts tab)."
+
+
+def spark(spigots: pd.DataFrame | None, column: str) -> list[float] | None:
+    """A what-if column as the sparkline of a result card (the spigots with an answer), or None."""
+    return None if spigots is None else [float(v) for v in spigots[column].dropna()]
+
+
+def cards(streams: dict[str, Stream], r: dict[str, Any], spigots: pd.DataFrame | None = None) -> None:
+    """The five result cards; with the Plitt model, cut size and water split carry a sparkline of
+    the what-if against spigot diameter."""
     feed = streams["Feed"]
     several = " The other particle types are in the Table tab." if len(feed.types) > 1 else ""
+    note = SPARK_NOTE if spigots is not None else ""
     kpi_row([
         Kpi(f"Cut size d50c{suffix(feed, 0)}", r["d50c"], "um",
             "Corrected cut size: equal chances of underflow and overflow once the bypass is removed."
-            + several),
+            + several + note, sparkline=spark(spigots, "d50c (um)")),
         Kpi("Sharpness λ", r["lam"], help=f"Sharpness index SI = d25/d75 = {fmt(r['SI'])}."),
         Kpi("Water to underflow", fmt_pct(r["water_to_underflow"]),
-            help="Share of the feed water that goes to the underflow (Rf, equal to the bypass α)."),
+            help="Share of the feed water that goes to the underflow (Rf, equal to the bypass α)." + note,
+            sparkline=spark(spigots, "Water to underflow (%)")),
         Kpi("Underflow solids", fmt_pct(streams["Underflow"].percent_solids / 100.0),
             help="Solids by mass in the underflow."),
         Kpi("Overflow solids", fmt_pct(streams["Overflow"].percent_solids / 100.0),
@@ -506,7 +517,7 @@ def show_results(inp: Inputs) -> None:
         show_error(exc)
         return
     streams = {"Feed": inp.feed, "Underflow": underflow, "Overflow": overflow}
-    cards(streams, r)
+    cards(streams, r, spigots)
     tabs = result_tabs()
     with tabs.charts:
         charts = show_charts(inp, streams, r, spigots)

@@ -414,20 +414,23 @@ def node_table(net: Network, r: FlowReconciliation) -> pd.DataFrame:
 
 
 def flow_charts(net: Network, r: FlowReconciliation) -> list[dict]:
-    """Bar chart of the standardised adjustments and, for a flowsheet, its diagram with the reconciled flows."""
-    fig, data = bar_chart(list(r.names), r.standardised, "Standardised adjustment of each stream", "Stream",
-                          "Standardised adjustment |x̂ − x|/σ (-)")
-    show_chart(fig, data, key=key("chart_adjustments"))
+    """For a flowsheet, its diagram with the reconciled flows first (the main visual), then the bar
+    chart of the standardised adjustments."""
+    charts = []
     if net.plant is None:
         st.info("The single node has no flowsheet to draw: choose a template or the Builder flowsheet.",
                 icon=":material/info:")
-        return [data]
-    labels = {n: f"{n}<br>{fmt(v, 't/h')} reconciled<br>{fmt(m, 't/h')} measured"
-              for n, v, m in zip(r.names, r.reconciled, r.measured)}
-    fig, drawing = flowsheet_diagram(net.plant, net.result, net.positions, title="Flowsheet with the reconciled flows",
-                                     routes=net.routes, labels=labels)
-    show_chart(fig, drawing, key=key("chart_flowsheet"))
-    return [data, drawing]
+    else:
+        labels = {n: f"{n}<br>{fmt(v, 't/h')} reconciled<br>{fmt(m, 't/h')} measured"
+                  for n, v, m in zip(r.names, r.reconciled, r.measured)}
+        fig, drawing = flowsheet_diagram(net.plant, net.result, net.positions,
+                                         title="Flowsheet with the reconciled flows", routes=net.routes, labels=labels)
+        show_chart(fig, drawing, key=key("chart_flowsheet"))
+        charts.append(drawing)
+    fig, data = bar_chart(list(r.names), r.standardised, "Standardised adjustment of each stream", "Stream",
+                          "Standardised adjustment |x̂ − x|/σ (-)")
+    show_chart(fig, data, key=key("chart_adjustments"))
+    return [*charts, data]
 
 
 def flow_equations(r: FlowReconciliation) -> list[dict]:

@@ -981,6 +981,38 @@ written down so you can change it.
 273. **Float tests (Stage B 9).** test_crusher.py::test_crusher_jaw_product and
      test_crushers_page.py::test_jaw_product_table_shows_the_reference_values compare 100.0 with
      `pytest.approx(100.0, abs=1e-9)`; the expected value is unchanged.
+274. **Chart heights (Stage C).** ui/charts.show_chart gives every chart without a height of its own 420 px, and
+     320 px when its title starts with "What if" (all what-if charts are titled so). Drawings, the Sankey and the
+     share bar keep their own heights.
+275. **Book checks page (Stage C).** Four status cards (ui/layout.status_cards; keys "kpis-status-pass",
+     "-explained", "-reference", "-fail", each with its status colour on the top edge; 2 by 2 on a narrow column,
+     4 in a row on a wide one), then Home's share bar and sentence; filters as pills; the coloured status words
+     stay. Changed interface tests: test_book_checks_page.py::test_cards_and_table (four cards, no total card) and
+     ::test_filters_by_tool_and_status (pills instead of multiselects); test_app_smoke.py::
+     test_book_checks_page_runs_all_checks (labels Pass, Differs explained, Reference, Fail).
+276. **Report page (Stage C).** Three numbered step cards (ui/layout.step_card): 1 Choose items, 2 Cover details
+     (cover, logos and texts side by side), 3 Build (the outline as a card list: front matter, a card per chapter
+     with its sections, references; both build buttons primary). The steps replace the settings column of the
+     page rules, as the prompt asks for steps. Widget keys are unchanged, so tests/make_sample_report.py works.
+277. **Library, Case manager, Help (Stage C).** ui/layout.info_card and card_cells give cards like Home's tool cards.
+     Library: a card per feed (book feeds teal, stored feeds blue) with its numbers and a Preview button; the full
+     table is in an expander under the cards (the tests read it there); minerals stay a table under a heading.
+     Case manager: the saved cases as cards grouped by tool, the compared ones with a badge. Help: a Contents
+     grid of six cards, one per tab, at the top.
+278. **Plant pages (Stage C).** The goal-seek answer is ui/layout.answer_card (key "card-answer", teal top edge);
+     Mass balance draws the flowsheet with the reconciled flows first, then the adjustment bars; result cards of
+     the three pages already went through kpi_row.
+279. **Empty states (Stage C).** The Case manager tabs before two cases are chosen, the stream inspector's chart of
+     a stream without a size distribution and the Sankey of a basis no stream carries now use the shared empty
+     state. Changed interface test: test_flowsheet_page.py::test_sankey_bases reads that message from the empty
+     state's caption (it was an info box); the text is the same.
+280. **Sparklines (optional, Stage C).** Hydrocyclone: cut size and water to underflow; Vibrating screen: efficiency
+     and AUF. Each is the what-if series the page already computes, and the card's help says so.
+281. **CSS found by looking (Stage C).** Metric labels did not wrap (Streamlit sets `white-space: nowrap` on the
+     label's paragraph, so it needs `!important`); cards of one row now have equal heights; a card's title stays
+     beside its tile (header key "cardhead-..."). ui/benesim.css has 137 lines.
+282. **Book checks unchanged.** docs/ui_v2_checks_after.csv is byte-identical to docs/ui_v2_checks_before.csv;
+     tests/test_ui_v2.py::test_the_redesign_left_every_book_check_unchanged compares the two files.
 
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.

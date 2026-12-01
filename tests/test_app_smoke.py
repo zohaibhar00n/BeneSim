@@ -87,8 +87,8 @@ def test_book_checks_page_runs_all_checks() -> None:
     at = AppTest.from_file(str(ROOT / "app_pages" / "book_checks.py"), default_timeout=TIMEOUT).run()
     at.button(key="book_checks_run").click().run()
     assert not at.exception and not at.error
-    assert [m.label for m in at.metric] == ["Book checks", "Pass", "Differs explained", "Reference", "Fail"]
-    assert at.metric[4].value == "0"
+    assert [m.label for m in at.metric] == ["Pass", "Differs explained", "Reference", "Fail"]  # P25: status cards
+    assert at.metric[3].value == "0"
 
 
 @pytest.mark.parametrize("page", existing_pages(), ids=lambda p: p.title)

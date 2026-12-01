@@ -47,7 +47,7 @@ def test_page_before_the_run_shows_an_empty_state() -> None:
 
 def test_cards_and_table(page: AppTest) -> None:
     counts = status_counts(run_all())
-    assert [m.value for m in page.metric] == [str(sum(counts.values())), *(str(n) for n in counts.values())]
+    assert [m.value for m in page.metric] == [str(n) for n in counts.values()]  # P25: one card per status
     table = page.dataframe[0].value
     assert list(table.columns) == ["ID", "Tool", "Source in King", "Quantity", "Unit", "Book value",
                                    "BeneSim value", "Difference", "Status"]
@@ -64,13 +64,13 @@ def test_status_words_are_coloured(page: AppTest) -> None:
 
 
 def test_filters_by_tool_and_status(page: AppTest) -> None:
-    page.multiselect(key="book_checks_tools").set_value(["Settling velocity"]).run()
-    page.multiselect(key="book_checks_statuses").set_value([PASS]).run()
+    page.pills(key="book_checks_tools").set_value(["Settling velocity"]).run()  # P25: filters are pills
+    page.pills(key="book_checks_statuses").set_value([PASS]).run()
     table = page.dataframe[0].value
     assert set(table["ID"]) == {"EX-4.1", "EX-4.2", "EX-4.3"}
     assert "Showing 3 of" in " ".join(c.value for c in page.caption)
-    page.multiselect(key="book_checks_tools").set_value([]).run()
-    page.multiselect(key="book_checks_statuses").set_value([]).run()
+    page.pills(key="book_checks_tools").set_value([]).run()
+    page.pills(key="book_checks_statuses").set_value([]).run()
 
 
 def test_a_chosen_row_shows_its_note(page: AppTest) -> None:

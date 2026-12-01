@@ -22,6 +22,7 @@ from ui.format import fmt, fmt_table, unit_symbol
 from ui.inputs import FEEDS_KEY
 from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions, page_header,
                        result_tabs, section, settings_panel, show_error, status_footer)
+from ui.layout import answer_card as layout_answer_card
 from ui.state import page_key
 
 PAGE = "sensitivity"
@@ -657,9 +658,8 @@ def seek(study: Study, tol: float) -> tuple[float | None, str]:
 
 
 def answer_card(p: TargetParam, label: str, answer: float) -> None:
-    """The goal-seek answer in a large card."""
-    with st.container(border=True, key="card-answer"):
-        st.metric(unit_symbol(label), fmt(answer, p.unit), help="Found with Brent's method (scipy.optimize.brentq).")
+    """The goal-seek answer in a large card with the teal top edge (ui/layout.answer_card)."""
+    layout_answer_card(unit_symbol(label), fmt(answer, p.unit), "Found with Brent's method (scipy.optimize.brentq).")
 
 
 def show_goal(study: Study) -> None:

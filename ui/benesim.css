@@ -53,13 +53,25 @@
 [class*="st-key-kpis"] > div { flex: 1 1 165px; min-width: 165px; }
 [class*="st-key-kpis-grid2"] > div { flex-basis: calc(50% - 1rem); }
 [class*="st-key-kpis-grid4"] > div { flex-basis: calc(25% - 1rem); }
+[class*="st-key-kpis"] { align-items: stretch; }
+[class*="st-key-kpis"] [data-testid="stMetric"] { height: 100%; }
+.st-key-kpis-status > div { flex-basis: calc(25% - 1rem); min-width: 200px; }
+[class*="st-key-kpis-status-"] > div { flex: 1 1 auto; min-width: 0; }
 [data-testid="stMetric"] {
   box-shadow: var(--bs-shadow);
   background-image: linear-gradient(180deg, var(--bs-tint), rgba(0, 0, 0, 0) 75%);
   border-top: 3px solid var(--bs-brand-2) !important;
 }
+/* Book-check status cards (ui/layout.status_cards, keys "kpis-status-ROLE") and the answer card */
+[class*="st-key-kpis-status-pass"] [data-testid="stMetric"] { border-top-color: #15803D !important; }
+[class*="st-key-kpis-status-explained"] [data-testid="stMetric"] { border-top-color: #B45309 !important; }
+[class*="st-key-kpis-status-reference"] [data-testid="stMetric"] { border-top-color: #1D4ED8 !important; }
+[class*="st-key-kpis-status-fail"] [data-testid="stMetric"] { border-top-color: #B91C1C !important; }
+.st-key-card-answer { border-top: 3px solid var(--bs-brand-2) !important; }
+.st-key-card-answer [data-testid="stMetric"] { box-shadow: none; background-image: none; border: none !important; }
 [data-testid="stMetricLabel"] p { font-size: 0.8rem; font-weight: 600; opacity: 0.72; }
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal; overflow: visible; text-overflow: clip; }
+[data-testid="stMetricLabel"] p { white-space: normal !important; }
 [data-testid="stMetricValue"] { letter-spacing: -0.015em; }
 [data-testid="stMetricValue"] * { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
 
@@ -119,3 +131,7 @@
 [class*="st-key-tile-comminution"] { background: rgba(194, 65, 12, 0.13); color: #C2410C; }
 [class*="st-key-tile-plant"] { background: rgba(29, 78, 216, 0.13); color: #1D4ED8; }
 [class*="st-key-tile-separation"] { background: rgba(124, 58, 237, 0.13); color: #7C3AED; }
+[class*="st-key-tile-brand"] { background: rgba(13, 148, 136, 0.14); color: #0F766E; }
+/* Header row of ui/layout.info_card (key "cardhead-..."): the title stays beside its tile and wraps */
+[class*="st-key-cardhead-"] { flex-wrap: nowrap; }
+[class*="st-key-cardhead-"] > div:last-child { min-width: 0; flex: 1 1 auto; }

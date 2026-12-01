@@ -25,7 +25,7 @@ from ui.equations import show_equations
 from ui.export import excel_download
 from ui.format import fmt, fmt_balance_error, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import store_feed
-from ui.layout import Kpi, check_panel, kpi_grid, kpi_row
+from ui.layout import Kpi, check_panel, empty_state, kpi_grid, kpi_row
 from ui.report import add_to_report_button, make_report_item
 from ui.state import page_key
 
@@ -223,7 +223,7 @@ def summary_cards(stream: Stream, size_unit: str, key: str | None = None) -> Non
 def stream_size_chart(view: PlantView, name: str, stream: Stream) -> dict | None:
     """The size distribution of the inspected stream (none without solids or with one class)."""
     if stream.grid.n < 2 or not stream.solids_tph > 0:
-        st.caption("No size distribution: the stream has one size class or no solids.")
+        empty_state(":material/ssid_chart:", "No size distribution", "This stream has one size class or no solids.")
         return None
     fig, data = size_curve_chart({name: {"x": stream.grid.meshes / SIZE_UNITS[view.size_unit], "y": stream.passing,
                                          "role": "product1"}},
@@ -308,7 +308,8 @@ def sankey_tab(view: PlantView) -> None:
                                  help="Solids, water, or the t/h of a component (solids × assay / 100).") or bases[0]
     data = sankey_data(view.plant, view.result, basis)
     if not any(l["value"] > 0 for l in data["links"]):
-        st.info(f"No stream of this plant carries {basis_label(basis).lower()}.", icon=":material/info:")
+        empty_state(":material/water:", "Nothing to draw",
+                    f"No stream of this plant carries {basis_label(basis).lower()}.")
         return
     fig, chart = sankey_chart(data, f"Sankey diagram: {basis_label(basis).lower()} flows (t/h)",
                               order=view.result.order)

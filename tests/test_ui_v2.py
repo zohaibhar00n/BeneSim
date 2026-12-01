@@ -8,6 +8,7 @@ import re
 import tomllib
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from streamlit.testing.v1 import AppTest
 
@@ -65,3 +66,11 @@ def test_fonts_are_served_by_the_app() -> None:
         assert face["url"].startswith("app/static/")
         assert (ROOT / face["url"].removeprefix("app/")).exists(), face["url"]
     assert (ROOT / "static" / "fonts" / "Inter-LICENSE.txt").exists()
+
+
+def test_the_redesign_left_every_book_check_unchanged() -> None:
+    """P25 rule 1: the book checks saved before Stage A and after Stage C (id, value, status) are equal."""
+    before = pd.read_csv(ROOT / "docs" / "ui_v2_checks_before.csv")
+    after = pd.read_csv(ROOT / "docs" / "ui_v2_checks_after.csv")
+    assert len(before) == 40
+    pd.testing.assert_frame_equal(before, after, check_exact=True)

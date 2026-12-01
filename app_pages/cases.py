@@ -12,8 +12,9 @@ from ui.cases import (CHANGED, QUANTITY, UNIT, case_table, column_names, compare
                       stored_cases)
 from ui.charts import figure_from_data, show_chart
 from ui.export import excel_download
-from ui.format import fmt_mixed_table, fmt_table
-from ui.layout import Kpi, empty_state, kpi_row, page_header, section, settings_panel, show_error
+from ui.format import fmt_mixed_table
+from ui.layout import (Kpi, card_cells, empty_state, info_card, kpi_row, page_header, section, settings_panel,
+                       show_error)
 from ui.project import demo_button
 from ui.registry import PAGES
 from ui.report import add_to_report, make_report_item
@@ -27,6 +28,7 @@ KING_REF = "King (2012)"
 MIN_CASES, MAX_CASES = 2, 4
 MESSAGE_KEY = page_key(PAGE, "message")
 TITLES = {p.path.stem: p.title for p in PAGES}
+INFOS = {p.path.stem: p for p in PAGES}
 
 
 def key(name: str) -> str:
@@ -37,6 +39,24 @@ def key(name: str) -> str:
 def case_label(case: dict[str, Any]) -> str:
     """A case in a list: its name and time."""
     return f"{case['name']} ({str(case.get('time', '')).replace('T', ' ')})"
+
+
+def case_cards(cases: list[dict[str, Any]], chosen: list[dict[str, Any]]) -> None:
+    """The saved cases as cards grouped by tool, as Home's tool cards: the tool's icon in its section
+    colour, the case name, when it was saved, its numbers of inputs and results, and a badge on the
+    cases being compared."""
+    compared = {id(c) for c in chosen}
+    for page in dict.fromkeys(c["page"] for c in cases):
+        info = INFOS.get(page)
+        group = [c for c in cases if c["page"] == page]
+        st.caption(f":primary[{TITLES.get(page, page).upper()}]")
+        for n, (cell, case) in enumerate(zip(card_cells(len(group)), group)):
+            with cell, info_card(f"case-{page}-{n}", info.icon if info else ":material/bookmark:", case["name"],
+                                 f"Saved {str(case.get('time', '')).replace('T', ' ')}",
+                                 info.section.lower() if info else "brand"):
+                st.caption(f"{len(case.get('inputs', []))} inputs · {len(case.get('results', []))} results")
+                if id(case) in compared:
+                    st.badge("Compared", icon=":material/compare:", color="blue")
 
 
 def keep_valid(widget: str, options: list[str], many: bool = False) -> None:
@@ -151,10 +171,12 @@ def comparison(tool: str, chosen: list[dict[str, Any]], cases: list[dict[str, An
         [":material/bookmarks: Saved cases", ":material/tune: Inputs", ":material/table: Results",
          ":material/show_chart: Charts"])
     with saved:
-        st.dataframe(fmt_table(table), hide_index=True, width="stretch")
+        case_cards(cases, chosen)
     if inputs is None:
         for tab in (inputs_view, results_view, charts_view):
-            tab.info("Choose two to four cases of one tool on the left to compare them.", icon=":material/info:")
+            with tab:
+                empty_state(":material/compare:", "Nothing to compare yet",
+                            "Choose two to four cases of one tool on the left to compare them.")
         return
     names, results, charts = column_names(chosen), compare_results(chosen), overlay_charts(chosen)
     with inputs_view:

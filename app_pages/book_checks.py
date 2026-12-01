@@ -1,5 +1,6 @@
-"""Book checks: every comparison between BeneSim and King's printed results in one table, with
-filters by tool and status, the note of a chosen check and a donut of the statuses."""
+"""Book checks: every comparison between BeneSim and King's printed results in one table, with a
+card and a share of the bar per status, filters by tool and status as pills, the note of a chosen
+check and a donut of the statuses."""
 
 import time
 
@@ -7,10 +8,10 @@ import pandas as pd
 import streamlit as st
 
 from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, STATUSES, run_all, status_counts
-from ui.charts import donut_chart, show_chart
-from ui.format import fmt_table, unit_symbol
-from ui.layout import (Kpi, empty_state, kpi_row, page_actions, page_header, section, settings_panel,
-                       status_badge, status_footer)
+from ui.charts import donut_chart, share_bar_chart, show_chart
+from ui.format import checks_reading, fmt_table, unit_symbol
+from ui.layout import (Kpi, empty_state, page_actions, page_header, section, settings_panel, status_badge,
+                       status_cards, status_footer)
 from ui.registry import tool_of_check
 from ui.state import page_key
 from ui.style import status_colors
@@ -56,13 +57,13 @@ def explain_statuses() -> None:
 
 
 def filters(results: pd.DataFrame) -> tuple[list[str], list[str]]:
-    """The chosen tools and statuses (an empty choice means all)."""
+    """The chosen tools and statuses as pills (none chosen means all)."""
     with section("Filters", ":material/filter_alt:"):
-        tools = st.multiselect("Tool", list(dict.fromkeys(results["tool"])), key=key("tools"),
-                               placeholder="All tools", help="Show only the checks of these tools.")
-        statuses = st.multiselect("Status", list(STATUSES), key=key("statuses"), placeholder="All statuses",
-                                  help="Show only the checks with these statuses.")
-    return tools, statuses
+        statuses = st.pills("Status", list(STATUSES), selection_mode="multi", key=key("statuses"),
+                            help="Show only the checks with these statuses; none chosen shows all.")
+        tools = st.pills("Tool", list(dict.fromkeys(results["tool"])), selection_mode="multi", key=key("tools"),
+                         help="Show only the checks of these tools; none chosen shows all.")
+    return list(tools or []), list(statuses or [])
 
 
 def chosen(results: pd.DataFrame, tools: list[str], statuses: list[str]) -> pd.DataFrame:
@@ -72,14 +73,18 @@ def chosen(results: pd.DataFrame, tools: list[str], statuses: list[str]) -> pd.D
 
 
 def cards(counts: dict[str, int]) -> None:
-    """Five cards: all checks and the number in each status."""
-    kpi_row([
-        Kpi("Book checks", sum(counts.values()), help="Every registered comparison with King (2012)."),
-        Kpi("Pass", counts[PASS], help=STATUS_TEXT[0][1]),
-        Kpi("Differs explained", counts[EXPLAINED], help=STATUS_TEXT[1][1]),
-        Kpi("Reference", counts[REFERENCE], help=STATUS_TEXT[2][1]),
-        Kpi("Fail", counts[FAIL], help=STATUS_TEXT[3][1], color="error" if counts[FAIL] else ""),
+    """Four cards, one per status, each with its status colour on the top edge; then the share bar
+    of Home with the sentence that reads it."""
+    status_cards([
+        (PASS, Kpi("Pass", counts[PASS], help=STATUS_TEXT[0][1])),
+        (EXPLAINED, Kpi("Differs explained", counts[EXPLAINED], help=STATUS_TEXT[1][1])),
+        (REFERENCE, Kpi("Reference", counts[REFERENCE], help=STATUS_TEXT[2][1])),
+        (FAIL, Kpi("Fail", counts[FAIL], help=STATUS_TEXT[3][1], color="error" if counts[FAIL] else "")),
     ])
+    st.markdown(f":gray[{checks_reading(counts)}.]")
+    labels = ["match King", "explained", "reference", "fail"]
+    fig, data = share_bar_chart(labels, list(counts.values()), [ROLES[s] for s in counts], "Book checks by status")
+    show_chart(fig, data, key=key("share"))
 
 
 def difference(results: pd.DataFrame) -> pd.Series:

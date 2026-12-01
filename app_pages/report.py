@@ -1,4 +1,5 @@
-"""Report: the stored results as a Word report in the UET CEP format and an Excel workbook."""
+"""Report: the stored results as a Word report in the UET CEP format and an Excel workbook, in three
+numbered steps: 1 Choose items, 2 Cover details, 3 Build."""
 
 import tempfile
 import uuid
@@ -15,7 +16,7 @@ from reports.word_report import (DEFAULT_META, DOCX_NAME, INTRODUCTION, ReportBu
                                  default_abstract, outline)
 from ui.export import XLSX_MIME
 from ui.format import checks_reading, fmt
-from ui.layout import Kpi, empty_state, kpi_row, page_header, section, settings_panel, show_error
+from ui.layout import Kpi, card_cells, empty_state, kpi_row, page_header, section, show_error, step_card
 from ui.registry import ROOT
 from ui.report import REPORT_KEY
 from ui.state import page_key
@@ -93,7 +94,6 @@ def item_row(item: dict[str, Any], index: int, count: int) -> None:
 
 def items_panel(items: list[dict[str, Any]]) -> None:
     """The stored items as a list, or an empty state that explains how to add them."""
-    st.subheader("Report items", anchor=False)
     if not items:
         empty_state(":material/note_add:", "No results in the report yet",
                     "Open a tool, for example Size analysis, press Load book example, then press Add to "
@@ -231,12 +231,27 @@ def downloads() -> None:
                            help=f"Built at {at}.")
 
 
+def outline_groups(lines: list[str]) -> list[tuple[str, list[str]]]:
+    """The planned outline as (heading, its sections): the front matter, each chapter, the references."""
+    groups: list[tuple[str, list[str]]] = [("Front matter", [])]
+    for line in lines:
+        head = line.split()[0]
+        if head.endswith(")") or line == "References":
+            groups.append((line, []))
+        else:
+            groups[-1 if head[0].isdigit() else 0][1].append(line)
+    return groups
+
+
 def outline_preview(chosen: list[dict[str, Any]]) -> None:
-    """The planned section titles of the report; sub-sections indented."""
-    with st.expander("Planned outline", icon=":material/format_list_numbered:"):
-        lines = [f"{'    ' if line[0].isdigit() and '.' in line.split()[0] else ''}- {line}"
-                 for line in outline(chosen)]
-        st.markdown("\n".join(lines))
+    """The planned outline as a card list: a card per chapter with its sections."""
+    st.markdown("**Planned outline**")
+    groups = outline_groups(outline(chosen))
+    for n, (cell, (heading, sections)) in enumerate(zip(card_cells(len(groups)), groups)):
+        with cell, st.container(border=True, key=f"card-outline-{n}", height="stretch"):
+            st.markdown(f"**{heading}**")
+            if sections:
+                st.caption(" · ".join(sections))
 
 
 def build_panel(chosen: list[dict[str, Any]], meta: dict[str, Any], logos: dict[str, Any],
@@ -248,8 +263,9 @@ def build_panel(chosen: list[dict[str, Any]], meta: dict[str, Any], logos: dict[
         word = st.button("Build Word report", type="primary", icon=":material/description:",
                          key=page_key(PAGE, "build_word"), disabled=not chosen,
                          help="Cover, front matter, a chapter per item, book checks and references.")
-        excel = st.button("Build Excel workbook", icon=":material/table_view:", key=page_key(PAGE, "build_excel"),
-                          disabled=not chosen, help="A sheet per item (inputs, results, tables) and a Checks sheet.")
+        excel = st.button("Build Excel workbook", type="primary", icon=":material/table_view:",
+                          key=page_key(PAGE, "build_excel"), disabled=not chosen,
+                          help="A sheet per item (inputs, results, tables) and a Checks sheet.")
     if word:
         build_word(chosen, meta, logos, checks)
     if excel:
@@ -274,12 +290,15 @@ page_header(TITLE, PURPOSE, KING_REF, "Evidence", ":material/description:")
 items = stored_items()
 chosen = chosen_items(items)
 checks = check_table(tuple(c.id for c in registered()))
-settings_box, results_column = settings_panel()
-with settings_box:
-    cover_meta = cover_settings()
-    logo_uploads = logo_settings()
-    texts = text_settings(chosen, checks)
-with results_column:
-    report_kpis(chosen, checks)
+report_kpis(chosen, checks)
+with step_card(1, "Choose items", "Tick the results that become chapters and put them in order."):
     items_panel(items)
+with step_card(2, "Cover details", "The cover, the logos and the texts before the first chapter."):
+    cover_column, text_column = st.columns(2, gap="large")
+    with cover_column:
+        cover_meta = cover_settings()
+        logo_uploads = logo_settings()
+    with text_column:
+        texts = text_settings(chosen, checks)
+with step_card(3, "Build", "Check the outline, then build the Word report and the Excel workbook."):
     build_panel(chosen, {**cover_meta, **texts}, logo_uploads, checks)

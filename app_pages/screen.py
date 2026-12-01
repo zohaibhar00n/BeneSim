@@ -345,9 +345,13 @@ def equations(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) -> lis
     ]
 
 
-def cards(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) -> None:
-    """The five result cards; AUF turns amber above 1."""
+def cards(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any], widths: pd.DataFrame | None = None) -> None:
+    """The five result cards; AUF turns amber above 1. Efficiency and AUF carry a sparkline of the
+    what-if against screen width."""
     rate = inp.unit("rate")
+    spark = {c: None if widths is None else [float(v) for v in widths[c].dropna()]
+             for c in ("Efficiency (%)", "AUF (-)")}
+    note = " The small line: the what-if against screen width (Charts tab)." if widths is not None else ""
     kpi_row([
         Kpi("Oversize", inp.show(streams["Oversize"].solids_tph, "rate"), rate,
             "Solids that stay on the screen."),
@@ -355,11 +359,12 @@ def cards(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) -> None:
             "Solids that pass through the screen."),
         Kpi("Efficiency", fmt_pct(r["efficiency"]),
             help="Undersize rate / (feed rate × P(h)); P(h) = fraction of the feed finer than the "
-                 "aperture."),
+                 "aperture." + note, sparkline=spark["Efficiency (%)"]),
         Kpi("Cut size d50", inp.show(r["d50"], "size_mm"), inp.unit("size_mm"),
             "d50 = hT·Gc/K^0.148 (King Eq. 4.43)."),
         Kpi("AUF", r["AUF"], help="AUF = feed rate × P(h) × efficiency / Th. Above 1 the screen is "
-                                  "overloaded.", color="warning" if r["AUF"] > 1 else ""),
+                                  "overloaded." + note, color="warning" if r["AUF"] > 1 else "",
+            sparkline=spark["AUF (-)"]),
     ])
     example_badge(key("example"), CHECK_IDS)
 
@@ -406,7 +411,7 @@ def show_results(inp: Inputs) -> None:
         return
     streams = {"Feed": inp.feed, "Oversize": oversize, "Undersize": undersize}
     messages(r)
-    cards(inp, streams, r)
+    cards(inp, streams, r, widths)
     tabs = result_tabs()
     with tabs.charts:
         charts = [partition_curve(inp, r), size_curves(inp, streams, is_book_feed(FEED, BOOK_FEED)),

@@ -28,6 +28,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SIZES = {1366: 768, 1536: 864, 1920: 1080}
 # USER_GUIDE.md names that are not simply the page file name
+# Pages without a book example: the button that fills them for a screenshot
+PREPARE = {"book_checks": "Run all checks", "cases": "Load demo project", "library": "Load demo project",
+           "report": "Load demo project"}
 GUIDE_EXTRA = {"page_layout": ("hydrocyclone", None), "flowsheet_overview": ("flowsheet", None),
                "flowsheet_diagram": ("flowsheet", "Diagram"), "flowsheet_builder": ("flowsheet", "Builder")}
 
@@ -58,10 +61,11 @@ def settle(page, extra: float = 1.5) -> None:
     """Wait until the page shows its title and Streamlit has finished running it, then a little
     longer for charts. (The "running" widget may not have appeared yet when this starts, so waiting
     only for it to go can photograph the loading skeleton.)"""
-    for selector, state in (('[data-testid="stMain"] h1', "visible"),
-                            ('[data-testid="stStatusWidget"]', "detached")):
+    for selector, state, wait in (('[data-testid="stMain"] h1', "visible", 60000),
+                                  ('[data-testid="stStatusWidget"]', "attached", 2000),  # a run just started
+                                  ('[data-testid="stStatusWidget"]', "detached", 60000)):
         try:
-            page.wait_for_selector(selector, state=state, timeout=60000)
+            page.wait_for_selector(selector, state=state, timeout=wait)
         except Exception:
             pass
     time.sleep(extra)
@@ -126,13 +130,13 @@ def shoot(args: argparse.Namespace) -> None:
                     page.goto(f"http://127.0.0.1:{port}/" + ("" if name == "home" else name))
                     page.wait_for_selector('[data-testid="stApp"]', timeout=60000)
                     settle(page, 3.0 if name == todo[0][1] else 2.0)  # the first page warms up the server
-                    button = page.get_by_role("button", name="Load book example")
+                    button = page.get_by_role("button", name=PREPARE.get(name, "Load book example"))
                     if button.count():
                         try:
                             button.first.click(timeout=5000)
                             settle(page)
                         except Exception:
-                            print(f"  {label}: could not press Load book example (something covers it)")
+                            print(f"  {label}: could not press {PREPARE.get(name, 'Load book example')} (something covers it)")
                     for choice in args.select:
                         choose(page, *choice.split("=", 1))
                     tab = tab or args.tab

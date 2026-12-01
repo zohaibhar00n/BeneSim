@@ -1,11 +1,12 @@
-"""Help: how a page works, the units, a glossary, the limits, references and About."""
+"""Help: a short table of contents, then how a page works, the units, a glossary, the limits, the
+corrections to the book, references and About."""
 
 import pandas as pd
 import streamlit as st
 
 from ui import about
 from ui.format import unit_symbol
-from ui.layout import page_header
+from ui.layout import card_cells, info_card, page_header
 
 PAGE_PARTS = (
     ("Header", "the group, the tool's name and purpose, and badges with the King reference "
@@ -118,6 +119,25 @@ def corrections() -> None:
         st.markdown(f"- **{place}**: {unit_symbol(text)}")
 
 
+CONTENTS = (  # the tabs below, as the table of contents at the top of the page
+    (":material/dashboard:", "How a page works", "The parts of a tool page, from header to status line."),
+    (":material/straighten:", "Units", "The units BeneSim uses and how they are shown."),
+    (":material/menu_book:", "Glossary", "The words of mineral processing used in the tools."),
+    (":material/report:", "Limits", "What the models do not cover."),
+    (":material/edit_note:", "Corrections to the book", "The slips of King (2012) that BeneSim corrects."),
+    (":material/library_books:", "References", "The book and the papers the tools use."),
+)
+
+
+def contents() -> None:
+    """The table of contents: a card for each tab below, as on Home."""
+    st.subheader("Contents", anchor=False)
+    for n, (cell, (icon, title, text)) in enumerate(zip(card_cells(len(CONTENTS)), CONTENTS)):
+        with cell:
+            info_card(f"help-{n}", icon, title, text)
+    st.caption("Open a part in the tabs below.")
+
+
 def about_box() -> None:
     """The details of the project from ui/about.py."""
     with st.container(border=True, key="card-about"):
@@ -130,6 +150,7 @@ def about_box() -> None:
 
 page_header("Help", "How BeneSim works: its pages, units, words and limits", "King (2012)",
             "Evidence", ":material/help:")
+contents()
 guide, side = st.columns([2, 1], gap="large")
 with guide:
     parts, unit_tab, words, limits, fixes, refs = st.tabs([

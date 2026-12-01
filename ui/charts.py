@@ -110,8 +110,20 @@ def chart_config(title: str) -> dict[str, Any]:
     return {**PLOT_CONFIG, "toImageButtonOptions": image}
 
 
+CHART_HEIGHT, WHAT_IF_HEIGHT = 420, 320  # px: main charts, and what-if charts (titles "What if...")
+
+
+def chart_height(fig: go.Figure, title: str) -> None:
+    """Give a chart without a height of its own the design height: 320 px for a what-if chart (its
+    title starts with "What if"), 420 px for every other chart."""
+    if fig.layout.height is None:
+        fig.update_layout(height=WHAT_IF_HEIGHT if title.lower().startswith("what if") else CHART_HEIGHT)
+
+
 def show_chart(fig: go.Figure, data: Mapping[str, Any], key: str | None = None) -> None:
-    """Draw a chart made by this module so it follows the light and dark theme."""
+    """Draw a chart made by this module, at its design height (chart_height), so it follows the
+    light and dark theme."""
+    chart_height(fig, data["title"])
     st.plotly_chart(fig, theme="streamlit", config=chart_config(data["title"]), key=key)
 
 

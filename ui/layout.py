@@ -232,6 +232,53 @@ def empty_state(icon: str, title: str, text: str) -> None:
         st.caption(text, text_alignment="center")
 
 
+def info_card(key: str, icon: str, title: str, text: str = "", tile: str = "brand") -> DeltaGenerator:
+    """A card like Home's tool cards (key "card-KEY"): `icon` (a Material icon or a short text such
+    as a step number) in a coloured tile, the title in bold and one line of `text`. `tile` is "brand"
+    (teal) or a Home section name such as "plant". Returns the card for more content."""
+    card = st.container(border=True, key=f"card-{key}", height="stretch")
+    with card:
+        with st.container(horizontal=True, gap="small", vertical_alignment="center", key=f"cardhead-{key}"):
+            with st.container(key=f"tile-{tile}-{key}", width="content"):
+                st.markdown(icon)
+            st.markdown(f"**{title}**")
+        if text:
+            st.caption(text)
+    return card
+
+
+def card_cells(count: int, columns: int = 3) -> list[DeltaGenerator]:
+    """`count` places for cards, in rows of `columns` (as Home's tool cards)."""
+    cells: list[DeltaGenerator] = []
+    for start in range(0, count, columns):
+        cells += st.columns(columns)[:min(columns, count - start)]
+    return cells
+
+
+def step_card(number: int, title: str, text: str) -> DeltaGenerator:
+    """A numbered step of a page in a card (key "card-step-N"), the number in a teal tile; returns
+    the card for the step's content."""
+    return info_card(f"step-{number}", f"**{number}**", title, text)
+
+
+STATUS_ROLES: dict[str, str] = {PASS: "pass", EXPLAINED: "explained", REFERENCE: "reference", FAIL: "fail"}
+
+
+def status_cards(items: Sequence[tuple[str, Kpi]]) -> None:
+    """Result cards of book-check statuses, each in its own container (key "kpis-status-ROLE": pass,
+    explained, reference or fail) that gives the card its status colour on the top edge."""
+    with st.container(horizontal=True, gap="small", key="kpis-status"):
+        for status, kpi in items:
+            with st.container(key=f"kpis-status-{STATUS_ROLES[status]}"):
+                st.metric(kpi.label, _metric_value(kpi), help=kpi.help or None, border=True)
+
+
+def answer_card(label: str, value: str, help: str = "") -> None:
+    """A single answer in a large card (key "card-answer", teal top edge), e.g. of a goal seek."""
+    with st.container(border=True, key="card-answer"):
+        st.metric(label, value, help=help or None)
+
+
 def show_error(exc: Exception) -> None:
     """Show a plain one-sentence error; the technical details sit in a closed expander."""
     plain = unit_symbol(str(exc)) if isinstance(exc, ValueError) and str(exc) else (

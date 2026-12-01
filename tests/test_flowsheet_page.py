@@ -242,7 +242,8 @@ def test_sankey_bases(at: AppTest) -> None:
         at.button_group(key="flowsheet_basis").set_value(basis).run()
         assert not at.exception and results_tabs(at)["Sankey"].get("plotly_chart")
     template(at, "crushing").button_group(key="flowsheet_basis").set_value("water").run()
-    assert "carries water" in results_tabs(at)["Sankey"].info[0].value
+    # P25: the message is an empty state (its text in a caption), not an info box
+    assert any("carries water" in c.value for c in results_tabs(at)["Sankey"].caption)
 
 
 def test_builder_canvas_view(at: AppTest) -> None:
