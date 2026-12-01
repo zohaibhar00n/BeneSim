@@ -916,6 +916,11 @@ written down so you can change it.
      (tests/test_flowsheet_page.py::test_builder_starts_from_a_template). kpi_row now takes an optional `key`
      (default: the label hash, as in the kit) and the plant results pass their tab prefix. The test was not
      changed, and its AppTest timeout was not raised: it was not a timeout.
+264. **Screenshot tool.** tools/ui_screens.py (the copy; kit_assets is unchanged) now opens the browser with
+     "reduced motion": every page.goto starts a new Streamlit session, so P24's once-per-session intro covered
+     the pages at 1366 px. Reduced motion leaves out only the intro and the entrance effects (P24 design). It also
+     waits for the page title before waiting for the run to end; it had photographed the loading skeleton.
+     Playwright 1.65.2 is installed in .venv only (not in requirements.txt). docs/ui_review/ is in .gitignore.
 
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.

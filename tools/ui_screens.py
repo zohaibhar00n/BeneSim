@@ -54,11 +54,15 @@ def start_app(port: int) -> subprocess.Popen:
 
 
 def settle(page, extra: float = 1.5) -> None:
-    """Wait until Streamlit has finished running the page, then a little longer for charts."""
-    try:
-        page.wait_for_selector('[data-testid="stStatusWidget"]', state="detached", timeout=60000)
-    except Exception:
-        pass
+    """Wait until the page shows its title and Streamlit has finished running it, then a little
+    longer for charts. (The "running" widget may not have appeared yet when this starts, so waiting
+    only for it to go can photograph the loading skeleton.)"""
+    for selector, state in (('[data-testid="stMain"] h1', "visible"),
+                            ('[data-testid="stStatusWidget"]', "detached")):
+        try:
+            page.wait_for_selector(selector, state=state, timeout=60000)
+        except Exception:
+            pass
     time.sleep(extra)
 
 
@@ -98,13 +102,17 @@ def shoot(args: argparse.Namespace) -> None:
             scheme = "dark" if args.dark else "light"
             sizes = [(390, 844)] if args.phone else [(w, SIZES.get(w, 1080)) for w in args.widths]
             for width, height in sizes:
-                ctx = browser.new_context(viewport={"width": width, "height": height}, color_scheme=scheme)
+                # Every page.goto starts a new Streamlit session, which would replay the starting
+                # animation; "reduced motion" leaves it out (and the entrance effects) but changes
+                # nothing else on the page.
+                ctx = browser.new_context(viewport={"width": width, "height": height}, color_scheme=scheme,
+                                          reduced_motion="reduce")
                 page = ctx.new_page()
                 todo = jobs or [(n, n, None) for n in names]
                 for label, name, tab in todo:
                     page.goto(f"http://127.0.0.1:{port}/" + ("" if name == "home" else name))
                     page.wait_for_selector('[data-testid="stApp"]', timeout=60000)
-                    settle(page, 5.0 if name == todo[0][1] else 2.0)  # the first page also plays the intro
+                    settle(page, 3.0 if name == todo[0][1] else 2.0)  # the first page warms up the server
                     button = page.get_by_role("button", name="Load book example")
                     if button.count():
                         try:
