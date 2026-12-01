@@ -8,6 +8,8 @@ from collections.abc import Callable, Mapping, Sequence
 import pandas as pd
 from pandas.io.formats.style import Styler
 
+from models.checks import STATUSES
+
 MISSING = "–"  # en dash for a missing value
 
 _UNIT_WORDS: dict[str, str] = {
@@ -83,6 +85,28 @@ def fmt_sci(value: float | None, unit: str = "", sig: int = 4) -> str:
         return _join(MISSING, unit)
     mantissa, exponent = f"{float(value):.{sig - 1}e}".split("e")
     return _join(f"{mantissa}e{int(exponent)}", unit)
+
+
+def checks_reading(counts: Mapping[str, int]) -> str:
+    """The book checks in one sentence, from models/checks.status_counts, e.g. "40 checks: 14 match
+    King's printed result, 7 differ for a documented reason, 19 are reference values, 0 fail"."""
+    passed, explained, reference, failed = (counts.get(s, 0) for s in STATUSES)
+    return (f"{fmt(passed + explained + reference + failed)} checks: {fmt(passed)} match King's printed result, "
+            f"{fmt(explained)} differ for a documented reason, {fmt(reference)} are reference values, "
+            f"{fmt(failed)} fail")
+
+
+CLOSED_BALANCE = 1e-9  # relative balance error below which a circuit counts as closed
+
+
+def fmt_balance_error(relative: float | None) -> str:
+    """A relative balance error for a result card: "below 1e-9 (closed)" when it is below 1e-9,
+    otherwise 2 significant figures in powers of ten, e.g. 3.21e-6 -> "3.2e-6"."""
+    if _is_missing(relative):
+        return MISSING
+    if abs(relative) < CLOSED_BALANCE:
+        return "below 1e-9 (closed)"
+    return fmt_sci(relative, sig=2)
 
 
 def fmt_pct(fraction: float | None, decimals: int = 1) -> str:

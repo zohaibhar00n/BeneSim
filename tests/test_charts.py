@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+from models.plant import sankey_data
+from models.templates import grinding_circuit
 from reports.figures import chart_png
 from ui.charts import (bar_chart, chart_config, contour_chart, donut_chart, line_chart, partition_chart,
                        sankey_chart, size_curve_chart, tornado_chart)
@@ -73,6 +75,20 @@ def test_sankey_chart_colours_by_kind() -> None:
     assert list(trace.node.color) == [COLORS["feed"], COLORS["product1"], COLORS["product3"], COLORS["water"]]
     assert len(trace.link.value) == 3 and data["kind"] == "sankey"  # the empty link is left out
     assert trace.link.customdata[1] == "Water added: sump (water): 5.000 t/h"
+
+
+def test_sankey_nodes_have_fixed_places_in_calculation_order() -> None:
+    # P25: the recycle loop left the plot; nodes now sit by calculation order, products under the units
+    plant, _ = grinding_circuit()
+    result = plant.solve()
+    fig, _ = sankey_chart(sankey_data(plant, result, "solids"), "Sankey", order=result.order)
+    trace = fig.data[0]
+    x = dict(zip(trace.node.label, trace.node.x))
+    assert trace.arrangement == "fixed" and trace.node.pad == 24 and trace.node.thickness == 18
+    assert x["fresh feed"] == 0.02 and x["cyclone overflow"] == 0.98
+    assert [x[u] for u in result.order] == pytest.approx([0.2, 0.5, 0.8])
+    assert all(0.0 < v < 1.0 for v in trace.node.y) and trace.textfont.size == 13
+    assert fig.layout.margin.r == 40 and fig.layout.margin.b > 0  # room for the labels and the loops
 
 
 def test_contour_map_leaves_gaps_marks_the_base_and_redraws() -> None:

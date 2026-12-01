@@ -20,8 +20,9 @@
   appears. Say: "BeneSim simulates mineral processing with the models of King (2012)."
 
 **1. Home and the tour (0:05-0:40)**
-- Point at the four cards: **16** tools available, **14 / 40** book checks passed, **9** King chapters covered,
-  **154** equations implemented. Say that the program counts them from its own code.
+- Point at the four numbers in the dark band: **16** tools, **154** equations, **9** King chapters and
+  **Checks failing: 0 of 40**. Say that the program counts them from its own code. Under the band, read the bar:
+  "40 checks: 14 match King's printed result, 7 differ for a documented reason, 19 are reference values, 0 fail".
 - Click **Take the tour**: five steps (Home, a tool page, the Flowsheet studio, the Book checks page, the Report).
   Close it with the x.
 

@@ -9,12 +9,12 @@ from typing import Any
 import pandas as pd
 import streamlit as st
 
-from models.checks import PASS, registered, run_all
+from models.checks import FAIL, registered, run_all, status_counts
 from reports.excel_report import build_report_workbook
 from reports.word_report import (DEFAULT_META, DOCX_NAME, INTRODUCTION, ReportBuild, build_report_and_warnings,
                                  default_abstract, outline)
 from ui.export import XLSX_MIME
-from ui.format import fmt
+from ui.format import checks_reading, fmt
 from ui.layout import Kpi, empty_state, kpi_row, page_header, section, settings_panel, show_error
 from ui.registry import ROOT
 from ui.report import REPORT_KEY
@@ -164,7 +164,7 @@ def text_settings(chosen: list[dict[str, Any]], checks: pd.DataFrame) -> dict[st
                                             key=page_key(PAGE, "acknowledgement"),
                                             help="Whom you thank for help with the project."),
             "abstract": st.text_area("Abstract", key=abstract_key,
-                                     help="Prefilled from facts: the tools used and the book checks passed."),
+                                     help="Prefilled from facts: the tools used and the book checks."),
         }
         st.button("Write the abstract again from the facts", key=page_key(PAGE, "abstract_reset"),
                   icon=":material/refresh:", on_click=reset_abstract, args=(chosen, checks))
@@ -258,14 +258,16 @@ def build_panel(chosen: list[dict[str, Any]], meta: dict[str, Any], logos: dict[
 
 
 def report_kpis(chosen: list[dict[str, Any]], checks: pd.DataFrame) -> None:
-    """Cards: items, figures and equations in the report, and the book checks passed."""
+    """Cards: items, figures and equations in the report, and the failing book checks; under them the
+    book checks in one sentence (as on Home)."""
     kpi_row([
         Kpi("Items in the report", len(chosen), help="Ticked items; each becomes a chapter."),
         Kpi("Figures", sum(len(i.get("charts", [])) for i in chosen), help="Charts redrawn for Word."),
         Kpi("Equations", sum(len(i.get("equations", [])) for i in chosen), help="Numbered Word equations."),
-        Kpi("Book checks passed", f"{fmt(int((checks['status'] == PASS).sum()))} / {fmt(len(checks))}",
-            help="All registered checks; the report lists every one."),
+        Kpi("Checks failing", f"{fmt(int((checks['status'] == FAIL).sum()))} of {fmt(len(checks))}",
+            help="Book checks outside their tolerance; the report lists every check."),
     ])
+    st.caption(f"Book checks: {checks_reading(status_counts(checks))}.")
 
 
 page_header(TITLE, PURPOSE, KING_REF, "Evidence", ":material/description:")

@@ -48,8 +48,11 @@
 [data-testid="stExpander"] details { border-radius: 12px; }
 [data-testid="stExpander"] summary p { font-weight: 600; }
 
-/* Result cards: wrap instead of cutting values off (ui/layout.kpi_row, key "kpis-...") */
+/* Result cards: wrap instead of cutting values off (ui/layout.kpi_row, key "kpis-...");
+   kpi_grid caps a row at 2 or 4 cards (keys "kpis-grid2-..." and "kpis-grid4-...") */
 [class*="st-key-kpis"] > div { flex: 1 1 165px; min-width: 165px; }
+[class*="st-key-kpis-grid2"] > div { flex-basis: calc(50% - 1rem); }
+[class*="st-key-kpis-grid4"] > div { flex-basis: calc(25% - 1rem); }
 [data-testid="stMetric"] {
   box-shadow: var(--bs-shadow);
   background-image: linear-gradient(180deg, var(--bs-tint), rgba(0, 0, 0, 0) 75%);

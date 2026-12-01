@@ -4,6 +4,19 @@ Read CLAUDE.md. This prompt is my explicit permission to run git push to origin,
 prompt only (it overrides the "never git push" rule of AUTOPILOT.md once). Explain each step in
 one simple sentence. Stop and ask me if anything below fails.
 
+IF YOU RUN UNATTENDED (the message that started you contains the word UNATTENDED)
+I start this with run_all.ps1 -Only P26,U4. The permission to push above holds in that case too.
+- Publish only if all of these hold, otherwise write the reason to docs/done/U4.blocked and stop
+  without pushing: docs/done/P26.done exists (if P26 is in this run), no docs/done/*.blocked
+  file exists, git status shows nothing unfinished, and the full test suite passes.
+- Do not ask the AI-build-kit question: keep the files where they are (run_all.ps1 needs
+  prompts/ at the top). Write in docs/RELEASES.md that I can still move them.
+- Run the pushes with the environment variable GIT_TERMINAL_PROMPT=0 so git fails instead of
+  waiting for a password. If a push fails for any reason, do not retry other ways: write
+  docs/done/U4.blocked with the error and the two commands for me to run, and stop.
+- Write the "what to do next" list of step 5 to docs/U4_RESULT.md as well, because nobody
+  reads your answer.
+
 1. WHERE WE ARE
    - git status (nothing half-done), git branch --show-current, git remote -v, git log --oneline -5.
    - Which branch does the cloud app use? It is normally main. If the current branch is not

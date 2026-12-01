@@ -7,6 +7,7 @@ Usage (from the project folder, with the project environment):
     .venv/Scripts/python.exe tools/ui_screens.py --phone         all pages at 390 x 844
     .venv/Scripts/python.exe tools/ui_screens.py --guide         docs/screenshots/<name>.png for USER_GUIDE.md
     .venv/Scripts/python.exe tools/ui_screens.py --pages home,hydrocyclone --widths 1366
+    .venv/Scripts/python.exe tools/ui_screens.py --pages flowsheet --select "Template=King Fig. 10.1 (splitters)" --tab Diagram
 
 Needs Playwright in the project environment (a development tool, NOT in requirements.txt):
     .venv/Scripts/python.exe -m pip install playwright
@@ -66,6 +67,18 @@ def settle(page, extra: float = 1.5) -> None:
     time.sleep(extra)
 
 
+def choose(page, label: str, option: str) -> None:
+    """Pick `option` in the select box whose label is `label` and wait for the page to rerun."""
+    page.locator('[data-testid="stSelectbox"]').filter(has_text=label).first.click()
+    page.get_by_role("option", name=option, exact=True).first.click()
+    settle(page)
+
+
+def slug(text: str) -> str:
+    """A file-name part from a label, e.g. "King Fig. 10.1 (splitters)" -> "king_fig_10_1_splitters"."""
+    return "_".join("".join(c if c.isalnum() else " " for c in text.lower()).split())
+
+
 def page_names() -> list[str]:
     """URL names of the pages in ui/registry.py ("home" for the default page)."""
     sys.path.insert(0, str(ROOT))
@@ -120,9 +133,20 @@ def shoot(args: argparse.Namespace) -> None:
                             settle(page)
                         except Exception:
                             print(f"  {label}: could not press Load book example (something covers it)")
+                    for choice in args.select:
+                        choose(page, *choice.split("=", 1))
+                    tab = tab or args.tab
                     if tab:
                         page.get_by_role("tab", name=tab).first.click()
                         settle(page, 1.0)
+                        if args.tab:  # bring the chosen tab to the top of the screen
+                            page.get_by_role("tab", name=tab).first.evaluate("e => e.scrollIntoView({block: 'start'})")
+                            time.sleep(0.5)
+                    if args.scroll:  # bring a panel lower on the page to the top of the screen
+                        page.get_by_text(args.scroll, exact=True).first.evaluate("e => e.scrollIntoView({block: 'start'})")
+                        time.sleep(0.5)
+                    label += "".join("_" + slug(part) for part in [*(c.split("=", 1)[1] for c in args.select), args.tab,
+                                                                    args.scroll] if part)
                     file = out / (f"{label}.png" if args.guide else f"{label}_{width}_{scheme}.png")
                     page.screenshot(path=str(file), full_page=False)
                     errors = page.locator('[data-testid="stException"]').count()
@@ -141,6 +165,12 @@ def main() -> None:
     parser.add_argument("--phone", action="store_true", help="390 x 844 phone screen")
     parser.add_argument("--guide", action="store_true", help="1920 x 1080 shots named for USER_GUIDE.md")
     parser.add_argument("--browser-path", default=None, help="path of a Chromium-based browser (optional)")
+    parser.add_argument("--select", action="append", default=[], metavar="LABEL=OPTION",
+                        help='pick an option of a select box after loading the example, e.g. "Template=King Fig. '
+                             '10.1 (splitters)" (may be given more than once; added to the file name)')
+    parser.add_argument("--tab", default="", help="open this tab and scroll it to the top (added to the file name)")
+    parser.add_argument("--scroll", default="", help="scroll the element with this exact text to the top "
+                                                     "(added to the file name)")
     args = parser.parse_args()
     if args.guide:
         args.widths = [1920]

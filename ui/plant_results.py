@@ -23,7 +23,7 @@ from ui.circuit import history_chart, passes_table
 from ui.diagrams import SIZE_UNITS, Point, Routes, convergence_animation, flowsheet_diagram
 from ui.equations import show_equations
 from ui.export import excel_download
-from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
+from ui.format import fmt, fmt_balance_error, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import store_feed
 from ui.layout import Kpi, check_panel, kpi_grid, kpi_row
 from ui.report import add_to_report_button, make_report_item
@@ -121,7 +121,7 @@ def overview_cards(view: PlantView, values: Mapping[str, Any]) -> None:
     if len(cards) < MAX_CARDS - 1 and not math.isnan(values["product_p80_um"]):
         cards.insert(2, Kpi("Product P80", values["product_p80_um"] / SIZE_UNITS[view.size_unit], view.size_unit,
                             "Size that 80 % of the product passes."))
-    cards.append(Kpi("Balance error", fmt(values["balance_error"]),
+    cards.append(Kpi("Balance error", fmt_balance_error(values["balance_error"]),
                      help="Largest imbalance of feeds, water added, size change and products, over the flow in."))
     kpi_row(cards[:MAX_CARDS], key=view.page)  # the Templates and Builder tabs both show these cards
 
@@ -209,14 +209,15 @@ def inspector_choice(view: PlantView) -> Choice:
                         help="Click a stream or a unit in the diagram, or choose it here.")
 
 
-def summary_cards(stream: Stream, size_unit: str) -> None:
-    """The stream summary as cards."""
+def summary_cards(stream: Stream, size_unit: str, key: str | None = None) -> None:
+    """The stream summary as cards, up to four to a row (`key` names the row)."""
     s = stream_summary(stream)
     size = SIZE_UNITS[size_unit]
     kpi_grid([Kpi("Solids", s["solids_tph"], "t/h"), Kpi("Water", s["water_tph"], "t/h"),
               Kpi("Pulp", s["pulp_tph"], "t/h"), Kpi("Solids by mass", fmt_pct(s["percent_solids"] / 100.0)),
               Kpi("Pulp density", s["pulp_density_t_m3"], "t/m3"), Kpi("Volume flow", s["volume_m3_h"], "m3/h"),
-              Kpi("D50", s["d50_um"] / size, size_unit), Kpi("D80", s["d80_um"] / size, size_unit)])
+              Kpi("D50", s["d50_um"] / size, size_unit), Kpi("D80", s["d80_um"] / size, size_unit)],
+             columns=4, key=key)
 
 
 def stream_size_chart(view: PlantView, name: str, stream: Stream) -> dict | None:
@@ -257,7 +258,7 @@ def stream_inspector(view: PlantView, choice: Choice) -> None:
     stream = view.result.streams[name] if kind == "stream" else view.result.unit_feeds[name]
     label = name if kind == "stream" else f"Feed of {name}"
     st.markdown(f"**{label}**")
-    summary_cards(stream, view.size_unit)
+    summary_cards(stream, view.size_unit, key=view.page)
     chart = stream_size_chart(view, label, stream)
     show_table(type_table(stream))
     if kind == "unit":
@@ -274,15 +275,14 @@ def stream_inspector(view: PlantView, choice: Choice) -> None:
 
 
 def diagram_tab(view: PlantView) -> dict:
-    """The diagram with clickable streams and units beside the stream inspector (stacked on a
-    narrow screen); returns the diagram's data."""
-    left, right = st.columns([3, 2], gap="medium")
-    with left:
-        fig, data = flowsheet_diagram(view.plant, view.result, view.positions, view.size_unit, view.diagram_title,
-                                      view.routes)
-        apply_selection(view, select_chart(fig, data, view.key("chart_diagram")))
-        st.caption("Click a stream or a unit to inspect it. Dashed arrows are tear streams; amber arrows are recycles.")
-    with right, st.container(border=True, key=f"card-{view.page}-inspector"):
+    """The diagram with clickable streams and units over the full width, the stream inspector
+    under it; returns the diagram's data."""
+    fig, data = flowsheet_diagram(view.plant, view.result, view.positions, view.size_unit, view.diagram_title,
+                                  view.routes)
+    apply_selection(view, select_chart(fig, data, view.key("chart_diagram")))
+    st.caption("Click a stream or a unit to inspect it below. Dashed arrows are tear streams; amber arrows are "
+               "recycles.")
+    with st.container(border=True, key=f"card-{view.page}-inspector"):
         st.subheader(":material/search: Stream inspector", anchor=False)
         stream_inspector(view, inspector_choice(view))
     return data
@@ -310,7 +310,8 @@ def sankey_tab(view: PlantView) -> None:
     if not any(l["value"] > 0 for l in data["links"]):
         st.info(f"No stream of this plant carries {basis_label(basis).lower()}.", icon=":material/info:")
         return
-    fig, chart = sankey_chart(data, f"Sankey diagram: {basis_label(basis).lower()} flows (t/h)")
+    fig, chart = sankey_chart(data, f"Sankey diagram: {basis_label(basis).lower()} flows (t/h)",
+                              order=view.result.order)
     show_chart(fig, chart, key=view.key("chart_sankey"))
     st.caption("Feeds slate, units teal, products blue, water added light blue; recycle streams amber.")
 

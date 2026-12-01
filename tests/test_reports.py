@@ -179,7 +179,7 @@ def test_date_outline_abstract_and_king_number(items: list[dict], checks: pd.Dat
     assert outline(items)[-2:] == ["4) Book Checks", "References"]
     abstract = default_abstract(items, checks)
     assert "2 BeneSim tools: First tool and Second tool" in abstract
-    assert f"of the {len(checks)} book checks" in abstract
+    assert f"({len(checks)} checks: " in abstract and "match King's printed result" in abstract  # P25 wording
     assert king_number("Cut size (King Eq. 4.43)") == "King Eq. 4.43"
     assert items[0]["equations"][0]["king"] == "King Eq. 2.2"
 

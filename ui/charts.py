@@ -21,7 +21,7 @@ import streamlit as st
 
 from models.stream import Stream
 from ui.format import fmt, unit_symbol
-from ui.theme import COLORS, CONTOUR_SCALE, FONT_SIZES, SERIES_ORDER
+from ui.theme import COLORS, CONTOUR_SCALE, FONT_SIZES, SERIES_ORDER, rgba
 
 SIZE_TITLE = "Particle size (um)"
 HOLLOW = "circle-open"  # marker symbol of flagged points
@@ -79,6 +79,13 @@ def base_layout(hovermode: str | bool = "x unified") -> dict[str, Any]:
     }
 
 
+def page_colour(alpha: float = 1.0) -> str:
+    """The page background of the theme the viewer uses (light, or dark) as rgba with opacity
+    `alpha`, e.g. for label boxes that must hide the lines behind them in both themes."""
+    dark = st.context.theme.type == "dark"
+    return rgba(COLORS["page_dark" if dark else "page_light"], alpha)
+
+
 def number_format(values: Sequence[Any]) -> dict[str, Any]:
     """Powers of ten on an axis whose numbers are tiny or huge (e.g. forces of 1e-11 N), otherwise
     Plotly's plain numbers."""
@@ -130,24 +137,70 @@ def _rgba(colour: str, alpha: float) -> str:
     return f"rgba({red}, {green}, {blue}, {alpha})"
 
 
-def sankey_chart(sankey: Mapping[str, Any], title: str, unit: str = "t/h") -> tuple[go.Figure, dict[str, Any]]:
+SANKEY_MIDDLE, SANKEY_ZIGZAG = 0.4, 0.1  # units sit in turn this far above and below 0.4 of the height
+SANKEY_HEIGHT, SANKEY_LOOPS = 500, 80  # px: the chart, and the margin under it for the recycle loops
+SANKEY_PRODUCTS = (0.55, 0.95)  # height band of the products, under the units, so the product labels
+# (drawn left of their nodes) do not run into the label of the last unit
+
+
+def _spread(column: Sequence[int], flows: Sequence[float], band: tuple[float, float]) -> dict[int, float]:
+    """Heights (0-1) of the nodes `column` in `band`, each in a slot as tall as its share of the
+    column's flow (evenly when there is none), so big nodes do not cover small ones."""
+    weights = [flows[i] for i in column] if sum(flows[i] for i in column) > 0 else [1.0] * len(column)
+    total, done, heights = sum(weights), 0.0, {}
+    for i, w in zip(column, weights):
+        heights[i] = band[0] + (band[1] - band[0]) * (done + w / 2.0) / total
+        done += w
+    return heights
+
+
+def sankey_positions(nodes: Sequence[Mapping[str, Any]], links: Sequence[Mapping[str, Any]],
+                     order: Sequence[str] | None = None) -> tuple[list[float], list[float]]:
+    """Fixed x and y (0-1) of the Sankey nodes of models/plant.sankey_data: feeds and water added
+    near the left edge (0.02), units from 0.2 to 0.8 in calculation order `order` (default: their
+    order in `nodes`), products near the right edge (0.98); the feeds spread over the height and the
+    products over the lower band SANKEY_PRODUCTS, by their flows in `links`; the units in turn above
+    and below 0.4 of the height, so the recycle loops (drawn under the nodes) have room."""
+    units = [n["name"] for n in nodes if n["kind"] == "unit"]
+    rank = {name: i for i, name in enumerate([u for u in (order or []) if u in units] or units)}
+    left = [i for i, n in enumerate(nodes) if n["kind"] in ("feed", "water")]
+    right = [i for i, n in enumerate(nodes) if n["kind"] == "product"]
+    flows = [max(sum(l["value"] for l in links if l["target"] == i), sum(l["value"] for l in links if l["source"] == i))
+             for i in range(len(nodes))]
+    x, y = [0.5] * len(nodes), [0.5] * len(nodes)
+    for column, edge, band in ((left, 0.02, (0.05, 0.95)), (right, 0.98, SANKEY_PRODUCTS)):
+        for i, height in _spread(column, flows, band).items():
+            x[i], y[i] = edge, height
+    for i, n in enumerate(nodes):
+        if n["kind"] == "unit":
+            r = rank[n["name"]]
+            x[i] = 0.2 + 0.6 * r / max(1, len(units) - 1) if len(units) > 1 else 0.5
+            y[i] = SANKEY_MIDDLE + (SANKEY_ZIGZAG if r % 2 else -SANKEY_ZIGZAG)
+    return x, y
+
+
+def sankey_chart(sankey: Mapping[str, Any], title: str, unit: str = "t/h",
+                 order: Sequence[str] | None = None) -> tuple[go.Figure, dict[str, Any]]:
     """A Sankey diagram of models/plant.sankey_data: nodes coloured by kind (feeds slate,
     units teal, products blue, water added light blue), links by kind (recycles amber), and
-    hover with the stream name and its flow in `unit`."""
+    hover with the stream name and its flow in `unit`. The nodes have fixed places
+    (sankey_positions, units in calculation order `order`), so recycle loops stay inside the chart."""
     nodes, links = sankey["nodes"], [l for l in sankey["links"] if l["value"] > 0]
     data = {"kind": "sankey", "title": title, "nodes": [dict(n) for n in nodes], "links": [dict(l) for l in links]}
+    x, y = sankey_positions(nodes, links, order)
     fig = go.Figure(go.Sankey(
-        arrangement="snap",
-        node={"label": [n["name"] for n in nodes], "pad": 18, "thickness": 16,
+        arrangement="fixed",
+        node={"label": [n["name"] for n in nodes], "pad": 24, "thickness": 18, "x": x, "y": y,
               "color": [COLORS[SANKEY_NODE_ROLES[n["kind"]]] for n in nodes],
               "customdata": [n["kind"] for n in nodes], "hovertemplate": "%{label} (%{customdata})<extra></extra>"},
         link={"source": [l["source"] for l in links], "target": [l["target"] for l in links],
               "value": [l["value"] for l in links],
               "color": [_rgba(COLORS[SANKEY_LINK_ROLES[l["kind"]]], LINK_ALPHA) for l in links],
               "customdata": [f"{l['stream']} ({l['kind']}): {fmt(l['value'], unit)}" for l in links],
-              "hovertemplate": "%{customdata}<extra></extra>"}))
+              "hovertemplate": "%{customdata}<extra></extra>"},
+        textfont={"size": 13}))
     fig.update_layout(**base_layout(hovermode="closest"))
-    fig.update_layout(title_text=title)
+    fig.update_layout(title_text=title, height=SANKEY_HEIGHT, margin={"r": 40, "b": SANKEY_LOOPS})
     return fig, data
 
 

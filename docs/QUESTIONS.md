@@ -921,6 +921,66 @@ written down so you can change it.
      the pages at 1366 px. Reduced motion leaves out only the intro and the entrance effects (P24 design). It also
      waits for the page title before waiting for the run to end; it had photographed the loading skeleton.
      Playwright 1.65.2 is installed in .venv only (not in requirements.txt). docs/ui_review/ is in .gitignore.
+     Stage B added --select "Label=Option", --tab and --scroll, to photograph each flowsheet template and panels
+     lower on a page.
+265. **Mill filling what-if (Stage B 1).** models/mill.py `_charge` compares `Jb > Jt*(1 + 1e-9)`; the grinding page
+     uses `min(Jb/Jt, 1)*Jt_new` for the what-if fillings only. The main result keeps the Jb typed in, so Jb above Jt
+     still shows the plain error (tests/test_grinding_page.py caught a first version that clamped it there too).
+     New tests: test_grinding_page.py::test_filling_what_if_has_no_gaps (Morrell net and gross at every point from
+     15 to 50 %) and test_mill.py::test_ball_filling_equal_to_the_charge_in_floating_point. The 40 book checks are
+     unchanged.
+266. **Balance error card (Stage B 2).** ui/format.fmt_balance_error: "below 1e-9 (closed)" under 1e-9, otherwise 2
+     significant figures written like fmt_sci ("3.2e-6"). Changed interface tests:
+     test_flowsheet_page.py::test_grinding_example and ::test_builder_example_checks_and_solves read the card as a
+     number (`float(...) < 1e-9`); they now compare it with "below 1e-9 (closed)", which the card shows only when
+     the error is below 1e-9, so they check the same thing.
+267. **Flowsheet diagram (Stage B 3).**
+     - Labels: Plotly annotations with the page colour at 85 % (`st.context.theme`, so light or dark) and a thin
+       grid-colour border. Plotly cannot round an annotation's corners, and rounding them in CSS would need Plotly's
+       own SVG classes, which rule 3 does not allow, so the corners are square in the app (rounded in the report).
+     - Placement: each box is sized from its text and placed beside its arrow; if it would cover an earlier box,
+       a unit symbol, a unit name or another arrow, it slides along its arrow, then tries the other side and up
+       to six half-box steps further out. Unit symbols and names count four times. Labels of short arrows are
+       placed first. A label that moved away from its arrow gets a thin leader line in the stream's colour.
+     - Sizing: the boxes are sized for the narrowest diagram (560 px plot, a 1366 px screen) and must stay inside
+       what that plot shows, so they never shrink the drawing. On wider screens the same layout has more room.
+     - Size: 520 px tall, over the full width of the Diagram tab, with the stream inspector under it (it was
+       beside it). The drawing's ranges come from autorange on two invisible corner points: a chart in a hidden
+       tab is first drawn at 700 px, and with fixed ranges Plotly kept that scale after the resize (the drawing
+       was a third too small).
+     - Arrows stop at a box round each unit that takes in its name (unit names had been crossed by arrows).
+     - A stream without a size distribution (flotation) has no "P80 – µm" line.
+     - Known limit: King Fig. 10.1 has 11 streams round 6 units in one row; at 1366 px two of its boxes may touch.
+       No box covers a unit name in any template (tests/test_diagrams.py::test_stream_labels_are_boxed_and_keep_clear).
+268. **Sankey (Stage B 4).** As asked: arrangement "fixed", pad 24, thickness 18, label size 13, right margin 40,
+     feeds at x 0.02, units from 0.2 to 0.8 in calculation order (FlowsheetResult.order, passed to sankey_chart as
+     `order`), products at 0.98. Added, because with these numbers alone the grinding loop still left the plot and
+     product labels ran into the last unit: the units zig-zag about 0.4 of the height, the products sit in the
+     lower band 0.55-0.95, feed and product nodes get slots as tall as their flows (a small concentrate node sat
+     inside the tailing node), the chart is 500 px tall with an 80 px bottom margin for the recycle loops.
+     Checked for every template on the solids and water basis at both widths.
+269. **Card rows (Stage B 5).** kpi_grid is a wrapping row like kpi_row (key "kpis-grid2-..." or "kpis-grid4-..."),
+     at most 2 or 4 cards to a row and none narrower than 165 px; the stream inspector, now full width, shows 4 to
+     a row; Home's hero keeps its 2 by 2 block. kpi_grid takes an optional key, like kpi_row (item 263).
+270. **Karra factors (Stage B 6, the owner's choice).** A (t/h per m², about 18) is a card "Basic capacity A" above
+     the chart, which now holds B to G (dimensionless, near 1); no log axis. The card is in the Charts tab, so the
+     top row keeps its 5 cards. Changed interface tests in tests/test_screen_page.py: the `cards` helper leaves the
+     A card out (the tests read the top cards), test_stored_feed_is_the_default counts with that helper,
+     test_add_to_report_holds_five_charts and test_imperial_charts_use_inches_and_feet check the chart's B to G and
+     the A card's unit (t/h per m², short t/h per ft²) instead of A in the chart.
+271. **Report figures (Stage B 7).** reports/figures.py puts every legend under the plot area (a figure legend
+     "outside lower center" with constrained layout; the figure stays 6 in wide). Flowsheet labels are drawn in
+     rounded boxes with their leader lines. docs/sample_report.docx was rebuilt and all 12 figures were looked at:
+     no title touches a legend.
+272. **Check wording (Stage B 8).** ui/format.checks_reading gives "40 checks: 14 match King's printed result, 7
+     differ for a documented reason, 19 are reference values, 0 fail" from status_counts. Used on Home, under the
+     Report page cards (whose card is now "Checks failing: 0 of 40", as on Home) and in the Word abstract;
+     docs/DEMO.md and docs/USER_GUIDE.md say the same. Changed interface test:
+     test_reports.py::test_date_outline_abstract_and_king_number looks for "(40 checks: " and "match King's printed
+     result" in the abstract (was "of the 40 book checks").
+273. **Float tests (Stage B 9).** test_crusher.py::test_crusher_jaw_product and
+     test_crushers_page.py::test_jaw_product_table_shows_the_reference_values compare 100.0 with
+     `pytest.approx(100.0, abs=1e-9)`; the expected value is unchanged.
 
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.

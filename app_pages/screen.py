@@ -17,7 +17,8 @@ from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import (UnitField, book_feeds, feed_editor, feed_example_values, feed_units_changed,
                        is_book_feed)
-from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
+from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_grid, kpi_row,
+                       page_actions,
                        page_header, result_tabs, section, settings_panel, show_error, status_footer)
 from ui.state import page_key
 
@@ -216,11 +217,13 @@ def size_curves(inp: Inputs, streams: dict[str, Stream], book: bool) -> dict:
 
 
 def factor_chart(inp: Inputs, r: dict[str, Any]) -> dict:
-    """Chart 3: the Karra factors A to G (G = Gc) as bars; A carries its capacity unit."""
-    labels = [unit_symbol(f"A ({inp.unit('capacity')})"), "B", "C", "D", "E", "F", "G = Gc"]
-    values = [inp.show(r["A"], "capacity"), *(r[name] for name in "BCDEF"), r["Gc"]]
-    fig, data = bar_chart(labels, values, "Karra factors A to G", x_title="Factor",
-                          y_title="Factor value (-)")
+    """Chart 3: the basic capacity A in a card (it carries a capacity unit and is about 18), then
+    the dimensionless factors B to G (G = Gc, near 1) as bars."""
+    kpi_grid([Kpi("Basic capacity A", inp.show(r["A"], "capacity"), inp.unit("capacity"),
+                  "Karra factor A: capacity per unit of screen area; B to G below scale it.")],
+             columns=4, key="screen-factor-a")
+    fig, data = bar_chart(["B", "C", "D", "E", "F", "G = Gc"], [*(r[name] for name in "BCDEF"), r["Gc"]],
+                          "Karra factors B to G", x_title="Factor", y_title="Factor value (-)")
     show_chart(fig, data, key=key("chart_factors"))
     return data
 

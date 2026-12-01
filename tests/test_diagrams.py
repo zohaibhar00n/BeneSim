@@ -1,13 +1,15 @@
 """Tests for ui/diagrams.py: the hydrocyclone drawing, to scale, the schematic mill
 section and the flowsheet diagram."""
 
+import itertools
 import math
 
 import numpy as np
 import pytest
 
 from models.builder import layout
-from models.templates import crushing_circuit, flotation_circuit, grinding_circuit
+from models.templates import TEMPLATES, crushing_circuit, flotation_circuit, grinding_circuit
+from ui import diagrams
 from ui.diagrams import (cyclone_drawing, cyclone_geometry, drawing_figure, flowsheet_diagram,
                          flowsheet_geometry, mill_section, mill_section_geometry, segment_angle, symbol_kind,
                          unit_symbol_shape)
@@ -183,3 +185,58 @@ def test_diagram_has_a_selection_point_per_unit_and_stream(grinding_drawing: dic
     fig, _ = flowsheet_diagram(plant, plant.solve(), positions)
     marks = fig.data[-1]
     assert marks.marker.opacity == 0 and list(marks.customdata[0]) == ["unit", "sump"]
+
+
+# ---- P25: label boxes, leaders and size ---------------------------------------------------------
+
+
+def template_drawing(key: str) -> tuple:
+    """(drawing data, unit count, scale estimate in px per drawing unit) of a template's diagram."""
+    template = TEMPLATES[key]
+    plant, positions = template.build()
+    routes = layout(plant).routes if template.auto_layout else {}
+    data = flowsheet_geometry(plant, plant.solve(), positions, routes=routes)
+    points = [*positions.values(), *(p for route in routes.values() for p in route)]
+    return data, len(plant.units), diagrams._plot_scale(*diagrams._ranges(points, []))
+
+
+@pytest.mark.parametrize("key", ["grinding", "crushing", "fig_10_1", "flotation_circuit"])
+def test_stream_labels_are_boxed_and_keep_clear(key: str) -> None:
+    # Boxes clear of each other and of the unit names; the 11 labels of Fig. 10.1 at 1366 px are
+    # only kept clear of the names (two boxes may touch there: docs/QUESTIONS.md)
+    data, units, scale = template_drawing(key)
+    boxed = [l for l in data["labels"] if l.get("box")]
+    names = [l for l in data["labels"] if not l.get("box")]
+    assert len(boxed) == len(data["arrows"]) and len(names) == units
+    rects = [diagrams._rect(l["x"], l["y"], diagrams.label_size(l["text"], scale), l["align"], l["valign"])
+             for l in boxed]
+    name_rects = [diagrams._rect(l["x"], l["y"], diagrams.label_size(l["text"], scale, 13, 0.0), "center", "top")
+                  for l in names]
+    assert not any(diagrams._overlap(a, b) for a in rects for b in name_rects)
+    if key != "fig_10_1":
+        assert not any(diagrams._overlap(a, b) for a, b in itertools.combinations(rects, 2))
+
+
+def test_flowsheet_figure_is_tall_and_its_labels_boxed() -> None:
+    plant, positions = grinding_circuit()
+    fig, data = flowsheet_diagram(plant, plant.solve(), positions)
+    assert fig.layout.height >= 520
+    assert fig.layout.xaxis.autorange and fig.layout.yaxis.autorange  # the ranges follow the width
+    boxed = [a for a in fig.layout.annotations if a.bgcolor]
+    assert len(boxed) == len(data["arrows"]) and all(a.bordercolor == COLORS["grid"] for a in boxed)
+    assert boxed[0].bgcolor == "rgba(255, 255, 255, 0.85)"  # the light page colour at 85 % outside a run
+
+
+def test_unit_names_sit_a_gap_under_their_symbols(grinding_drawing: dict) -> None:
+    name = grinding_drawing["labels"][0]
+    assert name["text"] == "sump" and name["valign"] == "top"
+    assert min(polygon(grinding_drawing, "sump")["y"]) - name["y"] == pytest.approx(0.06)
+
+
+def test_moved_labels_have_a_leader_in_their_stream_colour() -> None:
+    data, _, _ = template_drawing("flotation_circuit")
+    colours = {a["name"]: a["color"] for a in data["arrows"]}
+    leaders = [l for l in data["labels"] if l.get("leader")]
+    assert leaders
+    for label in leaders:
+        assert label["leader"][2] == colours[label["text"].split("<br>")[0]]

@@ -4,7 +4,7 @@ import math
 
 import pandas as pd
 
-from ui.format import fmt, fmt_fixed, fmt_pct, fmt_sci, fmt_table, unit_symbol
+from ui.format import fmt, fmt_balance_error, fmt_fixed, fmt_pct, fmt_sci, fmt_table, unit_symbol
 
 MICRO = "µ"
 
@@ -66,3 +66,10 @@ def test_fmt_sci() -> None:
 
 def test_unit_symbol_sixth_power() -> None:
     assert unit_symbol("s/m6") == "s/m⁶"
+
+
+def test_balance_error_reads_closed_below_1e_9() -> None:
+    assert fmt_balance_error(6.936e-11) == "below 1e-9 (closed)"
+    assert fmt_balance_error(0.0) == "below 1e-9 (closed)"
+    assert fmt_balance_error(3.214e-6) == "3.2e-6"
+    assert fmt_balance_error(None) == "–"

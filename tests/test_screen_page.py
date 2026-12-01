@@ -30,8 +30,8 @@ def imperial(app: AppTest, on: bool = True) -> AppTest:
 
 
 def cards(app: AppTest) -> list[str]:
-    """The values on the result cards."""
-    return [m.value for m in app.metric]
+    """The values on the result cards (not the Basic capacity A card above the factor chart, P25)."""
+    return [m.value for m in app.metric if m.label != "Basic capacity A"]
 
 
 def number(card: str) -> float:
@@ -113,7 +113,9 @@ def test_add_to_report_holds_five_charts(at: AppTest) -> None:
     part, sizes, factors, efficiency, auf = item["charts"]
     assert part["x_title"] == "Particle size (mm)" and part["log_x"]
     assert "Feed, King Table 10.1" in [s["name"] for s in sizes["series"]]
-    assert factors["series"][0]["x"][0] == "A (t/h per m²)" and len(factors["series"][0]["x"]) == 7
+    # P25: A (with a unit, about 18) has its own card; the chart holds the dimensionless B to G
+    assert factors["series"][0]["x"] == ["B", "C", "D", "E", "F", "G = Gc"]
+    assert next(m.value for m in at.metric if m.label == "Basic capacity A").endswith("t/h per m²")
     assert efficiency["x_title"] == "Width (m)" and auf["y_title"] == "AUF (-)"
     assert result(item, "AUF") == pytest.approx(1.569, rel=0.001)
 
@@ -122,7 +124,7 @@ def test_imperial_charts_use_inches_and_feet(at: AppTest) -> None:
     part, sizes, factors, efficiency, _ = report_item(imperial(at))["charts"]
     assert part["x_title"] == sizes["x_title"] == "Particle size (in)"
     assert efficiency["x_title"] == "Width (ft)"
-    assert factors["series"][0]["x"][0] == "A (short t/h per ft²)"
+    assert next(m.value for m in at.metric if m.label == "Basic capacity A").endswith("short t/h per ft²")
 
 
 def test_measured_points_only_for_the_book_feed(at: AppTest) -> None:
@@ -147,7 +149,7 @@ def test_stored_feed_is_the_default() -> None:
     app.run()
     assert not app.exception
     assert app.selectbox(key="screen_feed_source").value == "Stored feed (Size analysis)"
-    assert len(app.metric) == 5
+    assert len(cards(app)) == 5
 
 
 def test_book_check_tab(at: AppTest) -> None:

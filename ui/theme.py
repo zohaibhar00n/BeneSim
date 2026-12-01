@@ -13,6 +13,9 @@ COLORS: dict[str, str] = {
     "text": "#0F172A",
     "surface": "#F1F5F9",
     "border": "#E2E8F0",
+    # Page background of the light and dark theme (.streamlit/config.toml backgroundColor)
+    "page_light": "#FFFFFF",
+    "page_dark": "#0B1220",
     # Streams
     "feed": "#64748B",
     "product1": "#0F766E",

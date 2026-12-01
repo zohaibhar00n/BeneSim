@@ -108,11 +108,15 @@ def kpi_row(items: Sequence[Kpi | Mapping[str, Any]], key: str | None = None) ->
                       border=True, chart_data=kpi.sparkline)
 
 
-def kpi_grid(items: Sequence[Kpi], columns: int = 2) -> None:
-    """Bordered metric cards in rows of `columns`, for a narrow panel such as an inspector."""
-    for start in range(0, len(items), columns):
-        for column, kpi in zip(st.columns(columns), items[start:start + columns]):
-            column.metric(kpi.label, _metric_value(kpi), help=kpi.help or None, border=True)
+def kpi_grid(items: Sequence[Kpi], columns: int = 2, key: str | None = None) -> None:
+    """Bordered metric cards, at most `columns` (2 or 4) to a row, in the same wrapping row as
+    kpi_row (key "kpis-grid<columns>-..."): on a narrow panel such as an inspector they move to the
+    next line instead of cutting their values off. Pass `key` when the same cards can appear twice
+    on one page."""
+    name = key or hashlib.md5("|".join(k.label for k in items).encode()).hexdigest()[:10]
+    with st.container(horizontal=True, gap="small", key=f"kpis-grid{columns}-{name}"):
+        for kpi in items:
+            st.metric(kpi.label, _metric_value(kpi), help=kpi.help or None, border=True)
 
 
 def result_tabs() -> ResultTabs:

@@ -18,6 +18,26 @@ Every number quoted below was computed with BeneSim's own engine plus the equati
 independently in kit_assets/p26/p26_reference.py. Use the numbers as test values; do not copy
 code from that script into the app - write the app code yourself and check it against them.
 
+IF YOU RUN UNATTENDED (the message that started you contains the word UNATTENDED)
+Nobody is watching; I start this with run_all.ps1 -Only P26,U4 and read the results later.
+- Where a stage says "show me", "wait" or "wait for my OK": write it into docs/plans/P26.md, run
+  the tests, commit and carry on.
+- Never answer a question for me and never guess a fact about me. Collect every question and
+  every job only I can do in docs/P26_FOR_ME.md (numbered, one line each, newest last):
+  supervisor name (leave "[Supervisor name]" as it is); whether King Sec. 4.4 prints the Plitt
+  pressure equation (use the cited source meanwhile); photos of King pp. 202-252 (if
+  docs/king_pages/ is empty, skip Stage 5 item 1); the "Does King print this result?" column of
+  the 19 Reference checks (write the table, leave the column empty); whether I have lab sieve
+  data; every open item of docs/QUESTIONS.md (list them, do not answer them); rewriting
+  AI_USE.md and the design-study conclusion in my own words.
+- Stage 6 item 3: put the AI build material in a development/ folder inside the zip (the
+  recommended, honest choice) and note in P26_FOR_ME.md that I can change it.
+- Screenshots: run tools/ui_screens.py only if Playwright is already in .venv (P25 installed
+  it); it starts and stops the app by itself. Otherwise check pages with AppTest only.
+- If Stage 0 fails (no "P25:" commit, a failing test, or the reference grid differs), or a book
+  check or test still fails after two honest attempts, write the reason to
+  docs/done/P26.blocked and stop. Do not create docs/done/P26.done in that case.
+
 STAGE 0 - PREFLIGHT
 1. P25 must be finished: "git log --oneline" shows a commit starting "P25:". If not, stop and
    tell me to finish P25 first.

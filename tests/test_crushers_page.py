@@ -60,7 +60,8 @@ def test_jaw_example(at: AppTest) -> None:
 def test_jaw_product_table_shows_the_reference_values(at: AppTest) -> None:
     item = report_item(at)
     passing = column(item, "Size classes", "Product passing (%)")
-    assert passing[0] == 100.0 and passing[2:] == pytest.approx(JAW_PASSING, abs=0.02)
+    # approx: 99.99999999999999 on Linux (P25)
+    assert passing[0] == pytest.approx(100.0, abs=1e-9) and passing[2:] == pytest.approx(JAW_PASSING, abs=0.02)
     assert column(item, "Size classes", "Mesh (mm)")[2:] == [200.0, 150.0, 100.0, 75.0, 50.0, 25.0, 12.5]
 
 

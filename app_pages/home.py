@@ -5,6 +5,7 @@ import streamlit as st
 from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all, status_counts
 from ui.about import APP_HEADLINE, APP_NAME, APP_TAGLINE, APP_VERSION, AUTHOR, DEPARTMENT, REG_NO
 from ui.charts import share_bar_chart, show_chart
+from ui.format import checks_reading
 from ui.layout import Kpi, empty_state, kpi_grid
 from ui.project import demo_button
 from ui.registry import (PageInfo, by_section, chapters_covered, equations_implemented, existing_pages,
@@ -19,7 +20,7 @@ STEPS = (
     ("Add results to your report", "Press Add to report; save cases and download Excel tables."),
 )
 TOUR = (
-    ("app_pages/home.py", "Home", "The tools, how many book checks pass, and Load demo project to fill every "
+    ("app_pages/home.py", "Home", "The tools, how the book checks read, and Load demo project to fill every "
                                    "page with a worked case."),
     ("app_pages/hydrocyclone.py", "A tool page", "Settings on the left, starting with Load book example; result "
                                                   "cards, charts, equations and the book check on the right."),
@@ -87,9 +88,7 @@ def verification(counts: dict[str, int]) -> None:
         empty_state(":material/fact_check:", "No checks registered yet",
                     "Each tool adds checks against the book's worked examples.")
         return
-    st.markdown(f":gray[{total} checks: {counts[PASS]} match King's printed result, {counts[EXPLAINED]} differ "
-                f"for a documented reason (mostly printing errors in the book), {counts[REFERENCE]} are "
-                f"reference values computed by BeneSim. {counts[FAIL]} fail.]")
+    st.markdown(f":gray[{checks_reading(counts)}.]")
     labels = [STATUS_LEGEND[s][0] for s in counts]
     roles = [STATUS_LEGEND[s][1] for s in counts]
     fig, data = share_bar_chart(labels, list(counts.values()), roles, "Book checks by status")

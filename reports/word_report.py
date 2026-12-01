@@ -15,11 +15,11 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
-from models.checks import EXPLAINED, FAIL, PASS, REFERENCE
+from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, status_counts
 from reports import uet_builder
 from reports.figures import WIDTH_IN, chart_png
 from ui import about
-from ui.format import MISSING, fmt, unit_symbol
+from ui.format import MISSING, checks_reading, fmt, unit_symbol
 
 DOCX_NAME = "BeneSim_CEP_Report.docx"
 DEFAULT_META: dict[str, Any] = {
@@ -115,14 +115,13 @@ def _joined(names: Sequence[str]) -> str:
 
 
 def default_abstract(items: Sequence[Mapping[str, Any]], check_table: pd.DataFrame) -> str:
-    """An abstract from facts only: the tools used and the book checks passed."""
+    """An abstract from facts only: the tools used and the book checks, read as on Home."""
     names = tool_names(items)
-    passed = int((check_table["status"] == PASS).sum()) if len(check_table) else 0
     used = (f"This report presents the results of {len(names)} BeneSim "
             f"{'tool' if len(names) == 1 else 'tools'}: {_joined(names)}."
             if names else "This report presents no tool results yet.")
-    return (f"{used} The models follow King (2012). {passed} of the {len(check_table)} book checks "
-            "registered in BeneSim pass.")
+    counts = status_counts(check_table) if len(check_table) else {}
+    return f"{used} The models follow King (2012) and are checked against the book ({checks_reading(counts)})."
 
 
 def value_text(value: Any, unit: str = "") -> str:

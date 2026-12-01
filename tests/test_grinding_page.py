@@ -139,6 +139,14 @@ def test_add_to_report_mill_power(at: AppTest) -> None:
     assert set(item["tables"]) == {"What if speed", "What if filling"}
 
 
+def test_filling_what_if_has_no_gaps(at: AppTest) -> None:
+    # P25: 18, 36 and 37 % were empty, as 0.35*0.18/0.35 > 0.18 in floating point refused Jb = Jt
+    item = report_item(at)
+    assert column(item, "What if filling", "Charge filling Jt (%)") == [float(p) for p in range(15, 51)]
+    for name in ("Net power, Morrell (kW)", "Gross power, Morrell (kW)"):
+        assert all(v is not None for v in column(item, "What if filling", name)), name
+
+
 def test_add_to_report_ball_mill(at: AppTest) -> None:
     item = report_item(tool(at, "product"))
     assert item["title"] == "Grinding mill: ball-mill product" and item["check_ids"] == ["RG-6.1"]

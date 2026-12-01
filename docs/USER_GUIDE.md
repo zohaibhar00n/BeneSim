@@ -51,9 +51,11 @@ right of the page (three dots) > Settings > Light or Dark. Light is easier to re
 
 ![Home page](screenshots/home.png)
 
-**Home.** The Home page shows four cards (tools available, book checks passed, King chapters covered,
-equations implemented), a card for every tool, **Take the tour** (five short steps with links) and
-**Load demo project**. The sidebar on the left holds the navigation, grouped as Start, Particles,
+**Home.** The Home page opens with a dark band: the headline, **Open Flowsheet studio**, **Take the tour**
+(five short steps with links) and **Load demo project**, and four numbers counted from the code (tools,
+equations, King chapters, and checks failing, e.g. 0 of 40). Under it, **Verified against the book** reads the
+checks in one sentence ("40 checks: 14 match King's printed result, 7 differ for a documented reason, 19 are
+reference values, 0 fail") with a bar of the same shares, then a card for every tool. The sidebar on the left holds the navigation, grouped as Start, Particles,
 Classification, Comminution, Plant, Separation and Evidence, then the **Project** menu, the number of
 report items and saved cases, the **Animations** switch with **Replay intro**, and **Reset all**, which
 clears everything after asking.

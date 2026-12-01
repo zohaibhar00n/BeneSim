@@ -56,10 +56,11 @@ def _speed(phi_c: float) -> float:
 
 
 def _charge(Jt: float, Jb: float) -> tuple[float, float]:
-    """(Jt, Jb) as floats; ValueError unless 0.05 <= Jt <= 0.5 and 0 <= Jb <= Jt."""
+    """(Jt, Jb) as floats; ValueError unless 0.05 <= Jt <= 0.5 and 0 <= Jb <= Jt. Jb = Jt is compared
+    with a relative tolerance of 1e-9, as 0.35*0.18/0.35 is larger than 0.18 in floating point."""
     Jt = _fraction(Jt, "Charge filling Jt (fraction of the mill volume)", *JT_RANGE)
     Jb = _fraction(Jb, "Ball filling Jb (fraction of the mill volume)")
-    if Jb > Jt:
+    if Jb > Jt * (1 + 1e-9):
         raise ValueError(f"Ball filling Jb ({Jb:g}) cannot be larger than the whole charge Jt ({Jt:g}).")
     return Jt, Jb
 

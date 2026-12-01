@@ -83,7 +83,8 @@ def test_crusher_jaw_product() -> None:
     feed = jaw_feed()
     product, r = crusher_jaw(feed, 100.0, 0.90)
     assert product.passing[2:] == pytest.approx(JAW_PASSING, abs=0.02)
-    assert product.passing[0] == 100.0  # anything above the top mesh is in the top class
+    # anything above the top mesh is in the top class (approx: 99.99999999999999 on Linux, P25)
+    assert product.passing[0] == pytest.approx(100.0, abs=1e-9)
     assert product.solids_tph == pytest.approx(feed.solids_tph, abs=1e-9)
     assert product.water_tph == feed.water_tph
     assert r["passing_setting"] == pytest.approx(90.10, abs=0.02)

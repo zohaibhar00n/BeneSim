@@ -62,7 +62,7 @@ def test_grinding_example(at: AppTest) -> None:
     assert cards(at) == GRINDING_CARDS
     assert [m.label for m in overview_metrics(at)] == ["Product", "Circulating load", "Product P80",
                                                        "Specific energy", "Balance error"]
-    assert float(overview_metrics(at)[4].value) < 1e-9
+    assert overview_metrics(at)[4].value == "below 1e-9 (closed)"  # P25: the card says it in words
     assert "103 passes" in footer(at)
     assert "is an assumption" in at.info[0].value  # the page says the fresh feed is assumed
     assert not at.error and not at.warning
@@ -165,7 +165,7 @@ def test_builder_example_checks_and_solves(at: AppTest) -> None:
     at.button(key="flowsheet_builder_solve").click().run()
     assert not at.exception
     assert builder_cards(at)[:2] == ["100.0 t/h", "379.9 %"]  # products; tear streams over the fresh feed
-    assert float(builder_cards(at)[2]) < 1e-9 and "46 passes" in footer(at, "Builder")
+    assert builder_cards(at)[2] == "below 1e-9 (closed)" and "46 passes" in footer(at, "Builder")
     at.button(key="flowsheet_builder_add_report").click().run()
     item = at.session_state["report_items"][-1]
     assert item["title"] == "Flowsheet builder" and item["charts"][0]["kind"] == "drawing"

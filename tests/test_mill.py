@@ -120,6 +120,13 @@ def test_bad_power_inputs_raise(changes: dict) -> None:
         power(**changes)
 
 
+def test_ball_filling_equal_to_the_charge_in_floating_point() -> None:
+    # P25: 0.35*0.18/0.35 is larger than 0.18 in floating point; Jb = Jt must still be accepted
+    Jb = 0.35 * 0.18 / 0.35
+    assert Jb > 0.18
+    assert power(Jt=0.18, Jb=Jb)["net_kw"] == pytest.approx(power(Jt=0.18, Jb=0.18)["net_kw"], rel=1e-12)
+
+
 def test_no_net_power_when_the_charge_centrifuges_raises() -> None:
     with pytest.raises(ValueError, match="no net power"):
         power(Jt=0.5, Jb=0.5, phi_c=1.0)

@@ -253,9 +253,10 @@ class MillInputs(NamedTuple):
 
     def morrell(self, phi_c: float | None = None, Jt: float | None = None) -> dict[str, float]:
         """The Morrell model at these settings, or at another speed or filling (the ball
-        share Jb/Jt kept)."""
+        share Jb/Jt kept, at most 1, so rounding never puts Jb above the new Jt)."""
+        Jb = self.Jb if Jt is None else min(self.Jb / self.Jt, 1.0) * Jt
         Jt = Jt or self.Jt
-        return morrell_power(self.Dm, self.L, Jt, self.Jb * Jt / self.Jt, phi_c or self.phi_c,
+        return morrell_power(self.Dm, self.L, Jt, Jb, phi_c or self.phi_c,
                              phi_v=self.phi_v, rho_S=self.rho_S, rho_b=self.rho_b, rho_m=self.rho_m,
                              Lc=self.Lc, Dt=self.Dt, E=self.E, U=self.U,
                              discharge=DISCHARGE[self.mill_type])

@@ -16,6 +16,8 @@ from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 from matplotlib.figure import Figure  # noqa: E402
 from matplotlib.patches import Polygon  # noqa: E402
 
+from ui.theme import COLORS  # noqa: E402
+
 WIDTH_IN = 6.0
 DPI = 200
 XY_HEIGHT_IN = 3.8  # height of line and bar charts
@@ -24,7 +26,8 @@ MAX_DRAWING_HEIGHT_IN = 7.0
 REPORT_FONT = "Times New Roman"
 FONT_SIZE = 10
 TITLE_SIZE = 11
-TITLE_PAD, TITLE_PAD_LEGEND = 8, 28  # points above the plot, without and with a legend
+TITLE_PAD = 8  # points between the title and the plot (the legend sits under the plot, P25)
+LABEL_BOX = {"boxstyle": "round,pad=0.3", "facecolor": "white", "edgecolor": COLORS["border"], "linewidth": 0.6}
 LINE_WIDTH = 1.8
 MARKER_SIZE = 5
 DONUT_HOLE = 0.6
@@ -54,11 +57,15 @@ def plain_text(text: str) -> str:
     return re.sub(r"<[^>]+>", "", re.sub(r"<br\s*/?>", "\n", text))
 
 
-def _legend_on_top(ax: Axes, count: int) -> None:
-    """A legend above the plot area, as in the app; none for a single series."""
-    if count > 1:
-        ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.02), ncol=min(count, 3), frameon=False,
-                  fontsize=FONT_SIZE - 1)
+def _legend_below(ax: Axes, count: int, handles: list | None = None, labels: list | None = None,
+                  columns: int = 3) -> None:
+    """A legend under the plot area (under the x-axis title), so the chart title above the plot
+    never covers it (P25: titles were printed over the legends); none for a single series unless
+    `handles` are given."""
+    if count > 1 or handles:
+        args = (handles, labels) if handles else ()
+        ax.figure.legend(*args, loc="outside lower center", ncol=min(count, columns), frameon=False,
+                         fontsize=FONT_SIZE - 1)
 
 
 def _axes_titles(ax: Axes, data: Mapping[str, Any]) -> None:
@@ -98,7 +105,7 @@ def draw_line(ax: Axes, data: Mapping[str, Any]) -> None:
             ax.plot(_numbers(s["x"]), _numbers(s["y"]), DASHES.get(s.get("dash", "solid"), "-"),
                     color=mpl_color(s["color"]), linewidth=LINE_WIDTH, label=s["name"])
     _axes_titles(ax, data)
-    _legend_on_top(ax, len(data["series"]))
+    _legend_below(ax, len(data["series"]))
 
 
 def draw_bar(ax: Axes, data: Mapping[str, Any]) -> None:
@@ -113,11 +120,11 @@ def draw_bar(ax: Axes, data: Mapping[str, Any]) -> None:
                   ha="right" if len(labels) > 4 else "center")
     _axes_titles(ax, {**data, "log_x": False})
     ax.grid(False, axis="x")
-    _legend_on_top(ax, len(series))
+    _legend_below(ax, len(series))
 
 
 def draw_donut(ax: Axes, data: Mapping[str, Any]) -> None:
-    """A donut of shares with the value on each slice and a legend on top."""
+    """A donut of shares with the value on each slice and a legend under it."""
     colors = [mpl_color(c) for c in data["colors"]]
     values = _numbers(data["values"])
     total = sum(values)
@@ -125,8 +132,7 @@ def draw_donut(ax: Axes, data: Mapping[str, Any]) -> None:
                           wedgeprops={"width": 1.0 - DONUT_HOLE}, pctdistance=1.0 - (1.0 - DONUT_HOLE) / 2.0,
                           autopct=lambda share: f"{share * total / 100.0:.0f}",
                           textprops={"color": "white"})
-    ax.legend(wedges, data["labels"], loc="lower left", bbox_to_anchor=(0.0, 1.02),
-              ncol=min(len(wedges), 4), frameon=False, fontsize=FONT_SIZE - 1)
+    _legend_below(ax, len(wedges), wedges, list(data["labels"]), columns=4)
     ax.set_aspect("equal")
 
 
@@ -157,9 +163,13 @@ def draw_drawing(ax: Axes, data: Mapping[str, Any]) -> None:
     for arrow in data["arrows"]:
         _arrow(ax, arrow)
     for label in data["labels"]:
+        if label.get("leader"):  # a stream label moved away from its arrow (ui/diagrams.py)
+            x, y, colour = label["leader"]
+            ax.plot([label["x"], x], [label["y"], y], "-", color=mpl_color(colour), linewidth=0.8)
         ax.text(label["x"], label["y"], plain_text(label["text"]), fontsize=FONT_SIZE - 2,
                 ha=ALIGN.get(label.get("align", "left"), "left"),
-                va=VALIGN.get(label.get("valign", "middle"), "center"))
+                va=VALIGN.get(label.get("valign", "middle"), "center"),
+                bbox=LABEL_BOX if label.get("box") else None)
     ax.set_xlim(*data["x_range"])
     ax.set_ylim(*data["y_range"])
     ax.set_aspect("equal")
@@ -180,7 +190,8 @@ def draw_contour(ax: Axes, data: Mapping[str, Any]) -> None:
     ax.plot([data["base"][0]], [data["base"][1]], "x", color=mpl_color(data["base_color"]), markersize=8,
             label=data.get("marker", "Base case"))
     _axes_titles(ax, data)
-    ax.legend(loc="lower left", bbox_to_anchor=(0.0, 1.02), frameon=False, fontsize=FONT_SIZE - 1)
+    handles, labels = ax.get_legend_handles_labels()
+    _legend_below(ax, len(handles), handles, labels)
 
 
 def draw_hbar(ax: Axes, data: Mapping[str, Any]) -> None:
@@ -194,7 +205,7 @@ def draw_hbar(ax: Axes, data: Mapping[str, Any]) -> None:
     ax.axvline(0.0, color=mpl_color(data["zero_color"]), linewidth=1.0)
     _axes_titles(ax, data)
     ax.grid(False, axis="y")
-    _legend_on_top(ax, len(series))
+    _legend_below(ax, len(series))
 
 
 DRAW = {"line": draw_line, "bar": draw_bar, "donut": draw_donut, "drawing": draw_drawing,
@@ -217,11 +228,9 @@ def chart_figure(data: Mapping[str, Any]) -> Figure:
     if kind not in DRAW:
         raise ValueError(f"Chart kind must be one of {', '.join(DRAW)}; got '{kind}'.")
     with plt.rc_context({"font.family": report_font(), "font.size": FONT_SIZE}):
-        fig, ax = plt.subplots(figsize=(WIDTH_IN, figure_height(data)), dpi=DPI)
+        fig, ax = plt.subplots(figsize=(WIDTH_IN, figure_height(data)), dpi=DPI, layout="constrained")
         DRAW[kind](ax, data)
-        pad = TITLE_PAD_LEGEND if ax.get_legend() else TITLE_PAD
-        ax.set_title(plain_text(data.get("title", "")), fontsize=TITLE_SIZE, loc="left", pad=pad)
-        fig.tight_layout()
+        ax.set_title(plain_text(data.get("title", "")), fontsize=TITLE_SIZE, loc="left", pad=TITLE_PAD)
     return fig
 
 
