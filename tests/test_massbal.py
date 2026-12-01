@@ -94,3 +94,26 @@ def test_size_fractions_still_sum_to_one() -> None:
 def test_adjust_with_given_split_closes() -> None:
     _, f, c, t = adjust(1.0, 3.0, 0.5, 0.4)
     assert f - 0.4 * c - 0.6 * t == pytest.approx(0.0, abs=1e-14)
+
+
+# ---- Prompt 26: uncertainty of the reconciled flows ------------------------------------------
+
+
+@pytest.mark.parametrize("x, sigma, A, reconciled, sd", [
+    ([100.0, 61.0, 41.0], [2.0, 1.0, 1.0], [[1, -1, -1]], [101.333, 60.667, 40.667], [1.1547, 0.9129, 0.9129]),
+    (GRINDING_X, 0.02 * GRINDING_X, GRINDING_A, [163.217, 389.057, 552.274, 389.057, 163.217],
+     [2.2656, 4.9396, 5.2489, 4.9396, 2.2656]),
+], ids=["single node", "grinding survey"])
+def test_reconciled_flows_and_their_sd(x, sigma, A, reconciled, sd) -> None:
+    r = reconcile_flows(x, sigma, A)
+    assert r.reconciled == pytest.approx(reconciled, rel=1e-4)
+    assert r.reconciled_sigma == pytest.approx(sd, rel=1e-4)
+    assert r.reconciled_sigma == pytest.approx(np.sqrt(np.diag(r.covariance)))
+    assert np.asarray(A, float) @ r.covariance @ np.asarray(A, float).T == pytest.approx(0.0, abs=1e-9)
+    assert r.covariance == pytest.approx(r.covariance.T, abs=1e-12)
+    assert np.all(r.reconciled_sigma <= r.sigma)  # the balances only add information
+
+
+def test_single_node_j_value_unchanged() -> None:
+    r = reconcile_flows([100.0, 61.0, 41.0], [2.0, 1.0, 1.0], [[1, -1, -1]])
+    assert r.j_value == pytest.approx(0.6667, abs=5e-5)

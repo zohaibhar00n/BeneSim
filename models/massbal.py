@@ -9,6 +9,9 @@ in Prompt 15:
 A - flow reconciliation of any network: measured flows x (t/h) with standard deviations
     sigma, node balances A x = 0, V = diag(sigma^2):
     r = A x, lambda = (A V A^T)^-1 r, x^ = x - V A^T lambda, J = r^T (A V A^T)^-1 r.
+    Prompt 26 adds the covariance of the reconciled flows, V^ = V - V A^T (A V A^T)^-1 A V
+    (the standard covariance of least-squares reconciled values, e.g. Narasimhan and Jordache,
+    Data Reconciliation and Gross Error Detection, 2000).
 B - one node with assays (one feed, two products): the two-product formula, and the
     least-squares split s with adjusted values that close every balance.
 """
@@ -33,7 +36,8 @@ class FlowReconciliation:
     standardised = |reconciled - measured| / sigma; j_value is the global test J, j_limit
     the 95 % value of chi-square with one degree of freedom per node; passed is
     J <= j_limit; suspects are the streams with the largest standardised adjustment
-    (largest first), the likely gross errors when the test fails.
+    (largest first), the likely gross errors when the test fails. covariance (n x n, (t/h)^2)
+    is V^ of the reconciled flows and reconciled_sigma (t/h) the square root of its diagonal.
     """
 
     names: tuple[str, ...]
@@ -47,6 +51,8 @@ class FlowReconciliation:
     j_limit: float
     passed: bool
     suspects: tuple[str, ...]
+    covariance: np.ndarray
+    reconciled_sigma: np.ndarray
 
 
 def _numbers(values: ArrayLike, name: str) -> np.ndarray:
@@ -69,7 +75,10 @@ def reconcile_flows(x: ArrayLike, sigma: ArrayLike, A: ArrayLike | Sequence[Sequ
     a stream entering the node, -1 for one leaving it); names: stream names (default
     "Stream 1", ...). With V = diag(sigma^2): r = A x, lambda = (A V A^T)^-1 r,
     x^ = x - V A^T lambda and J = r^T (A V A^T)^-1 r, compared with
-    scipy.stats.chi2.ppf(0.95, number of nodes).
+    scipy.stats.chi2.ppf(0.95, number of nodes). The covariance of the reconciled flows is
+    V^ = V - V A^T (A V A^T)^-1 A V (covariance of least-squares reconciled values, Narasimhan and
+    Jordache, Data Reconciliation and Gross Error Detection, 2000); tiny negative diagonal
+    values from rounding are set to 0.
     """
     flows = _numbers(x, "Measured flows (t/h)")
     sd = _numbers(sigma, "Standard deviations (t/h)")
@@ -97,8 +106,19 @@ def reconcile_flows(x: ArrayLike, sigma: ArrayLike, A: ArrayLike | Sequence[Sequ
     j_value = float(residuals @ lam)
     j_limit = float(chi2.ppf(CONFIDENCE, matrix.shape[0]))
     order = np.argsort(-standardised, kind="stable")[:SUSPECTS]
+    covariance = _reconciled_covariance(matrix, v, m)
     return FlowReconciliation(labels, flows, sd, reconciled, adjustments, standardised, residuals,
-                              j_value, j_limit, j_value <= j_limit, tuple(labels[k] for k in order))
+                              j_value, j_limit, j_value <= j_limit, tuple(labels[k] for k in order),
+                              covariance, np.sqrt(np.diag(covariance)))
+
+
+def _reconciled_covariance(matrix: np.ndarray, v: np.ndarray, m: np.ndarray) -> np.ndarray:
+    """V^ = V - V A^T (A V A^T)^-1 A V with V = diag(v) and m = A V A^T, in (t/h)^2; tiny
+    negative diagonal values from rounding are set to 0."""
+    va = (matrix * v).T  # V A^T
+    covariance = np.diag(v) - va @ np.linalg.solve(m, va.T)
+    np.fill_diagonal(covariance, np.clip(np.diag(covariance), 0.0, None))
+    return covariance
 
 
 def incidence_from_flowsheet(flowsheet: Flowsheet) -> tuple[np.ndarray, list[str]]:

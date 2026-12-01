@@ -60,6 +60,11 @@ STREAM_ROLES = {"feed": "feed", "underflow": "product1", "overflow": "product2"}
 TABLES = ("components", "survey")  # the data editors that keep their edits when the mode changes
 
 
+Z95 = 1.96  # half-width of a 95 % interval in standard deviations (normal distribution)
+PRECISION_NOTE = ("Reconciliation uses the node balances as extra information, so every reconciled flow is known "
+                  "more precisely than it was measured.")
+
+
 def key(name: str) -> str:
     """Widget key on this page."""
     return page_key(PAGE, name)
@@ -118,6 +123,8 @@ TEX = {
     "r": r"r = A\,x, \qquad V = \mathrm{diag}\left(\sigma^2\right)",
     "x": r"\lambda = \left(A V A^{T}\right)^{-1} r, \qquad \hat{x} = x - V A^{T} \lambda",
     "j": r"J = r^{T}\left(A V A^{T}\right)^{-1} r \;\le\; \chi^2_{0.95}(\text{nodes})",
+    "cov": r"\hat{V} = V - V A^{T}\left(A V A^{T}\right)^{-1} A V, \qquad \hat{\sigma}_i = \sqrt{\hat{V}_{ii}},"
+           r" \qquad 95\,\%: \; \hat{x}_i \pm 1.96\,\hat{\sigma}_i",
     "two": r"\frac{C}{F} = \frac{f - t}{c - t}, \qquad R = \frac{c\,(f - t)}{f\,(c - t)}, \qquad"
            r" \text{enrichment} = \frac{c}{f}",
     "s": r"s = \frac{\sum_j (f_j - t_j)(c_j - t_j)}{\sum_j (c_j - t_j)^2}, \qquad"
@@ -145,6 +152,12 @@ NOTES = {
 - **Global test:** J = rᵀ (A V Aᵀ)⁻¹ r is compared with the 95 % value of χ² with one degree of
   freedom per node. J above that value means a gross error; the streams with the largest
   standardised adjustment |x̂ − x|/σ are listed.
+- **Uncertainty of the reconciled flows:** V̂ = V − V Aᵀ (A V Aᵀ)⁻¹ A V, the standard covariance of
+  least-squares reconciled values (for example Narasimhan and Jordache, Data Reconciliation and Gross
+  Error Detection, 2000). The square root of its diagonal is the standard deviation of each reconciled
+  flow (the "+- 1 sd" column); the 95 % interval is the reconciled flow ± 1.96 sd. Reconciliation uses
+  the node balances as extra information, so every reconciled flow is known more precisely than it was
+  measured (sd after / sd before below 1).
 - **Flowsheets:** any template or the Builder flowsheet is reconciled on its solids flows: one node per
   unit (the mixing point in front of a unit belongs to the unit). The grinding circuit starts from the
   survey of Prompt 15 (160.0, 395.0, 560.0, 380.0 and 166.0 t/h); the other flowsheets start from their
@@ -261,8 +274,8 @@ def table_rows(rows: list[tuple]) -> pd.DataFrame:
     return values_table({name: (value, unit) for name, value, unit in rows})
 
 
-def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame]) -> None:
-    """Table tab: the results, then each table."""
+def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame], captions: dict[str, str] | None = None) -> None:
+    """Table tab: the results, then each table (with its caption from `captions`, if any)."""
     st.markdown("**Results**")
     st.dataframe(table_rows(rows), hide_index=True, width="content")
     for name, table in tables.items():
@@ -270,14 +283,16 @@ def show_tables(rows: list[tuple], tables: dict[str, pd.DataFrame]) -> None:
         st.markdown(f"**{name}**")
         st.dataframe(fmt_table(shown, {c: "percent" for c in shown.columns if c.endswith("(%)")}), hide_index=True,
                      width="stretch")
+        if captions and name in captions:
+            st.caption(captions[name])
 
 
 def finish(mode: str, tabs: ResultTabs, charts_drawn: list[dict], rows: list[tuple], inputs: list[tuple],
-           tables: dict[str, pd.DataFrame], steps: list[dict]) -> None:
+           tables: dict[str, pd.DataFrame], steps: list[dict], captions: dict[str, str] | None = None) -> None:
     """The Table, Equations, Model notes and Book check tabs (Charts is drawn by the mode), then
-    the actions."""
+    the actions; `captions` go under the tables of those names."""
     with tabs.table:
-        show_tables(rows, tables)
+        show_tables(rows, tables, captions)
     with tabs.equations:
         show_equations(steps)
     with tabs.notes:
@@ -401,9 +416,19 @@ def flow_cards(r: FlowReconciliation) -> None:
     example_badge(key("example"), CHECK_IDS["flows"])
 
 
+def interval(low: float, high: float) -> str:
+    """A 95 % interval as text, e.g. "158.8 to 167.7"."""
+    return f"{fmt(low)} to {fmt(high)}"
+
+
 def flow_table(r: FlowReconciliation) -> pd.DataFrame:
-    """Measured, reconciled, adjustment and standardised adjustment of every stream."""
-    return pd.DataFrame({STREAM: r.names, MEASURED: r.measured, SIGMA: r.sigma, "Reconciled flow (t/h)": r.reconciled,
+    """Measured, reconciled with its standard deviation and 95 % interval, the sd ratio, the
+    adjustment and the standardised adjustment of every stream."""
+    half = Z95 * r.reconciled_sigma
+    return pd.DataFrame({STREAM: r.names, MEASURED: r.measured, SIGMA: r.sigma, "Reconciled (t/h)": r.reconciled,
+                         "+- 1 sd (t/h)": r.reconciled_sigma,
+                         "95 % interval (t/h)": [interval(x - h, x + h) for x, h in zip(r.reconciled, half)],
+                         "sd after / sd before": r.reconciled_sigma / r.sigma,
                          "Adjustment (t/h)": r.adjustments, "Standardised adjustment (-)": r.standardised})
 
 
@@ -440,7 +465,9 @@ def flow_equations(r: FlowReconciliation) -> list[dict]:
             {"label": "Reconciled flows (least squares)", "latex": TEX["x"],
              "values": {n: (v, "t/h") for n, v in zip(r.names, r.reconciled)}},
             {"label": "Global chi-square test", "latex": TEX["j"],
-             "values": {"J": r.j_value, "95 % value": r.j_limit, "Nodes": len(r.residuals)}}]
+             "values": {"J": r.j_value, "95 % value": r.j_limit, "Nodes": len(r.residuals)}},
+            {"label": "Covariance of least-squares reconciled values (Narasimhan and Jordache, 2000)",
+             "latex": TEX["cov"], "values": {f"sd of {n}": (v, "t/h") for n, v in zip(r.names, r.reconciled_sigma)}}]
 
 
 def flow_results(source: str, net: Network, table: pd.DataFrame) -> None:
@@ -462,11 +489,16 @@ def flow_results(source: str, net: Network, table: pd.DataFrame) -> None:
             ("Test result", "Pass" if r.passed else "Gross error", ""),
             ("Largest standardised adjustments", ", ".join(r.suspects), "")]
     rows += [(f"Reconciled {n}", v, "t/h") for n, v in zip(r.names, r.reconciled)]
+    rows += [(f"Reconciled {n} +- 1 sd", v, "t/h") for n, v in zip(r.names, r.reconciled_sigma)]
     inputs = [("Network", flow_sources()[source], "")]
     inputs += [(f"Measured {n}", m, "t/h") for n, m in zip(r.names, r.measured)]
     inputs += [(f"Sigma {n}", s, "t/h") for n, s in zip(r.names, r.sigma)]
     tables = {"Streams": flow_table(r), "Nodes": node_table(net, r)}
-    finish("flows", tabs, charts, rows, inputs, tables, flow_equations(r))
+    finish("flows", tabs, charts, rows, inputs, tables, flow_equations(r), {"Streams": PRECISION_NOTE})
+    with tabs.table:
+        st.download_button("Download streams (CSV)", tables["Streams"].to_csv(index=False).encode("utf-8"),
+                           "BeneSim_reconciled_flows.csv", "text/csv", key=key("flows_csv"),
+                           icon=":material/download:", help="The Streams table with the uncertainty columns.")
     status_footer("Least-squares flow reconciliation", KING_REF, time.perf_counter() - start,
                   f"{len(net.nodes)} nodes, {len(net.names)} streams")
 

@@ -126,3 +126,18 @@ def test_builder_flowsheet_is_offered() -> None:
     assert not app.exception and not app.error
     assert "Pass" in cards(app)["Test result"]
     assert len(app.get("plotly_chart")) == 2
+
+
+def test_flow_table_shows_the_uncertainty() -> None:
+    """P26: reconciled +- 1 sd, 95 % interval and the sd ratio, on the page and in the export."""
+    app = page("flows")
+    assert any("known more precisely than it was measured" in c.value for c in app.caption)
+    streams = item(app)["tables"]["Streams"]
+    columns = streams["columns"]
+    for name in ("Reconciled (t/h)", "+- 1 sd (t/h)", "95 % interval (t/h)", "sd after / sd before"):
+        assert name in columns
+    rows = {row[columns.index("Stream")]: row for row in streams["rows"]}
+    fresh = rows["fresh feed"]
+    assert fresh[columns.index("+- 1 sd (t/h)")] == pytest.approx(2.2656, rel=1e-4)
+    assert fresh[columns.index("95 % interval (t/h)")] == "158.8 to 167.7"
+    assert all(row[columns.index("sd after / sd before")] < 1.0 for row in rows.values())

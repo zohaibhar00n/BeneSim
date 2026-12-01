@@ -1065,6 +1065,11 @@ written down so you can change it.
 294. **4.29 m or 4.286 m.** Stage 1 quotes the head Plitt needs for Example 10.2 as 4.29 m and Stage 3 as
      4.286 m; tests/test_validity.py uses 4.286 (relative 1e-3 cannot hold on a 3-figure value).
 
+295. **Reconciliation uncertainty (Stage 2).** The Streams table of the Mass balance page has "Reconciled (t/h)"
+     (it was "Reconciled flow (t/h)"), "+- 1 sd (t/h)", "95 % interval (t/h)" written as text "low to high"
+     (reconciled +- 1.96 sd, 4 significant figures) and "sd after / sd before". The Excel download and a new
+     "Download streams (CSV)" button carry the same columns; the report rows add "Reconciled <stream> +- 1 sd".
+
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).
