@@ -6,6 +6,10 @@ Simulation of Mineral Processing Systems*, 2nd ed., SME, 2012, cites its equatio
 against the book's worked examples. It runs in the browser as a Streamlit app on your own computer, works
 offline, and exports results to Excel and to a Word report in the UET CEP format.
 
+Version 1.1 brings the BeneSim 2.0 interface: Inter fonts served by the app, a header band and wrapping result
+cards on every tool page, light and dark themes, and pages checked at three screen widths and on a phone
+(docs/DESIGN.md, docs/UI_REVIEW.md).
+
 ![Home page](docs/screenshots/home.png)
 
 ## Features
@@ -26,8 +30,8 @@ offline, and exports results to Excel and to a Word report in the UET CEP format
   flowsheet.
 - **Projects, Library and Case manager**: save and open a whole session as a .benesim file, a feed and
   mineral library, and side-by-side comparison of saved cases.
-- **Book checks**: 40 comparisons with King (2012): 14 Pass, 7 Differs explained (slips in the book), 19
-  Reference, 0 Fail.
+- **Book checks**: 40 checks: 14 match King's printed result, 7 differ for a documented reason (mostly slips
+  in the book), 19 are reference values, 0 fail.
 - **Reports**: a Word report in the UET CEP format (cover, contents, a chapter per result with figures and
   Word equations, the book checks) and an Excel workbook. See docs/sample_report.docx.
 

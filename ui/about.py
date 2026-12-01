@@ -3,7 +3,7 @@
 APP_NAME = "BeneSim"
 APP_TAGLINE = "Mineral Processing Simulation Suite"
 APP_HEADLINE = "Simulate a concentrator, unit by unit and as a whole plant"  # Home hero title
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"  # P25: BeneSim 2.0 interface (git tag v1.1)
 AUTHOR = "Zohaib"
 REG_NO = "2023-MIN-06"
 DEPARTMENT = "Department of Mining Engineering, UET Lahore"

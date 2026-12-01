@@ -73,7 +73,11 @@
 [data-testid="stMetricLabel"], [data-testid="stMetricLabel"] * { white-space: normal; overflow: visible; text-overflow: clip; }
 [data-testid="stMetricLabel"] p { white-space: normal !important; }
 [data-testid="stMetricValue"] { letter-spacing: -0.015em; }
-[data-testid="stMetricValue"] * { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+[data-testid="stMetricValue"] * { white-space: normal !important; overflow: visible; text-overflow: clip; line-height: 1.15; }
+/* A card's value shrinks with a narrow card (container query units), so it is never cut off */
+[data-testid="stMetric"] { container-type: inline-size; }
+[data-testid="stMetric"] [data-testid="stMetricValue"] { font-size: clamp(1.3rem, 14cqi, 1.7rem); overflow-wrap: anywhere; }
+[class*="st-key-kpis-wide"] > div { flex-basis: 230px; min-width: 230px; }
 
 /* Result tabs as pills */
 [data-testid="stTab"] { border-radius: 999px; padding: 0.3rem 0.95rem; margin-right: 0.2rem; }
@@ -85,6 +89,7 @@
   border-color: transparent;
   box-shadow: 0 8px 18px -10px rgba(15, 118, 110, 0.8);
 }
+[data-testid="stBaseButton-primary"]:disabled { background-image: none; box-shadow: none; }
 [data-testid="stBaseButton-secondary"]:hover { border-color: var(--bs-brand-2); }
 [data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
 
@@ -126,12 +131,13 @@
   display: flex; align-items: center; justify-content: center; margin: 0; line-height: 1;
 }
 [class*="st-key-tile-"] [data-testid="stIconMaterial"] { font-size: 1.45rem !important; }
-[class*="st-key-tile-particles"] { background: rgba(79, 70, 229, 0.13); color: #4F46E5; }
-[class*="st-key-tile-classification"] { background: rgba(13, 148, 136, 0.14); color: #0F766E; }
-[class*="st-key-tile-comminution"] { background: rgba(194, 65, 12, 0.13); color: #C2410C; }
-[class*="st-key-tile-plant"] { background: rgba(29, 78, 216, 0.13); color: #1D4ED8; }
-[class*="st-key-tile-separation"] { background: rgba(124, 58, 237, 0.13); color: #7C3AED; }
-[class*="st-key-tile-brand"] { background: rgba(13, 148, 136, 0.14); color: #0F766E; }
+[class*="st-key-tile-particles"] { background: rgba(99, 102, 241, 0.16); color: #6366F1; }
+[class*="st-key-tile-classification"] { background: rgba(13, 148, 136, 0.16); color: #0D9488; }
+[class*="st-key-tile-comminution"] { background: rgba(234, 88, 12, 0.16); color: #EA580C; }
+[class*="st-key-tile-plant"] { background: rgba(59, 130, 246, 0.16); color: #3B82F6; }
+[class*="st-key-tile-separation"] { background: rgba(139, 92, 246, 0.16); color: #8B5CF6; }
+[class*="st-key-tile-brand"] { background: rgba(13, 148, 136, 0.16); color: #0D9488; }
+/* Tile colours are mid-tone (500-600 shades): at least 3.5:1 against both the white and the dark page */
 /* Header row of ui/layout.info_card (key "cardhead-..."): the title stays beside its tile and wraps */
 [class*="st-key-cardhead-"] { flex-wrap: nowrap; }
 [class*="st-key-cardhead-"] > div:last-child { min-width: 0; flex: 1 1 auto; }

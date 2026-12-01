@@ -27,8 +27,9 @@
 | P22 | done | 2026-11-29 | 1110 passed | Book checks page (Evidence, verified: Run all checks in st.status, cards, filters by tool and status, table with coloured status words, the note of a chosen row, donut, Excel with the notes), check IDs per page in ui/registry.py, equations counted from docstrings, Take the tour on Home, Corrections to the printed book in Help, design review of every page (docs/DESIGN_REVIEW.md: book badge after Load book example on every tool, chart and format fixes), demo readiness (cached book checks and CSV tables, Flowsheet what-if on its own button, timings), docs/DEMO.md, open questions in docs/QUESTIONS.md |
 | P23 | done | 2026-11-30 | 1111 passed | Hand-in: docs/USER_GUIDE.md (start, page layout, every tool with an example and its number, Flowsheet studio, mass balance, projects, library, cases, sensitivity, report, book checks, troubleshooting, limits, 24 screenshots to take), docs/REPORT_NOTES.md (to rewrite in your own words; checks table written by tests/make_report_notes.py from checks.run_all()), docs/sample_report.docx (built by tests/make_sample_report.py through the app), final README.md, docs/DEPLOY.md, cover logos renamed to assets/uet_logo.png and dept_logo.png, every package pinned in requirements.txt, clean-install test (1111 passed), tag v1.0, ../BeneSim_hand_in.zip |
 | P24 | done | 2026-11-30 | 1192 passed | Animations: ui/motion.py (starting animation as one style-only st.html block: full-screen overlay in the sidebar colour with a teal glow, inline SVG hydrocyclone that draws itself, 24 particles (coarse amber out of the spigot, fine teal out of the vortex finder), title lines, progress line, fade-out at 2.8-3.3 s, Skip by a click, once per session, Replay intro; interface motion: page entrance, staggered result cards with hover lift, floating Home logo, tool-card hover, badge pop, button press, check mark after Add to report and Save case), sidebar toggle Animations (on by default) and prefers-reduced-motion switch everything off; animated Plotly charts in ui/charts.py (settling race, hydrocyclone spigots, mill power, flotation cells, jig alpha, dense-medium cut density) and the Flowsheet studio's Replay convergence (ui/diagrams.py, FlowsheetResult.pass_flows, models/plant.convergence_frames); tests/test_motion.py |
+| P25 | done | 2026-12-01 | 1229 passed | BeneSim 2.0 interface: the kit's design layer merged by hand after P24 (Inter fonts served from static/fonts, ui/benesim.css, header band, wrapping result cards, Home hero with share bar), interface fixes (mill filling what-if without gaps, closed balance error, boxed flowsheet labels with leader lines, fixed Sankey layout, kpi_grid wrap, Karra A in its own card, report legends under the plot, the book-check reading of Home everywhere), page polish (chart heights, Book checks status cards and pills, Report in three steps, Library, Case manager and Help card grids, answer card, empty states, sparklines), every page looked at on screenshots at 1366, 1536 and 1920 px, dark and phone (docs/UI_REVIEW.md, tools/ui_screens.py), docs/DESIGN.md, book checks byte-identical before and after (docs/ui_v2_checks_*.csv), version 1.1, tag v1.1 |
 
-Last test run (P24): `1192 passed`
+Last test run (P25): `1229 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -181,6 +182,12 @@ http://localhost:8501. Stop the app with Ctrl+C in the terminal.
   watch the intro and one animated chart once in a browser, at 1366 x 768 and 125 % zoom (docs/DESIGN_REVIEW.md,
   Motion review; docs/QUESTIONS.md, items 248-259). The tag v1.0 and ../BeneSim_hand_in.zip were made before P24;
   make a new zip with `git archive --format=zip -o ../BeneSim_hand_in.zip HEAD` if you want the animations in it.
+- P25: the new interface is local only; run prompts/U4.txt to publish it (it pushes to GitHub, and Streamlit
+  Community Cloud then updates the public app). Please look at Home, Hydrocyclone, Flowsheet studio, Book checks
+  and Report once yourself. On a phone the Sensitivity studio's long King badge is shortened with "…"
+  (docs/UI_REVIEW.md). The kit's patch did not apply after P24 and was merged by hand (docs/QUESTIONS.md, items
+  260-286). Your P26 kit (prompts/P26.txt, README_P26.txt, kit_assets/p26/ and
+  BeneSim_P26_kit.zip) went into the P25a and P25b commits, as it was unpacked while the work ran.
 
 ## P02 - how to try the Size analysis tool
 Open the app, choose **Particles > Size analysis**. King Table 2.1 is loaded; press
@@ -409,3 +416,14 @@ Hydrocyclone**, press **Load book example** and scroll to the end of the **Chart
 "Partition curve and product sizes as the spigot diameter grows" (8 Plitt runs, 0.05472 to 0.1490 m). In the
 Flowsheet studio's **Convergence** tab, switch on **Replay convergence** and press **Replay** to watch the cyclone
 underflow settle at a circulating load of 238.5 % after 103 passes.
+
+## P25 - how to try the BeneSim 2.0 interface
+Start the app and open **Home**: a dark hero with four numbers counted from the code (16 tools, 154 equations,
+9 King chapters, checks failing 0 of 40), the bar "40 checks: 14 match King's printed result, 7 differ for a
+documented reason, 19 are reference values, 0 fail" and tool cards with coloured icon tiles. On **Hydrocyclone**,
+press **Load book example**: the header band, five result cards (cut size and water split with a small what-if
+line) and the blue badge "Example 10.2: explained difference of 1.4 % - see Book check". In the **Flowsheet
+studio**, open **Diagram** for boxed stream labels and the stream inspector under it, and **Sankey** for the
+recycle loop inside the chart. **Book checks** has four status cards and pill filters, **Report** three numbered
+steps. With Windows set to dark mode the app opens in its dark theme. To photograph every page:
+`.venv/Scripts/python.exe tools/ui_screens.py` (docs/DESIGN.md).

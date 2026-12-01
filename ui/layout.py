@@ -90,15 +90,22 @@ def _metric_value(kpi: Kpi) -> str:
     return f":{TEXT_COLORS[kpi.color]}[{text}]" if kpi.color else text
 
 
+WIDE_VALUE = 16  # characters: a row with a longer card value gets wider cards (key "kpis-wide-...")
+
+
 def kpi_row(items: Sequence[Kpi | Mapping[str, Any]], key: str | None = None) -> None:
     """Show 3 to 5 bordered metric cards with units, optional delta and sparkline. The cards sit in
     a wrapping row (key "kpis-..."), so on a narrow screen they move to a second line instead of
-    cutting their values off. Pass `key` when the same cards can appear twice on one page (e.g.
-    in two tabs); otherwise the row is named after the card labels."""
+    cutting their values off; a row with a value longer than WIDE_VALUE characters gets wider
+    cards (key "kpis-wide-...") so a long number wraps only at its unit. Pass `key` when the same
+    cards can appear twice on one page (e.g. in two tabs); otherwise the row is named after the
+    card labels."""
     kpis = [k if isinstance(k, Kpi) else Kpi(**k) for k in items]
     if not 3 <= len(kpis) <= 5:
         raise ValueError(f"kpi_row shows 3 to 5 cards, but got {len(kpis)}.")
-    row_key = "kpis-" + (key or hashlib.md5("|".join(k.label for k in kpis).encode()).hexdigest()[:10])
+    name = key or hashlib.md5("|".join(k.label for k in kpis).encode()).hexdigest()[:10]
+    wide = any(len(_metric_value(k)) > WIDE_VALUE for k in kpis)  # e.g. "-33,270,000,000 A²/m³"
+    row_key = f"kpis-{'wide-' if wide else ''}{name}"
     with st.container(horizontal=True, gap="small", key=row_key):
         for kpi in kpis:
             delta = None

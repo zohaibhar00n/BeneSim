@@ -69,10 +69,23 @@ SETUP.md, ORDER.txt, README_FIRST.txt, run_all.ps1.
   m3 and m3/h, the degree sign); code keeps plain names such as um.
 - Every number goes through ui/format.py: 4 significant figures by default, thousands
   separators, percentages with 1 decimal.
-- No raw HTML or CSS outside ui/style.py; no emojis; Material icons only
-  (":material/name:"). If an icon name is rejected, choose another.
+- CSS lives only in ui/benesim.css (loaded by ui/style.py, at most 250 lines) and the
+  animation CSS in ui/motion.py; no raw HTML or CSS in pages. Never put the character "<"
+  anywhere in the CSS, not even in a comment (Streamlit then drops the whole style block).
+  Selectors: data-testid attributes, ARIA role and state attributes, and st-key-KEY
+  classes of keyed containers only; never hashed class names (st-emotion-cache-..., css-...).
+- Colours that must work in light and dark mode are rgba tints; fixed colours only on
+  surfaces that are always dark (sidebar, Home hero). Text contrast at least 4.5:1.
+- Fonts (Inter) are served by the app from static/fonts; no web fonts or CDN files.
+- Use the parts of ui/layout.py (kpi_row, kpi_grid, status_cards, answer_card, info_card,
+  step_card, empty_state); docs/DESIGN.md lists them with their keys.
+- After every interface change, run tools/ui_screens.py for the pages you changed and look
+  at the screenshots (light, dark and phone where it matters).
+- No emojis; Material icons only (":material/name:"). If an icon name is rejected, choose
+  another.
 - Every chart goes through ui/charts.py: a title, axis titles with units, legend at the
-  top, the fixed stream colours, log axes for particle sizes, and
+  top (under the title), the fixed stream colours, log axes for particle sizes, a category
+  axis for text labels, no axis "hoverformat", 420 px (what-if 320 px), and
   st.plotly_chart(fig, theme="streamlit") so it follows light and dark mode.
 - Messages: st.error for bad input (one plain sentence, details in a closed expander),
   st.warning for model validity limits, st.info for notes, st.toast for confirmations.

@@ -1013,6 +1013,19 @@ written down so you can change it.
      beside its tile (header key "cardhead-..."). ui/benesim.css has 137 lines.
 282. **Book checks unchanged.** docs/ui_v2_checks_after.csv is byte-identical to docs/ui_v2_checks_before.csv;
      tests/test_ui_v2.py::test_the_redesign_left_every_book_check_unchanged compares the two files.
+283. **Stage D fixes (seen on screenshots, docs/UI_REVIEW.md).** Card values could still run past the card edge
+     (Magnetic, Thickening and filtration, Flotation at 1366 px): a value now wraps, shrinks a little in a
+     narrow card (clamp 1.3 to 1.7 rem) and breaks inside a long number only as the last resort; a row with a
+     value longer than 16 characters gets cards of at least 230 px (kpi_row key "kpis-wide-..."). Disabled
+     primary buttons now show Streamlit's own disabled look (the gradient hid "Build Word report"). The icon tile
+     colours are mid-tone shades that read on the light and the dark page.
+284. **Screenshot tool (Stage D).** tools/ui_screens.py got `--height` (tall windows, to see every chart), and it
+     now moves the mouse away and waits for the toast to close before each picture. Pages without a book example
+     are prepared with Run all checks (Book checks) or Load demo project (Library, Case manager, Report).
+285. **Version 1.1.** ui/about.APP_VERSION is "1.1", to match the git tag v1.1 the prompt asks for; it is shown on
+     Home and Help and written into new project files (opening older 1.0 projects is unchanged).
+286. **Not fixed: one phone badge.** On a 390 px phone the Sensitivity studio's long King badge is shortened with
+     "…" by Streamlit's badge (UI_REVIEW note a).
 
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.

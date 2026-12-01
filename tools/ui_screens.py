@@ -7,6 +7,7 @@ Usage (from the project folder, with the project environment):
     .venv/Scripts/python.exe tools/ui_screens.py --phone         all pages at 390 x 844
     .venv/Scripts/python.exe tools/ui_screens.py --guide         docs/screenshots/<name>.png for USER_GUIDE.md
     .venv/Scripts/python.exe tools/ui_screens.py --pages home,hydrocyclone --widths 1366
+    .venv/Scripts/python.exe tools/ui_screens.py --widths 1366 --height 3200    tall shots: the charts too
     .venv/Scripts/python.exe tools/ui_screens.py --pages flowsheet --select "Template=King Fig. 10.1 (splitters)" --tab Diagram
 
 Needs Playwright in the project environment (a development tool, NOT in requirements.txt):
@@ -117,7 +118,7 @@ def shoot(args: argparse.Namespace) -> None:
         with sync_playwright() as p:
             browser = launch(p, args.browser_path)
             scheme = "dark" if args.dark else "light"
-            sizes = [(390, 844)] if args.phone else [(w, SIZES.get(w, 1080)) for w in args.widths]
+            sizes = [(390, 844)] if args.phone else [(w, args.height or SIZES.get(w, 1080)) for w in args.widths]
             for width, height in sizes:
                 # Every page.goto starts a new Streamlit session, which would replay the starting
                 # animation; "reduced motion" leaves it out (and the entrance effects) but changes
@@ -135,6 +136,8 @@ def shoot(args: argparse.Namespace) -> None:
                         try:
                             button.first.click(timeout=5000)
                             settle(page)
+                            page.mouse.move(2, 2)  # no tooltip of the pressed button in the picture
+                            page.wait_for_selector('[data-testid="stToast"]', state="detached", timeout=9000)
                         except Exception:
                             print(f"  {label}: could not press {PREPARE.get(name, 'Load book example')} (something covers it)")
                     for choice in args.select:
@@ -151,7 +154,8 @@ def shoot(args: argparse.Namespace) -> None:
                         time.sleep(0.5)
                     label += "".join("_" + slug(part) for part in [*(c.split("=", 1)[1] for c in args.select), args.tab,
                                                                     args.scroll] if part)
-                    file = out / (f"{label}.png" if args.guide else f"{label}_{width}_{scheme}.png")
+                    tall = f"_h{height}" if args.height else ""
+                    file = out / (f"{label}.png" if args.guide else f"{label}_{width}{tall}_{scheme}.png")
                     page.screenshot(path=str(file), full_page=False)
                     errors = page.locator('[data-testid="stException"]').count()
                     print(f"{file.relative_to(ROOT)}" + (f"  ({errors} error box(es) on the page)" if errors else ""))
@@ -167,6 +171,8 @@ def main() -> None:
     parser.add_argument("--widths", type=lambda s: [int(w) for w in s.split(",")], default=[1366, 1536, 1920])
     parser.add_argument("--dark", action="store_true", help="dark colour scheme")
     parser.add_argument("--phone", action="store_true", help="390 x 844 phone screen")
+    parser.add_argument("--height", type=int, default=0,
+                        help="window height in px, e.g. 3200 to see the charts under the fold (added to the file name)")
     parser.add_argument("--guide", action="store_true", help="1920 x 1080 shots named for USER_GUIDE.md")
     parser.add_argument("--browser-path", default=None, help="path of a Chromium-based browser (optional)")
     parser.add_argument("--select", action="append", default=[], metavar="LABEL=OPTION",

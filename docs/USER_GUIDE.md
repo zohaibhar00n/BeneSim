@@ -368,8 +368,9 @@ settings, feeds, flowsheets, report items, saved cases and calibrations. **Save 
 example (book feeds, the grinding and crushing templates, the Example 10.2 cyclone and three saved
 cases). Buttons, uploads and edited tables are not saved in a project.
 
-**Library.** The **Feeds** tab lists every stored feed with solids, % solids, D50, D80 and particle
-types: preview its size curve, **Export to CSV**, import a CSV file (columns mesh_um, percent_passing),
+**Library.** The **Feeds** tab shows a card for every feed (book feeds teal, stored feeds blue) with its
+solids, % solids and D80, and the full table under **Table of all feeds**: press **Preview** on a card for its
+size curve, **Export to CSV**, import a CSV file (columns mesh_um, percent_passing),
 rename or delete it. Every tool's feed editor and the flowsheet builder can use these feeds. The
 **Minerals** tab lists the minerals with density and source; add your own.
 
@@ -414,11 +415,13 @@ The Report page turns the results you added with **Add to report** into a Word r
 format and an Excel workbook.
 
 1. On each tool, press **Add to report** for the results you want.
-2. Open **Evidence > Report**: the items are listed with **Include**, **Up**, **Down** and **Remove**.
-3. Fill in **Cover details** (course, code, title, supervisor, students, date). The logos are taken from
-   assets/uet_logo.png and assets/dept_logo.png unless you upload others or an earlier report.
+2. Open **Evidence > Report**. The page has three numbered steps. In **1 Choose items** the items are
+   listed with **Include**, **Up**, **Down** and **Remove**.
+3. In **2 Cover details** fill in the cover (course, code, title, supervisor, students, date). The logos are
+   taken from assets/uet_logo.png and assets/dept_logo.png unless you upload others or an earlier report.
 4. Edit the **Introduction**, **Acknowledgement** and **Abstract** (the abstract is written from the facts;
-   **Write the abstract again from the facts** resets it). **Planned outline** shows the chapters.
+   **Write the abstract again from the facts** resets it). In **3 Build**, **Planned outline** shows a card
+   for each chapter.
 5. Press **Build Word report**, then **Download BeneSim_CEP_Report.docx**. When Word asks to update the
    fields, click **Yes**: that fills the table of contents and the lists of figures and tables.
 6. **Build Excel workbook** gives a sheet per item and a Checks sheet.
@@ -433,8 +436,10 @@ docs/sample_report.docx is a ready example.
 
 ## 10. The Book checks page (Evidence)
 
-Every comparison between BeneSim and King's printed results in one table. Press **Run all checks**: you
-should see **40** checks, **14 Pass**, **7 Differs explained**, **19 Reference** and **0 Fail**.
+Every comparison between BeneSim and King's printed results in one table. Press **Run all checks**: four
+cards, one per status in its colour, show **14 Pass**, **7 Differs explained**, **19 Reference** and **0 Fail**,
+and the bar under them reads "40 checks: 14 match King's printed result, 7 differ for a documented reason, 19
+are reference values, 0 fail".
 
 - **Pass** - BeneSim agrees with the book within the tolerance.
 - **Differs, explained** - BeneSim's value is right, the book's differs, and the note says why (usually a
@@ -442,7 +447,7 @@ should see **40** checks, **14 Pass**, **7 Differs explained**, **19 Reference**
 - **Reference** - the book prints no number; the value was computed for this project and guards the model
   against changes.
 
-Filter by tool or status, tick a row to read its note (try EX-6.2b), see the donut under **Charts** and
+Filter by status or tool with the pills, tick a row to read its note (try EX-6.2b), see the donut under **Charts** and
 download the Excel file with the notes.
 
 ![Book checks](screenshots/book_checks.png)
