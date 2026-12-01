@@ -21,7 +21,7 @@ from reports import uet_builder
 from reports.excel_report import build_report_workbook
 from reports.figures import chart_png
 from reports.word_report import (DEFAULT_META, LITERAL_STAR, build_report, build_report_and_warnings,
-                                 default_abstract, outline, report_date, safe)
+                                 default_abstract, item_blocks, outline, report_date, safe)
 from ui.charts import bar_chart, donut_chart, line_chart, size_curve_chart
 from ui.diagrams import cyclone_geometry, flowsheet_geometry, mill_section_geometry
 from ui.report import king_number, make_report_item
@@ -182,6 +182,18 @@ def test_date_outline_abstract_and_king_number(items: list[dict], checks: pd.Dat
     assert f"({len(checks)} checks: " in abstract and "match King's printed result" in abstract  # P25 wording
     assert king_number("Cut size (King Eq. 4.43)") == "King Eq. 4.43"
     assert items[0]["equations"][0]["king"] == "King Eq. 2.2"
+
+
+def test_validity_paragraph_of_a_flowsheet(checks: pd.DataFrame, tmp_path: Path) -> None:
+    """P26: an item with validity sentences gets a Validity section before the book comparison."""
+    item = {**dummy_item("Flowsheet", "RG-7.1"), "validity": ["Cyclone underflow: too dense.", "Basis: physics."]}
+    blocks = item_blocks(item, checks, tmp_path, 1, [])
+    headings = [b["h2"] for b in blocks if "h2" in b]
+    assert headings[-2:] == ["Validity", "Comparison with the Book"]
+    assert {"bullets": item["validity"]} in blocks
+    assert outline([item])[-4:-2] == ["2.5 Validity", "2.6 Comparison with the Book"]
+    plain = make_report_item("demo", "Tool", "King", [], [])
+    assert "validity" not in plain and "Validity" not in outline([plain])
 
 
 def test_reports_do_not_import_streamlit() -> None:

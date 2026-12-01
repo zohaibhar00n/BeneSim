@@ -49,7 +49,8 @@ def test_example_10_2_cards(at: AppTest) -> None:
     assert [m.label for m in at.metric] == ["Cut size d50c", "Sharpness λ", "Water to underflow",
                                             "Underflow solids", "Overflow solids"]
     assert at.selectbox(key="hydrocyclone_feed_source").value == "King Fig. 10.8"
-    assert not at.error and not at.warning
+    # P26: the underflow (82.9 % by mass) is 58 % solids by volume, above the 55 % roping warning
+    assert not at.error and len(at.warning) == 1 and "roping is likely" in at.warning[0].value
 
 
 def test_example_10_2_products(at: AppTest) -> None:

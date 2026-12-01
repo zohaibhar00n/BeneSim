@@ -65,7 +65,9 @@ def test_grinding_example(at: AppTest) -> None:
     assert overview_metrics(at)[4].value == "below 1e-9 (closed)"  # P25: the card says it in words
     assert "103 passes" in footer(at)
     assert "is an assumption" in at.info[0].value  # the page says the fresh feed is assumed
-    assert not at.error and not at.warning
+    # P26: the underflow is 66.7 % solids by volume (red), and Plitt's pressure equation needs 7.04 m of head
+    assert len(at.error) == 1 and "Underflow denser than a random packing" in at.error[0].value
+    assert any("needs about 7.04 m of head" in i.value for i in at.info) and not at.warning
 
 
 def test_header_and_templates_tab(at: AppTest) -> None:
@@ -96,7 +98,9 @@ def test_report_has_the_charts_and_tables(at: AppTest) -> None:
     assert p80["y_title"] == "Product P80 (µm)"
     assert set(item["tables"]) == {"Streams", "Units", "What if feed rate", "Passes"}
     streams = item["tables"]["Streams"]
-    assert streams["columns"] == ["Stream", "Solids (t/h)", "Water (t/h)", "Solids by mass (%)", "P80 (um)"]
+    assert streams["columns"] == ["Stream", "Solids (t/h)", "Water (t/h)", "Solids by mass (%)",
+                                  "Solids (% by volume)", "P80 (um)"]  # P26: solids by volume
+    assert "Underflow denser than a random packing" in item["validity"][0]  # P26: the report's Validity
 
 
 def test_crushing_example(at: AppTest) -> None:
@@ -220,7 +224,9 @@ def test_every_template_and_results_tab(at: AppTest, name: str) -> None:
     assert tabs["Water balance"].get("plotly_chart") and tabs["Convergence"].get("plotly_chart")
     assert tabs["Equations"].get("latex") or tabs["Equations"].markdown
     assert tabs["Model notes"].markdown and tabs["Book check"].markdown
-    assert not at.exception and not tab(at, "Templates").error
+    assert not at.exception
+    errors = [e.value for e in tab(at, "Templates").error]  # P26: only the grinding underflow is too dense
+    assert errors == [] if name != "grinding" else len(errors) == 1 and "random packing" in errors[0]
 
 
 def test_inspector_opens_a_stream_and_acts_on_it(at: AppTest) -> None:

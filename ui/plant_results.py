@@ -17,6 +17,7 @@ from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
 from models.plant import (ASSAY_BASIS, WATER_COLUMN, assay_names, convergence_frames, plant_kpis, sankey_bases,
                           sankey_data, stream_summary, water_balance)
 from models.stream import Stream
+from models.validity import Finding, solids_volume_fraction
 from ui import motion
 from ui.charts import bar_chart, sankey_chart, select_chart, show_chart, size_curve_chart
 from ui.circuit import history_chart, passes_table
@@ -25,7 +26,7 @@ from ui.equations import show_equations
 from ui.export import excel_download
 from ui.format import fmt, fmt_balance_error, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import store_feed
-from ui.layout import Kpi, check_panel, empty_state, kpi_grid, kpi_row
+from ui.layout import Kpi, check_panel, empty_state, kpi_grid, kpi_row, validity_messages
 from ui.report import add_to_report_button, make_report_item
 from ui.state import page_key
 
@@ -162,10 +163,11 @@ def show_table(table: pd.DataFrame, percent: Sequence[str] = ()) -> None:
 
 
 def overview_tab(view: PlantView, values: Mapping[str, Any], units: pd.DataFrame,
-                 extra: Callable[[], list[dict]]) -> list[dict]:
-    """Cards, the products table, the plant KPIs and the units' results, then `extra` (the
-    page's own charts, e.g. the what-if); returns the charts `extra` drew."""
+                 extra: Callable[[], list[dict]], findings: Sequence[Finding] = ()) -> list[dict]:
+    """Cards, the validity findings, the products table, the plant KPIs and the units' results,
+    then `extra` (the page's own charts, e.g. the what-if); returns the charts `extra` drew."""
     overview_cards(view, values)
+    validity_messages(findings)
     st.markdown("**Products**")
     show_table(products_table(view))
     with st.expander("Plant KPIs and unit results", icon=":material/table:"):
@@ -325,13 +327,16 @@ def streams_frame(view: PlantView) -> pd.DataFrame:
         s = stream_summary(stream)
         rows.append({"Stream": name, "Solids (t/h)": s["solids_tph"], "Water (t/h)": s["water_tph"],
                      "Pulp (t/h)": s["pulp_tph"], "Solids (%)": s["percent_solids"],
+                     "Solids (% by volume)": 100.0 * solids_volume_fraction(stream) if s["pulp_tph"] else math.nan,
                      "Pulp density (t/m3)": s["pulp_density_t_m3"], "Volume flow (m3/h)": s["volume_m3_h"],
                      f"D50 ({unit})": s["d50_um"] / size, f"D80 ({unit})": s["d80_um"] / size,
                      **{f"{p} (%)": v for p, v in s["assays"].items()}})
     return pd.DataFrame(rows)
 
 
-STREAM_HELP = {"Solids (%)": "Solids by mass of the pulp.", "Pulp density (t/m3)": "Mass of pulp per volume.",
+STREAM_HELP = {"Solids (%)": "Solids by mass of the pulp.",
+               "Solids (% by volume)": "Solids volume over pulp volume (water 1 t/m³).",
+               "Pulp density (t/m3)": "Mass of pulp per volume.",
                "Volume flow (m3/h)": "Pulp volume flow: solids volume plus water.",
                "D50": "Size that 50 % of the solids pass.", "D80": "Size that 80 % of the solids pass."}
 
@@ -341,7 +346,8 @@ def streams_tab(view: PlantView) -> None:
     table = streams_frame(view)
     columns = {c: st.column_config.NumberColumn(unit_symbol(c), help=STREAM_HELP.get(c, STREAM_HELP.get(c.split(" (")[0])))
                for c in table.columns if c != "Stream"}
-    st.dataframe(fmt_table(table, {c: "percent" for c in table.columns if c.endswith("(%)")}), hide_index=True,
+    percent = {c: "percent" for c in table.columns if c.endswith("(%)") or c.endswith("by volume)")}
+    st.dataframe(fmt_table(table, percent), hide_index=True,
                  width="stretch", column_config={"Stream": st.column_config.TextColumn("Stream", pinned=True),
                                                  **columns})
     excel_download({"Streams": table}, f"BeneSim_{view.page}_streams", f"{view.title}: streams",
@@ -391,13 +397,14 @@ def plant_tabs() -> PlantTabs:
 
 
 def show_plant_results(view: PlantView, units: pd.DataFrame, extra: Callable[[], list[dict]],
-                       equations: list[dict], notes: str, check_ids: list[str]) -> dict[str, Any]:
-    """The whole results area; returns the charts drawn ("diagram", "history", "water" and the
-    list "extra") and the headline values ("values")."""
+                       equations: list[dict], notes: str, check_ids: list[str],
+                       findings: Sequence[Finding] = ()) -> dict[str, Any]:
+    """The whole results area, with the validity `findings` in the Overview; returns the charts
+    drawn ("diagram", "history", "water" and the list "extra") and the headline values ("values")."""
     values = headline(view)
     tabs = plant_tabs()
     with tabs.overview:
-        extra_charts = overview_tab(view, values, units, extra)
+        extra_charts = overview_tab(view, values, units, extra, findings)
     with tabs.diagram:
         diagram = diagram_tab(view)
     with tabs.sankey:

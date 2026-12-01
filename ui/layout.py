@@ -12,6 +12,7 @@ from streamlit.delta_generator import DeltaGenerator
 
 from models.checks import EXPLAINED, FAIL, PASS, REFERENCE, registered, run_all
 from models.stream import Stream
+from models.validity import ERROR, INFO, WARNING, Finding
 from ui import motion
 from ui.cases import save_case
 from ui.export import excel_download
@@ -204,14 +205,16 @@ def page_actions(page: str, title: str, king_ref: str, inputs: RowsInput | None,
                  charts: Sequence[Mapping[str, Any]] | None = None,
                  check_ids: Sequence[str] | None = None,
                  equations: Sequence[Mapping[str, Any]] | None = None,
-                 sheets: Mapping[str, pd.DataFrame] | None = None, purpose: str = "") -> None:
+                 sheets: Mapping[str, pd.DataFrame] | None = None, purpose: str = "",
+                 validity: Sequence[str] | None = None) -> None:
     """One row of actions: "Add to report", "Save case" and "Download Excel".
 
     The report item stores `purpose` (the page's one-line purpose) for the report's Purpose
-    section. The Excel file holds the inputs (first sheet), the results and then `sheets`.
+    section and `validity` (sentences of the validity checks) for its Validity paragraph. The
+    Excel file holds the inputs (first sheet), the results and then `sheets`.
     """
     item = make_report_item(page, title, king_ref, inputs, results, tables, charts, equations,
-                            check_ids, purpose)
+                            check_ids, purpose, validity)
     with st.container(horizontal=True, gap="small"):
         add_to_report_button(item, key=page_key(page, "add_report"))
         with st.popover("Save case", icon=":material/bookmark:"):
@@ -293,6 +296,32 @@ def show_error(exc: Exception) -> None:
     st.error(plain, icon=":material/error:")
     with st.expander("Details", expanded=False, icon=":material/info:"):
         st.code(f"{type(exc).__name__}: {exc}", language=None)
+
+
+FINDING_STYLES: dict[str, tuple[Any, str]] = {
+    ERROR: (st.error, ":material/error:"), WARNING: (st.warning, ":material/warning:"),
+    INFO: (st.info, ":material/info:"),
+}
+
+
+def finding_line(finding: Finding) -> str:
+    """One plain line for a validity finding: where, the value against its limit, the message."""
+    if finding.unit == "m":
+        return f"{finding.where.capitalize()}: {finding.message}"
+    scale = 1.0 if finding.unit == "fraction" else 0.01
+    value, limit = fmt_pct(finding.value * scale), fmt_pct(finding.limit * scale)
+    return (f"{finding.where.capitalize()}: {finding.quantity.lower()} {value} against the limit {limit}. "
+            f"{finding.message}.")
+
+
+def validity_messages(findings: Sequence[Finding]) -> None:
+    """The validity findings (models/validity.py), one line each coloured by level (st.error,
+    st.warning or st.info), each with a closed "Why?" expander that gives its basis."""
+    for finding in findings:
+        show, icon = FINDING_STYLES[finding.level]
+        show(finding_line(finding), icon=icon)
+        with st.expander("Why?", icon=":material/help:"):
+            st.caption(f"Basis: {finding.basis}.")
 
 
 STATUS_BADGES: dict[str, tuple[str, str, str]] = {

@@ -196,6 +196,45 @@ def head_from_pressure(pressure_kpa: float, pulp_density_t_m3: float) -> float:
         _positive(pulp_density_t_m3, "Pulp density (t/m3)") * G)
 
 
+def plitt_pressure_kpa(q_m3_h: float, phi: float, Dc: float, Di: float, Do: float, Du: float, h: float,
+                       kP: float = 1.0) -> float:
+    """Pressure drop of one cyclone in kPa, Plitt (1976) pressure equation in its original units:
+    dP = kP*1.88*Q^1.78*exp(0.0055*Cv)/(Dc^0.37*Di^0.94*h^0.28*(Du^2 + Do^2)^0.87), with Q in
+    L/min, Dc, Di, Do, Du and h in cm and Cv the feed solids in % by volume; free discharge of
+    both products. Source: L.R. Plitt, "A mathematical model of the hydrocyclone classifier",
+    CIM Bulletin 69(776), 1976, as given on the SysCAD help page "Cyclone" (Plitt pressure drop).
+
+    q_m3_h: feed to one cyclone in m3/h; phi: volume fraction of solids in the feed (0 to 1);
+    Dc, Di, Do, Du, h: cyclone, inlet, vortex-finder and spigot diameters and the height from
+    the vortex finder to the spigot, in m; kP: calibration factor (default 1.0). The
+    conversion to Plitt's units happens here.
+    """
+    _check_dimensions(Dc, Di, Do, Du, h)
+    q_l_min = _positive(q_m3_h, "Feed to one cyclone (m3/h)") * 1000.0 / 60.0
+    cv = 100.0 * _fraction(phi, "Feed solids volume fraction phi")
+    k = _positive(kP, "Calibration factor kP")
+    dc, di, do, du, hh = (100.0 * size for size in (Dc, Di, Do, Du, h))
+    return (k * 1.88 * q_l_min**1.78 * math.exp(0.0055 * cv)
+            / (dc**0.37 * di**0.94 * hh**0.28 * (du**2 + do**2) ** 0.87))
+
+
+def plitt_head_m(feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: float, n_cyclones: int = 1,
+                 kP: float = 1.0) -> float:
+    """Feed head in m of slurry that the Plitt (1976) pressure equation (plitt_pressure_kpa)
+    needs for `feed`: H = dP/(rho_pulp*g), g = 9.81 m/s2, as head_from_pressure.
+
+    feed: the battery's feed Stream (t/h); Dc, Di, Do, Du, h in m; n_cyclones: cyclones in the
+    battery (the feed divides equally); kP: calibration factor (default 1.0).
+    """
+    if int(n_cyclones) != n_cyclones or n_cyclones < 1:
+        raise ValueError(f"Number of cyclones must be a whole number of 1 or more; got {n_cyclones}.")
+    if not feed.solids_tph > 0:
+        raise ValueError("The feed carries no solids, so there is nothing to classify.")
+    phi = feed.solids_volume_m3_h / feed.volume_flow_m3_h
+    dp = plitt_pressure_kpa(feed.volume_flow_m3_h / int(n_cyclones), phi, Dc, Di, Do, Du, h, kP)
+    return head_from_pressure(dp, feed.pulp_density_t_m3)
+
+
 def _split(feed: Stream, c: np.ndarray, water: float,
            results: dict[str, Any]) -> tuple[Stream, Stream, dict[str, Any]]:
     """Split `feed` with c [n_size, n_type] and the water fraction to underflow; add c and

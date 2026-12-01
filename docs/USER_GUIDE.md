@@ -312,6 +312,13 @@ press **Run**. Try: the grinding circuit gives **163.2 t/h** of product and a ci
 **238.5 %** (check RG-7.1); the crushing circuit 89.4 % (check RG-7.2); the flotation circuit 90.0 %
 recovery (check RG-7.3).
 
+**Validity messages.** The grinding template now shows a red message: its cyclone underflow holds 87.5 %
+solids by mass, which is 66.7 % by volume, denser than a random packing of equal spheres (about 64 %), so a
+real cyclone would rope long before it got there. Plitt's model has no spigot-capacity limit, which is why it
+gives this answer at all; the message is intended and the Overview shows it with its basis under **Why?**.
+The **Design study** page (Plant) looks for a cyclone battery that stays inside the limits, which you can
+change under **Validity limits** in the settings.
+
 **Builder.** Build your own plant: the **Feed** table, the **units** table (name and type from the unit
 library: splitter, sump, screen, hydrocyclones, crushers, ball mill, dense-medium separator, flotation
 bank, thickener, magnetic drum, jig, and more), **Unit to edit** for a unit's parameters, and the

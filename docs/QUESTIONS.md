@@ -1027,6 +1027,44 @@ written down so you can change it.
 286. **Not fixed: one phone badge.** On a 390 px phone the Sensitivity studio's long King badge is shortened with
      "…" by Streamlit's badge (UI_REVIEW note a).
 
+## P26 - engineering fixes from the review (unattended choices and changed tests)
+
+287. **Validity limits as their own fields.** models/validity.Limits has the fields uf_warn, uf_limit, cl_warn and
+     head_tol; the module constants UF_WARN (0.55), UF_LIMIT (0.64), CL_WARN (400 %) and HEAD_TOL (0.25) are their
+     defaults. A Finding also carries `unit` ("fraction", "%" or "m") so that the page can format its numbers.
+288. **Circulating load in the checks.** check_plant judges the circulating load of every tear stream (its solids
+     over the fresh feed solids), the same definition as the Plant KPIs table. For the grinding circuit the tear
+     stream is the cyclone underflow, so it is the template's circulating load.
+289. **Head check.** For every fixed-head Plitt unit the check computes the head that Plitt's pressure equation
+     needs (kP = 1) for the unit's converged feed and compares it with the unit's head_m; above 25 % it is an
+     "info" message. The simple cyclone has no head, so it gets only the underflow check.
+290. **Hydrocyclone limits.** The Hydrocyclone page's "Validity limits" expander shows only the two underflow
+     limits: a single cyclone has no circulating load. The Flowsheet studio shows all three. The Builder tab uses
+     the limits set in the Templates tab.
+291. **Report.** A report item may now hold "validity" (a list of sentences). The Flowsheet studio (Templates and
+     Builder) always writes it: the findings with their basis, or one sentence that no limit is exceeded. The
+     Word report then has a "Validity" section between Results and Comparison with the Book.
+292. **Solids by volume column.** "Solids (% by volume)" was added to the Streams tab of the plant dashboard and to
+     the "Streams" table of the report and Excel (ui/circuit.streams_table); models/flowsheet.stream_table is
+     unchanged.
+293. **Changed interface tests (rule 4 of Prompt 26).** The pages gained the validity messages, so three tests that
+     said "no message" now expect the intended one:
+     - tests/test_flowsheet_page.py::test_grinding_example: one red message (underflow 66.7 % by volume) and the
+       head info (7.04 m), instead of no error and no warning.
+     - tests/test_flowsheet_page.py::test_every_template_and_results_tab: the grinding template has exactly that
+       one red message; the other templates still have none.
+     - tests/test_flowsheet_page.py::test_report_has_the_charts_and_tables: the Streams table has the new column
+       "Solids (% by volume)", and the report item holds the Validity sentences.
+     - tests/test_hydrocyclone_page.py::test_example_10_2_cards: King Example 10.2's underflow (82.9 % by mass)
+       is 58.1 % by volume, above the 55 % warning, so the page shows "Dense underflow: roping is likely".
+     - tests/test_app_smoke.py::test_page_runs_with_its_book_example and
+       tests/test_motion.py::test_animated_chart_only_with_animations_on: an st.error that is the validity
+       message "Underflow denser than a random packing ..." is an intended result, not a failure of the page;
+       every other error still fails the test.
+     No engineering test or expected value changed.
+294. **4.29 m or 4.286 m.** Stage 1 quotes the head Plitt needs for Example 10.2 as 4.29 m and Stage 3 as
+     4.286 m; tests/test_validity.py uses 4.286 (relative 1e-3 cannot hold on a 3-figure value).
+
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).

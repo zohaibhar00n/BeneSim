@@ -11,6 +11,7 @@ import streamlit as st
 from models.cyclone import (CURVES, WATER_KG_M3, actual_partition, cyclone_plitt, cyclone_simple,
                             head_from_pressure)
 from models.stream import Stream
+from models.validity import Finding, Limits, check_unit
 from ui.calibration import factor_choice
 from ui import motion
 from ui.charts import cyclone_animation, line_chart, partition_chart, show_chart, size_curve_chart
@@ -19,8 +20,10 @@ from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_pct, fmt_table, unit_symbol
 from ui.inputs import book_feeds, feed_editor, feed_example_values
 from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
-                       page_header, result_tabs, section, settings_panel, show_error, status_footer)
+                       page_header, result_tabs, section, settings_panel, show_error, status_footer,
+                       validity_messages)
 from ui.state import page_key
+from ui.validity import UNIT_FIELDS, limits_settings
 
 PAGE = "hydrocyclone"
 TITLE = "Hydrocyclone"
@@ -156,6 +159,7 @@ class Inputs(NamedTuple):
     d50c_um: float
     si: float
     bypass: float
+    limits: Limits = Limits()
 
     def head(self) -> float:
         """Feed head in m of slurry: as given, or from the pressure and the feed's pulp density."""
@@ -241,7 +245,7 @@ def settings() -> Inputs:
         calibrated = plitt_settings()
     else:
         simple_settings()
-    inp = read_inputs(feed)
+    inp = read_inputs(feed)._replace(limits=limits_settings(PAGE, UNIT_FIELDS))
     return inp._replace(factors=calibrated) if calibrated else inp
 
 
@@ -476,6 +480,13 @@ def cards(streams: dict[str, Stream], r: dict[str, Any], spigots: pd.DataFrame |
     example_badge(key("example"), ["EX-10.2"])
 
 
+def findings(inp: Inputs, underflow: Stream) -> list[Finding]:
+    """The validity findings of this cyclone: its underflow and, with the Plitt model at a given
+    head, the head that Plitt's pressure equation needs for this feed."""
+    params = {**inp.dims, "n_cyclones": inp.n_cyclones, "head_m": inp.head()} if inp.plitt else None
+    return check_unit(inp.feed, underflow, params, inp.limits, "Cyclones", "Underflow")
+
+
 def show_tables(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any],
                 tables: dict[str, pd.DataFrame]) -> None:
     """Table tab: the results, then each table."""
@@ -518,6 +529,7 @@ def show_results(inp: Inputs) -> None:
         return
     streams = {"Feed": inp.feed, "Underflow": underflow, "Overflow": overflow}
     cards(streams, r, spigots)
+    validity_messages(findings(inp, underflow))
     tabs = result_tabs()
     with tabs.charts:
         charts = show_charts(inp, streams, r, spigots)

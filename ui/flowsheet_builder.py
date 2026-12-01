@@ -20,6 +20,7 @@ from models.sizes import SizeGrid, add_top_mesh
 from models.stream import Stream
 from models.templates import TEMPLATES, fig_10_1_spec, template_spec
 from models.unit_library import LIBRARY, Param
+from models.validity import check_plant
 from ui.charts import show_chart, size_curve_chart
 from ui.circuit import (TOLERANCE, balance_equation, engine_equations, param_field, passes_table, solver_settings,
                         solver_values, streams_table, unit_input, widget_value)
@@ -31,8 +32,10 @@ from ui.layout import (empty_state, example_button, page_actions, section, setti
                        status_footer)
 from ui.plant_results import PlantView, first_assay, show_plant_results
 from ui.state import page_key, sent_froth_gamma
+from ui.validity import page_limits, report_lines
 
 PAGE = "flowsheet_builder"
+LIMITS_PAGE = "flowsheet"  # the validity limits are set in the Templates tab
 TITLE = "Flowsheet builder"
 PURPOSE = "Build a circuit from the unit library and solve it"
 KING_REF = "King Sec. 10.3"
@@ -434,12 +437,15 @@ def show_solved(text: str, solver: dict[str, Any], check_ids: list[str], engine_
                      f"Flowsheet: {spec['title']}", result.products[0] if assay else None, (), assay,
                      assay.removesuffix("_pct"))
     equation_items = [*engine_equations(result, solver["damping"]), balance_equation(result)]
+    limits = page_limits(LIMITS_PAGE)
+    findings = check_plant(plant, result, limits)
     shown = show_plant_results(view, unit_table(result), lambda: [size_chart(result, size_unit)], equation_items,
-                               notes(spec, engine_notes), check_ids)
+                               notes(spec, engine_notes), check_ids, findings)
     charts = [c for c in (shown["diagram"], shown["history"], *shown["extra"]) if c is not None]
     tables = {"Streams": streams_table(result, size_unit), "Units": unit_table(result), "Passes": passes_table(result)}
     page_actions(PAGE, TITLE, KING_REF, input_rows(spec, solver), result_rows(result, values), tables=tables,
-                 charts=charts, check_ids=check_ids, equations=equation_items, sheets=tables, purpose=PURPOSE)
+                 charts=charts, check_ids=check_ids, equations=equation_items, sheets=tables, purpose=PURPOSE,
+                 validity=report_lines(findings, limits))
     status_footer("Sequential modular, direct substitution", KING_REF, time.perf_counter() - start,
                   f"{result.passes} passes - tear streams: {', '.join(result.tears) or 'none'}")
 

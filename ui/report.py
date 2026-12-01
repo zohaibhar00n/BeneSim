@@ -55,10 +55,13 @@ def make_report_item(page: str, title: str, king_ref: str, inputs: RowsInput | N
                      results: RowsInput | None, tables: Mapping[str, pd.DataFrame] | None = None,
                      charts: Sequence[Mapping[str, Any]] | None = None,
                      equations: Sequence[Mapping[str, Any]] | None = None,
-                     check_ids: Sequence[str] | None = None, purpose: str = "") -> dict[str, Any]:
+                     check_ids: Sequence[str] | None = None, purpose: str = "",
+                     validity: Sequence[str] | None = None) -> dict[str, Any]:
     """Collect one page's results as a plain, JSON-safe dict for the report.
 
     Each equation ({"label", "latex", "values"}) gets "king", the King number in its label.
+    validity: the sentences of the physical validity checks (models/validity.py), for the
+    report's Validity paragraph; the item holds "validity" only when they are given.
     """
     item = {
         "page": page,
@@ -73,6 +76,8 @@ def make_report_item(page: str, title: str, king_ref: str, inputs: RowsInput | N
         "check_ids": list(check_ids or []),
         "time": datetime.now().isoformat(timespec="seconds"),
     }
+    if validity is not None:
+        item["validity"] = list(validity)
     return to_plain(item)
 
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from streamlit.testing.v1 import AppTest
 
+from models.validity import UF_LIMIT_MESSAGE
 from ui.about import APP_HEADLINE
 from ui.registry import existing_pages, tools
 
@@ -79,7 +80,10 @@ def test_page_runs_with_its_book_example(stem: str, tool: str | None) -> None:
     if run:  # slow work waits for its Run button
         run[0].click().run()
     assert not at.exception
-    assert not at.error, [e.value for e in at.error]
+    # P26: a validity error (the grinding template's underflow is 66.7 % solids by volume) is an
+    # intended result message, not a failure of the page
+    errors = [e.value for e in at.error if UF_LIMIT_MESSAGE not in e.value]
+    assert not errors, errors
     assert at.metric, "no result cards"
 
 

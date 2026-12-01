@@ -38,6 +38,7 @@ INTRODUCTION = (
 )
 FRONT_MATTER = ("Acknowledgement", "Abstract", "Table of Contents", "List of Figures", "List of Tables")
 ITEM_SECTIONS = ("Purpose", "Input Data", "Model Equations", "Results", "Comparison with the Book")
+VALIDITY_HEADING = "Validity"
 BADGES: dict[str, str] = {PASS: "Pass", EXPLAINED: "Differs, explained", REFERENCE: "Reference value",
                           FAIL: "Fail"}
 ROWS_HEADER = ["Quantity", "Value", "Unit"]
@@ -188,10 +189,19 @@ def comparison_blocks(item: Mapping[str, Any], check_table: pd.DataFrame) -> lis
     return [{"bullets": [check_line(r) for r in rows]}]
 
 
+def validity_blocks(item: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The Validity paragraph of an item that holds the sentences of the validity checks
+    (a flowsheet); nothing for other items."""
+    if "validity" not in item:
+        return []
+    lines = [safe(line) for line in item["validity"]]
+    return [{"h2": VALIDITY_HEADING}, {"bullets": lines} if len(lines) > 1 else {"p": lines[0] if lines else ""}]
+
+
 def item_blocks(item: Mapping[str, Any], check_table: pd.DataFrame, workdir: Path, first_figure: int,
                 warnings: list[str]) -> list[dict[str, Any]]:
-    """One report item: h1 title, then Purpose, Input Data, Model Equations, Results and
-    Comparison with the Book."""
+    """One report item: h1 title, then Purpose, Input Data, Model Equations, Results, Validity
+    (flowsheets only) and Comparison with the Book."""
     title = item["title"]
     purpose = item.get("purpose") or f"Results of the {title} tool of BeneSim"
     purpose_text = f"{purpose.rstrip('.')}. Book reference: {item.get('king_ref', 'King (2012)')}."
@@ -203,6 +213,7 @@ def item_blocks(item: Mapping[str, Any], check_table: pd.DataFrame, workdir: Pat
         {"h2": equations_h}, *equation_blocks(item),
         {"h2": results_h}, rows_table(item.get("results", []), f"Results of {title}"),
         *figure_blocks(item, workdir, first_figure, warnings),
+        *validity_blocks(item),
         {"h2": comparison_h}, *comparison_blocks(item, check_table),
     ]
 
@@ -243,7 +254,10 @@ def outline(items: Sequence[Mapping[str, Any]]) -> list[str]:
     lines = list(FRONT_MATTER) + ["1) Introduction"]
     for n, item in enumerate(items, start=2):
         lines.append(f"{n}) {item['title']}")
-        lines += [f"{n}.{k} {s}" for k, s in enumerate(ITEM_SECTIONS, start=1)]
+        sections = list(ITEM_SECTIONS)
+        if "validity" in item:
+            sections.insert(-1, VALIDITY_HEADING)
+        lines += [f"{n}.{k} {s}" for k, s in enumerate(sections, start=1)]
     return lines + [f"{len(items) + 2}) Book Checks", "References"]
 
 

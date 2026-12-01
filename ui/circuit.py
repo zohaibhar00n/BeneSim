@@ -11,6 +11,7 @@ import streamlit as st
 
 from models.flowsheet import FlowsheetResult, stream_table
 from models.unit_library import Param
+from models.validity import solids_volume_fraction
 from ui.charts import line_chart, show_chart
 from ui.diagrams import SIZE_UNITS
 from ui.format import fmt_table, unit_symbol
@@ -102,8 +103,11 @@ def history_chart(result: FlowsheetResult, chart_key: str) -> dict:
 
 
 def streams_table(result: FlowsheetResult, size_unit: str) -> pd.DataFrame:
-    """The stream table with P80 in `size_unit`."""
+    """The stream table with the solids by volume (%) and P80 in `size_unit`."""
     streams = stream_table(result)
+    by_volume = [100.0 * solids_volume_fraction(s) if s.solids_tph + s.water_tph > 0 else np.nan
+                 for s in result.streams.values()]
+    streams.insert(streams.columns.get_loc("Solids by mass (%)") + 1, "Solids (% by volume)", by_volume)
     streams["P80 (um)"] = streams["P80 (um)"] / SIZE_UNITS[size_unit]
     return streams.rename(columns={"P80 (um)": f"P80 ({size_unit})"})
 

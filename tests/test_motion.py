@@ -20,6 +20,7 @@ from models.mill import FIG_10_12, ball_mill
 from models.plant import convergence_frames, plant_kpis
 from models.settling import terminal_velocity
 from models.templates import grinding_circuit
+from models.validity import UF_LIMIT_MESSAGE
 from tests.test_cyclone import EXAMPLE_10_2, example_feed
 from tests.test_dense_medium import CURVES, DATA
 from tests.test_flotation import MINERALS
@@ -346,8 +347,9 @@ def animated_page(stem: str, on: bool, show: bool = True) -> AppTest:
 @pytest.mark.parametrize("stem", list(ANIMATED_PAGES))
 def test_animated_chart_only_with_animations_on(stem: str) -> None:
     on, off = animated_page(stem, True), animated_page(stem, False)
-    for at in (on, off):
-        assert not at.exception and not at.error, [e.value for e in at.error]
+    for at in (on, off):  # P26: the grinding underflow's validity error is intended, not a failure
+        errors = [e.value for e in at.error if UF_LIMIT_MESSAGE not in e.value]
+        assert not at.exception and not errors, errors
     charts_on, charts_off = (len(at.get("plotly_chart")) for at in (on, off))
     assert charts_on == charts_off + 1
     assert [m.value for m in on.metric] == [m.value for m in off.metric]  # same results

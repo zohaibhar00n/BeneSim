@@ -14,6 +14,7 @@ from models.flowsheet import FlowsheetResult
 from models.stream import Stream
 from models.templates import TEMPLATES, Template, solve_template, summary, what_if_feed_rate
 from models.unit_library import unit_type
+from models.validity import Limits, check_plant
 from ui.calibration import factor_choice
 from ui.charts import line_chart, show_chart, size_curve_chart
 from ui.circuit import (TEX, TOLERANCE, Field, balance_equation, engine_equations, param_field, passes_table,
@@ -25,6 +26,7 @@ from ui.layout import (example_badge, example_button, page_actions, page_header,
                        status_footer)
 from ui.plant_results import PlantView, show_plant_results
 from ui.state import page_key
+from ui.validity import limits_settings, report_lines
 
 PAGE = "flowsheet"
 TITLE = "Flowsheet studio"
@@ -172,11 +174,13 @@ def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
 
 
 class Inputs(NamedTuple):
-    """The chosen template, its unit settings and the solver settings."""
+    """The chosen template, its unit settings, the solver settings and the validity limits (these
+    only judge the results, so a change needs no new run)."""
 
     template: Template
     settings: dict[str, dict[str, Any]]
     solver: dict[str, Any]
+    limits: Limits = Limits()
 
     def params(self) -> dict[str, Any]:
         """Everything a run depends on, to compare runs."""
@@ -195,10 +199,11 @@ def settings() -> tuple[Inputs, bool]:
         for name in example_values(template_key):
             st.session_state[name] = st.session_state[name]
     unit_values = unit_settings(chosen)
+    limits = limits_settings(PAGE)
     solver = solver_settings(key)
     run = st.button("Run", key=key("run"), type="primary", icon=":material/play_arrow:", width="stretch",
                     help="Solve the circuit with these settings.")
-    return Inputs(TEMPLATES[chosen], unit_values, solver), run
+    return Inputs(TEMPLATES[chosen], unit_values, solver, limits), run
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
@@ -407,16 +412,18 @@ def show_results(inp: Inputs, run: bool) -> None:
     values = headline(t, result)
     messages(t, result)
     equation_items = equations(t, result, values, params["solver"])
-    shown = show_plant_results(plant_view(inp, params, result), unit_table(t, result),
+    view = plant_view(inp, params, result)
+    findings = check_plant(view.plant, result, inp.limits)
+    shown = show_plant_results(view, unit_table(t, result),
                                lambda: overview_extra(t, result, values, what_if_table, params), equation_items, NOTES,
-                               CHECK_IDS)
+                               CHECK_IDS, findings)
     sizes, *what_ifs = shown["extra"]
     charts = [c for c in (shown["diagram"], sizes, shown["history"], *what_ifs) if c is not None]
     tables = result_tables(t, result, what_if_table)
     seconds = time.perf_counter() - start
     page_actions(PAGE, TITLE, t.king_ref, input_rows(inp, params), result_rows(t, result, values),
                  tables=tables, charts=charts, check_ids=CHECK_IDS, equations=equation_items, sheets=tables,
-                 purpose=PURPOSE)
+                 purpose=PURPOSE, validity=report_lines(findings, inp.limits))
     status_footer("Sequential modular, direct substitution", t.king_ref, seconds,
                   f"{result.passes} passes - tear streams: {', '.join(result.tears)}")
 
