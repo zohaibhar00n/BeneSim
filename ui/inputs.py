@@ -11,6 +11,7 @@ returns is always metric.
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -30,6 +31,8 @@ FEED_SOURCE_KEY = "feed_source"
 FEEDS_KEY = "feeds"  # the feed library: name -> {"stream": Stream, "source": text}
 LIBERATED_FEED = "Liberated feed"  # library name of the grade-class feed of the Liberation page
 OWN_DATA = "Own data"
+LAB_DIR = DATA_DIR / "own"  # my own lab sieve data (Prompt 26)
+LAB_TEMPLATE = "sieve_template.csv"
 MESH, VALUE = "mesh_um", "value"
 PAN_WORDS = ("", "pan")
 
@@ -390,6 +393,30 @@ def _use_pasted(key: str, default: FeedSpec, imperial: bool) -> None:
     st.session_state[page_key(key, "version")] = st.session_state.get(page_key(key, "version"), 0) + 1
     st.session_state[page_key(key, "paste")] = ""
     st.toast(f"Pasted {len(meshes)} sieves into Own data", icon=":material/content_paste:")
+
+
+def lab_files(folder: Path | None = None) -> list[Path]:
+    """The .csv files of my own lab data in `folder` (default data/own), by name, without the template."""
+    folder = LAB_DIR if folder is None else folder
+    return sorted(p for p in folder.glob("*.csv") if p.name != LAB_TEMPLATE) if folder.is_dir() else []
+
+
+def load_lab_data(key: str, default: FeedSpec, path: Path) -> None:
+    """Button callback: the sieve masses of a lab file (columns size in um and mass retained in g; the
+    pan row has no size) become the "Own data" source of feed editor `key`, shown as mass retained.
+    A file that cannot be read leaves a plain message (lab_error)."""
+    st.session_state[page_key(key, "lab_error")] = ""
+    try:
+        meshes, passing = read_rows(parse_pasted(Path(path).read_text(encoding="utf-8")), retained=True)
+    except (OSError, ValueError) as exc:
+        st.session_state[page_key(key, "lab_error")] = f"{Path(path).name}: {unit_symbol(str(exc))}"
+        return
+    st.session_state[page_key(key, "own")] = FeedSpec(OWN_DATA, tuple(_metric_meshes(meshes, False)), tuple(passing),
+                                                      **_pulp_metric(key, default, False))
+    st.session_state[page_key(key, "source")] = OWN_DATA
+    st.session_state[page_key(key, "retained")] = True
+    st.session_state[page_key(key, "version")] = st.session_state.get(page_key(key, "version"), 0) + 1
+    st.toast(f"Loaded {len(meshes)} sieves from {Path(path).name} into Own data", icon=":material/science:")
 
 
 def _paste_box(key: str, default: FeedSpec, imperial: bool) -> None:

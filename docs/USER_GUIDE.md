@@ -195,7 +195,7 @@ also a book check (Section 10).
 - **Try:** King Example 10.2: d50c **243.7 µm**, λ 0.7631, 25.3 % of the water to the underflow, underflow
   **258.5 t/h** at 83.2 % solids (check EX-10.2; the book gives 254.8 t/h, 1.4 % apart, because the book
   gives no ore density and BeneSim assumes 3,500 kg/m³).
-- **Validity message:** that underflow is 58.1 % solids by volume, so the page shows the amber warning
+- **Validity message:** that underflow is 58.5 % solids by volume, so the page shows the amber warning
   "Dense underflow: roping is likely" under the cards (**Why?** gives its basis). Change the limits under
   **Validity limits**; **Reset** puts them back to 55 % and 64 %.
 - **Feed head: Fixed / From flow.** King's model takes the head H as an input. Choose **From flow (Plitt

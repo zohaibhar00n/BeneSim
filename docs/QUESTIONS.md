@@ -1056,7 +1056,7 @@ written down so you can change it.
      - tests/test_flowsheet_page.py::test_report_has_the_charts_and_tables: the Streams table has the new column
        "Solids (% by volume)", and the report item holds the Validity sentences.
      - tests/test_hydrocyclone_page.py::test_example_10_2_cards: King Example 10.2's underflow (82.9 % by mass)
-       is 58.1 % by volume, above the 55 % warning, so the page shows "Dense underflow: roping is likely".
+       is 58.5 % by volume, above the 55 % warning, so the page shows "Dense underflow: roping is likely".
      - tests/test_app_smoke.py::test_page_runs_with_its_book_example and
        tests/test_motion.py::test_animated_chart_only_with_animations_on: an st.error that is the validity
        message "Underflow denser than a random packing ..." is an intended result, not a failure of the page;

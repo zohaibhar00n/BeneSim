@@ -11,7 +11,8 @@ from models.stream import Stream
 from ui.charts import bar_chart, line_chart, show_chart, size_curve_chart
 from ui.equations import show_equations, values_table
 from ui.format import fmt, fmt_table, unit_symbol
-from ui.inputs import book_feeds, feed_editor, feed_example_values, measured_points, store_feed
+from ui.inputs import (book_feeds, feed_editor, feed_example_values, lab_files, load_lab_data, measured_points,
+                       store_feed)
 from ui.layout import (Kpi, check_panel, empty_state, example_badge, example_button, kpi_row, page_actions,
                        page_header, result_tabs, settings_panel, show_error, status_footer)
 from ui.state import page_key
@@ -178,6 +179,25 @@ def results_rows(d50: float | None, d80: float | None, ranked: list[FitResult]) 
     return rows
 
 
+def lab_data_button() -> None:
+    """"Load my lab data" when data/own holds a lab file (data/own/README.txt): the chosen file's sieve
+    masses become the Own data of the feed."""
+    files = lab_files()
+    if not files:
+        return
+    names = {f.name: f for f in files}
+    chosen = next(iter(names))
+    if len(names) > 1:
+        chosen = st.selectbox("My lab data file", list(names), key=page_key(PAGE, "lab_file"),
+                              help="A .csv file in data/own: size in um and mass retained in g, the pan without a "
+                                   "size.")
+    st.button("Load my lab data", key=page_key(PAGE, "lab_data"), icon=":material/science:", width="stretch",
+              on_click=load_lab_data, args=(FEED, book_feeds()[EXAMPLE], names[chosen]),
+              help=f"Load the sieve masses of {chosen} (data/own) as Own data.")
+    if st.session_state.get(page_key(FEED, "lab_error")):
+        st.error(st.session_state[page_key(FEED, "lab_error")], icon=":material/error:")
+
+
 def show_results(stream: Stream | None, points: tuple[np.ndarray, np.ndarray] | None) -> None:
     """Cards, the five tabs, the actions and the footer for a valid feed."""
     if stream is None or points is None:
@@ -235,6 +255,7 @@ page_header(TITLE, PURPOSE, KING_REF, "Particles",
 settings, results = settings_panel()
 with settings:
     example_button(page_key(PAGE, "example"), feed_example_values(FEED, book_feeds()[EXAMPLE]))
+    lab_data_button()
     feed = feed_editor(FEED, book_feeds()[EXAMPLE])
 with results:
     show_results(feed, measured_points(FEED))

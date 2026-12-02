@@ -146,6 +146,59 @@ Each tool below lists the King models with equation numbers, the assumptions and
   rounded constants 0.693, 1.572, 2.1972 are replaced by ln 2, 1.5725, 2 ln 3.
 - Examples: magnetite d50c (check EX-4.5, Pass); King Example 10.2 underflow (check EX-10.2, differs by
   1.4 %, explained by the assumed density).
+- Feed head from the flow (Prompt 26): Plitt's pressure equation, section 3.16; validity limits, section 3.17.
+
+### 3.16 The Plitt pressure equation: feed head from the flow (Prompt 26)
+King's model takes the feed head H as an input (3.81 m in Example 10.2), so in a closed circuit the head stays
+fixed while the flow changes: diluting the cyclone feed from 66.9 to 58 % solids sends 2.4 times the flow through
+the same cyclones at the same head. Plitt's pressure equation links flow and head.
+- **Source:** L.R. Plitt, "A mathematical model of the hydrocyclone classifier", CIM Bulletin 69(776), 1976, as
+  given on the SysCAD help page "Cyclone" (Plitt pressure drop). Whether King Sec. 4.4 prints it is still to be
+  checked in the book (docs/P26_FOR_ME.md).
+- **Equation (original units):** ΔP = kP · 1.88 Q^1.78 exp(0.0055 Cv) / (Dc^0.37 Di^0.94 h^0.28 (Du² + Do²)^0.87),
+  ΔP in kPa, Q in L/min per cyclone, Dc, Di, Do, Du and h in cm, Cv the feed solids in % by volume; free discharge
+  of both products. Head H = ΔP/(ρpulp g) in m of slurry (ρpulp in t/m³, g = 9.81 m/s²). kP is a calibration
+  factor (default 1.0), like kS, kD and kL; kP = measured head / head with kP = 1.
+- **Units check:** Plitt's water-split constant 1.9 in these units becomes King's 3.79 in SI units
+  (1.9 × (10⁴)^0.36 × 100^0.54 / 100^1.11 = 3.791). Written in SI units (Q in m³/s, sizes in m, exp(0.55 φ)) the
+  pressure equation has the constant 131.60; both forms agree to 1e-9.
+- **Example 10.2 feed:** Q 108.74 m³/h per cyclone, φ 0.3661, ΔP 80.52 kPa, ρpulp 1.9152 t/m³, H 4.286 m; a
+  measured 3.81 m gives kP 0.8890.
+- **Grinding circuit, head from the flow (kP 1):** circulating load 225.9 % (238.5 % with the fixed head),
+  underflow 89.65 % solids by mass = 71.22 % by volume, product P80 392.2 µm, water added 179.8 t/h, head 6.581 m.
+  With the fixed head every existing number is unchanged (all 40 checks equal).
+
+### 3.17 Physical validity limits (Prompt 26)
+The models are empirical fits; they give an answer even where a real plant could not run. Plitt's water split
+has no spigot-capacity limit, so the model can send more solids to the spigot than can flow out of it; a real
+cyclone ropes long before that. BeneSim checks every cyclone underflow (solids volume fraction = solids volume /
+pulp volume, water 1 t/m³), every circulating load and every fixed head, and says so with its basis:
+
+| Limit | Value | Level and message | Basis |
+|---|---|---|---|
+| UF_WARN | 0.55 solids by volume | warning: Dense underflow: roping is likely | engineering judgement - adjustable (set it from a roping criterion you can cite or from plant data) |
+| UF_LIMIT | 0.64 solids by volume | error: Underflow denser than a random packing of equal spheres: outside the range where the cyclone model can be trusted; a real cyclone would rope | physics: random close packing of equal spheres is about 0.64 by volume (a wide size distribution packs somewhat denser, so this is a plausibility limit, not an impossibility) |
+| CL_WARN | 400 % circulating load | warning: Very high circulating load: check mill and pump capacity | engineering judgement - adjustable |
+| HEAD_TOL | 25 % | info: the head Plitt's pressure equation needs (kP = 1) differs from the fixed head | published equation (Plitt 1976) |
+
+One finding per quantity, the highest level that applies. The default grinding circuit makes an underflow of
+87.5 % solids by mass = 66.7 % by volume (ore 3.5 t/m³): one error; its circulating load of 238.5 % is fine; Plitt
+needs 7.04 m of head against the fixed 3.81 m (+85 %). A spigot of 85 mm gives 57.2 % (warning), 90 mm 53.5 %
+(no finding), 100 mm 48.3 % but a circulating load of 455.0 % (warning), 60 mm 99.7 % (error); 50 mm has no answer
+(the water split Rf leaves 0 to 1). King Example 10.2 itself (one battery) has an underflow of 58.5 % by volume
+(warning) and needs 4.286 m of head (+12.5 %, no note).
+
+### 3.18 Design study: the cyclone battery (Prompt 26)
+- **Question:** which number of cyclones, spigot diameter and cyclone feed solids give the grinding circuit a
+  product P80 of at most 400 µm (my design limit) with an underflow of at most 55 % solids by volume and a
+  circulating load of at most 400 % (both engineering judgement - adjustable)?
+- **Method:** the Flowsheet studio's grinding template solved to convergence at every combination of 3, 4, 5 and
+  6 cyclones, Du 76, 85, 90, 95 and 100 mm and cyclone feed solids of 60, 62, 64 and 66.9 % by mass (80 points),
+  once with King's fixed head and once with the head from the flow (Plitt 1976, kP 1). A point that does not
+  converge or has no answer is kept as "no result" with its reason.
+- **Check:** the grid equals the independent script kit_assets/p26/p26_reference.py in all 160 points (relative
+  1e-3). With the default limits exactly 3 of 80 points meet them in each head mode.
+- The tables, charts and the empty sections for my conclusion are in docs/DESIGN_STUDY.md.
 
 ### 3.6 Crushers (King Sec. 5.3, 5.5-5.6)
 - Breakage function B(x; y) (Eq. 5.11) and breakage matrix (Eq. 5.52-5.53).
@@ -269,6 +322,26 @@ with small invented sampling errors): d50c 250.6 µm, λ 0.7655, kS 1.903, kD 1.
 points. Check CAL-1 calibrates a noise-free survey made with the Example 10.2 model and gets kS 2.0, kD 1.0
 and kL 0.362 back within 1e-6. The calibrated factors can be used on the Hydrocyclone page and in the
 grinding circuit.
+
+**Uncertainty of the reconciled flows (Prompt 26).** The covariance of the reconciled flows is
+V̂ = V − V Aᵀ (A V Aᵀ)⁻¹ A V, the standard covariance of least-squares reconciled values (for example
+Narasimhan and Jordache, *Data Reconciliation and Gross Error Detection*, 2000); tiny negative diagonal values
+from rounding are set to 0. The square root of its diagonal is the standard deviation of each reconciled flow,
+and the 95 % interval is x̂ ± 1.96 sd. Reconciliation uses the node balances as extra information, so every
+reconciled flow is known more precisely than it was measured.
+- Single node F = C + T, measured 100, 61 and 41 t/h with σ 2, 1 and 1: reconciled 101.333, 60.667 and 40.667 t/h
+  (J 0.6667), sd 1.1547, 0.9129 and 0.9129 t/h.
+- Grinding survey (fresh feed, mill discharge, cyclone feed, underflow, overflow) 160, 395, 560, 380, 166 t/h,
+  σ 2 %: reconciled 163.217, 389.057, 552.274, 389.057, 163.217 t/h; sd 2.2656, 4.9396, 5.2489, 4.9396, 2.2656 t/h
+  (the fresh feed 163.2 ± 2.266 t/h against ± 3.2 t/h measured). A V̂ Aᵀ = 0 and V̂ is symmetric.
+
+**Validation with my own data.** [To fill in when I have lab sieve results (docs/P26_FOR_ME.md item 5): put the
+file in data/own/ (data/own/README.txt), load it with **Load my lab data** on the Size analysis page and copy the
+results here.]
+
+| Sample and date | Sieves | D50 from the data (µm) | D80 from the data (µm) | Best model | Largest error (% points) |
+|---|---|---|---|---|---|
+| | | | | | |
 
 ---
 
@@ -402,7 +475,10 @@ curve cuts at exactly 0.5. Example 6.2 prints the 11th filtrate volume as 0.28, 
   needs calibration (only the hydrocyclone has a calibration tool).
 - Each model is valid only inside the ranges stated on its page; the page warns outside them.
 - **Ball-mill product model unconfirmed**: King's pages 202-252 are missing from our PDF; it rests on a mass
-  balance and the published Herbst-Fuerstenau rate model.
+  balance and the published Herbst-Fuerstenau rate model. Still unconfirmed after Prompt 26 (no photos of the
+  pages yet).
+- **Validity limits** (section 3.17): a cyclone underflow above 64 % solids by volume is outside the range
+  where the model can be trusted; Plitt's model does not predict roping.
 - **Assumed values** where the book gives none: ore density 3,500 kg/m³ in Example 10.2, mill speed and
   slurry for Table 10.3, the grinding-circuit fresh feed, the jaw feed, the cone, drum and froth reference
   cases, the flotation rate constants (illustrative), the demo survey (synthetic).

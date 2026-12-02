@@ -165,7 +165,7 @@ def test_feed_head_from_flow_and_kp_calibration(at: AppTest) -> None:
 def test_validity_limits_can_be_changed_and_reset(at: AppTest) -> None:
     """P26: the Validity limits expander changes the underflow warning and Reset restores it."""
     at.number_input(key="hydrocyclone_limit_uf_warn").set_value(60.0).run()
-    assert not at.warning  # 58.1 % by volume is now below the warning
+    assert not at.warning  # 58.5 % by volume is now below the warning
     at.button(key="hydrocyclone_limits_reset").click().run()
     assert at.number_input(key="hydrocyclone_limit_uf_warn").value == 55.0
     assert "roping is likely" in at.warning[0].value
