@@ -32,6 +32,7 @@ SIZES = {1366: 768, 1536: 864, 1920: 1080}
 # Pages without a book example: the button that fills them for a screenshot
 PREPARE = {"book_checks": "Run all checks", "cases": "Load demo project", "library": "Load demo project",
            "report": "Load demo project"}
+RUN_AFTER = {"design_study"}  # pages whose results wait for their Run button (P26)
 GUIDE_EXTRA = {"page_layout": ("hydrocyclone", None), "flowsheet_overview": ("flowsheet", None),
                "flowsheet_diagram": ("flowsheet", "Diagram"), "flowsheet_builder": ("flowsheet", "Builder")}
 
@@ -140,6 +141,11 @@ def shoot(args: argparse.Namespace) -> None:
                             page.wait_for_selector('[data-testid="stToast"]', state="detached", timeout=9000)
                         except Exception:
                             print(f"  {label}: could not press {PREPARE.get(name, 'Load book example')} (something covers it)")
+                    if name in RUN_AFTER:
+                        page.get_by_role("button", name="Run", exact=True).first.click(timeout=5000)
+                        page.wait_for_selector('[data-testid="stMetric"]', timeout=180000)
+                        settle(page)
+                        page.mouse.move(2, 2)
                     for choice in args.select:
                         choose(page, *choice.split("=", 1))
                     tab = tab or args.tab

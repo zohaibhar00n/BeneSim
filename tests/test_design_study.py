@@ -19,7 +19,10 @@ import pytest
 from models import design_study as ds
 
 REL = 1e-3
-REFERENCE = Path(__file__).resolve().parent.parent / "kit_assets" / "p26" / "design_grid_reference.csv"
+ROOT = Path(__file__).resolve().parent.parent
+# kit_assets/ of the project, or development/kit_assets/ in an unzipped hand-in copy
+REFERENCE = next((f / "p26" / "design_grid_reference.csv" for f in (ROOT / "kit_assets", ROOT / "development" /
+                  "kit_assets") if f.is_dir()), ROOT / "kit_assets" / "p26" / "design_grid_reference.csv")
 # reference column -> run_grid column
 MAPPED = {"n_cyclones": ds.N, "Du_mm": ds.DU, "sump_pct_solids": ds.SUMP, "cl_pct": ds.CL,
           "uf_pct_mass": ds.UF_MASS, "uf_pct_vol": ds.UF_VOL, "p80_um": ds.P80, "water_added_tph": ds.WATER,

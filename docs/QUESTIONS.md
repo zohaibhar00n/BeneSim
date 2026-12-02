@@ -1138,26 +1138,69 @@ written down so you can change it.
      "mass retained" data. docs/REPORT_NOTES.md has a section "Validation with my own data" with an empty table.
      Do you have lab sieve results from your own lab work (docs/P26_FOR_ME.md item 5)?
 
-## Open questions for you (all prompts, as of P24)
-Please answer or confirm these; the item numbers above give the details.
-1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).
+307. **Hand-in zip (Stage 6 item 3).** tools/make_handin.py builds dist/BeneSim_hand_in.zip with the app, docs
+     (without docs/ui_review, docs/plans and docs/done), tests, .streamlit, requirements.txt, README.md, SETUP.md and
+     run_app.bat, plus pytest.ini (the tests need it to run in the unzipped copy). Unattended, the recommended and
+     honest choice was taken: the AI build material (prompts/, CLAUDE.md, AUTOPILOT.md, ORDER.txt, run_all.ps1,
+     kit_assets/, docs/plans, docs/done, and tools/) goes in a development/ folder inside the zip. You can change
+     it: `--no-development` leaves it out (two tests that read kit_assets then skip, with that reason). dist/ is in
+     .gitignore. `--check` unzips the file into a temporary folder and runs the whole test suite there.
+308. **Hand-in texts (Stage 6).** "[Supervisor name]" was left as it is (docs/P26_FOR_ME.md item 1). docs/AI_USE.md is
+     a draft for you to rewrite. The Help page's About box has the line "Developed by Zohaib, 2023-MIN-06 with the
+     help of an AI coding assistant; models from King (2012); results checked against the book or by tests."
+     (ui/about.CREDIT, name and registration number as on the report cover). docs/VIVA.md answers questions a) to j)
+     with numbers computed with BeneSim; question g) leaves "my answer:" for you. ui/about.APP_VERSION is "1.2", for
+     the git tag v1.2.
+
+## Open questions for you (all prompts, as of P26)
+Please answer or confirm these; the item numbers above give the details. They are grouped in fives so you can
+answer one group at a time ("Read docs/P26_FOR_ME.md and ask me the questions one group at a time"); write each
+answer under its item as "Answer, date: ...". Code changes only where an answer requires it.
+
+**Group 1 - names, book and cover**
+1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR; it is still "[Supervisor name]") and check the King
+   citation there (item 12).
 2. The cover logos are now assets/uet_logo.png and assets/dept_logo.png (item 240): please check them on the
    cover of docs/sample_report.docx.
 3. Flow regime: Rep above 1,000 is called "Newton"; please give King's boundary (item 29).
 4. The feed editor adds a top mesh at 100 % passing (item 16); the T-2.1 page number is missing (item 22).
 5. The input ranges of the screen page (items 40-52) and of the library units and the Sensitivity studio
    (items 185-187).
+
+**Group 2 - constants and assumed data**
 6. The full values of the partition-curve constants (ln 2, 1.5725, 2 ln 3) instead of the book's rounded ones
    (item 53) and ln 2 in King Table 7.1 forms 5 and 6 (item 106); the names of the nine curve forms (item 107).
 7. Assumed data: the Example 10.2 ore density 3,500 kg/m³, the jaw-crusher feed (item 67), the mill speed and slurry
    of T-10.3, the grinding circuit's fresh feed (P08), the illustrative flotation rate constants (P10), the
    liberation densities (item 200), the drum-capacity inputs and drum feed (items 212-213), dp,max 200 µm (item 225).
-8. The ball-mill product model is unconfirmed: King's pages 202-252 are missing from our PDF (P07).
+8. The ball-mill product model is still unconfirmed: King's pages 202-252 are missing from our PDF (P07, item 304);
+   please photograph them into docs/king_pages/.
 9. Coal refuse 2 against King Fig. 6.5 (P11); 39.29° against the prompt's 39.28° at 30 rev/min (item 207).
-10. Please try the drag-and-drop Canvas of the flowsheet builder once in a browser (item 164).
-11. Please look at every page at 1366 x 768, at 125 % zoom and in dark mode, and run the demo once with Wi-Fi off
+10. Does King Sec. 4.4 print Plitt's pressure equation, and with which equation number (items 296-298)?
+
+**Group 3 - things to look at in a browser**
+11. Please try the drag-and-drop Canvas of the flowsheet builder once in a browser (item 164).
+12. Please look at every page at 1366 x 768, at 125 % zoom and in dark mode, and run the demo once with Wi-Fi off
     (item 238, docs/DEMO.md).
-12. Please confirm "Run what-if" on the Flowsheet studio (item 234) and the badge choice of item 233.
-13. Take the screenshots listed at the end of docs/USER_GUIDE.md (item 245).
-14. Rewrite docs/REPORT_NOTES.md in your own words before you use it in the CEP report.
+13. Please confirm "Run what-if" on the Flowsheet studio (item 234) and the badge choice of item 233.
+14. Take the screenshots listed at the end of docs/USER_GUIDE.md (item 245).
 15. Watch the starting animation and the animated charts once in a browser (item 259).
+
+**Group 4 - Prompt 26 choices to confirm**
+16. The validity limits: 55 % (warning) and 64 % (error) solids by volume, 400 % circulating load, 25 % head
+    difference, and the interface tests changed for them (items 287-294). Do you have a roping criterion you can
+    cite, or plant data, to set the 55 % warning?
+17. The reconciliation table: the 95 % interval written as "low to high" and the renamed column "Reconciled (t/h)"
+    (item 295).
+18. The Design study: one head mode per run, the default lists and my design limits (P80 at most 400 µm), and the
+    page counted as a 17th tool on Home (items 299-303).
+19. The 19 Reference checks: fill the column "Does King print this result? Page?" (item 305), in batches of 5.
+20. Lab sieve data of your own (item 306): do you have any?
+
+**Group 5 - your own writing**
+21. Rewrite docs/REPORT_NOTES.md in your own words before you use it in the CEP report.
+22. Rewrite docs/AI_USE.md in your own words (the [square brackets] are yours to fill).
+23. Write the conclusion of docs/DESIGN_STUDY.md (sections 6 to 9) yourself.
+24. Read docs/VIVA.md until you can answer every question without it; write your answer to question g).
+25. The hand-in zip puts the AI build material in a development/ folder (item 307); keep it or build with
+    `--no-development`.

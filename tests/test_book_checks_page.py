@@ -157,3 +157,12 @@ def test_book_badge_of_a_passing_example() -> None:
     at = AppTest.from_file(str(ROOT / "app_pages" / "screen.py"), default_timeout=TIMEOUT).run()
     at.button(key="screen_example").click().run()
     assert book_badges(at) == [":green-badge[:material/check_circle: Matches King Example 10.1 within 1.0 %]"]
+
+
+def test_help_says_how_beneSim_was_made() -> None:
+    """P26: the About box names the AI coding assistant, the book and how results were checked."""
+    at = AppTest.from_file(str(ROOT / "app_pages" / "help.py"), default_timeout=TIMEOUT).run()
+    assert not at.exception
+    credit = ("Developed by Zohaib, 2023-MIN-06 with the help of an AI coding assistant; models from King (2012); "
+              "results checked against the book or by tests.")
+    assert credit in [m.value for m in at.markdown]

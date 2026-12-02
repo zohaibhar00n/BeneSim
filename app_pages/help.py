@@ -145,6 +145,7 @@ def about_box() -> None:
         st.markdown(f"**{about.APP_NAME} {about.APP_VERSION}** - {about.APP_TAGLINE}")
         st.markdown(f"{about.AUTHOR}, {about.REG_NO}  \n{about.DEPARTMENT}")
         st.markdown(f"Course: {about.COURSE}  \nSupervisor: {about.SUPERVISOR}")
+        st.markdown(about.CREDIT)
         st.caption(about.REFERENCE)
 
 

@@ -208,8 +208,16 @@ def test_reports_do_not_import_streamlit() -> None:
     assert out.stdout.strip() == "False"
 
 
+def kit_assets() -> Path:
+    """kit_assets/ of the project, or development/kit_assets/ in an unzipped hand-in copy (P26)."""
+    for folder in (ROOT / "kit_assets", ROOT / "development" / "kit_assets"):
+        if folder.is_dir():
+            return folder
+    pytest.skip("kit_assets/ is not part of this copy (hand-in zip built with --no-development)")
+
+
 def test_builder_is_the_kit_copy() -> None:
-    kit = (ROOT / "kit_assets" / "uet_builder.py").read_text(encoding="utf-8")
+    kit = (kit_assets() / "uet_builder.py").read_text(encoding="utf-8")
     copy = (ROOT / "reports" / "uet_builder.py").read_text(encoding="utf-8")
     first, rest = copy.split("\n", 1)
     assert first.startswith("# ") and "kit_assets/uet_builder.py" in first

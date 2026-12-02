@@ -14,7 +14,7 @@ cards on every tool page, light and dark themes, and pages checked at three scre
 
 ## Features
 
-- **16 tools** on one page layout (settings on the left; result cards, charts, table, equations, model
+- **17 tools** on one page layout (settings on the left; result cards, charts, table, equations, model
   notes and book check on the right):
   - Particles: Size analysis, Liberation, Settling velocity
   - Classification: Vibrating screen (Karra), Hydrocyclone (Plitt)
@@ -24,8 +24,14 @@ cards on every tool page, light and dark themes, and pages checked at three scre
 - **Flowsheet studio**: grinding, crushing, King Fig. 10.1 and flotation templates; a builder with a
   unit library and a drag-and-drop canvas; sequential modular solution of recycles; Overview, Diagram with
   a stream inspector, Sankey, Streams, Water balance and Convergence tabs.
-- **Mass balance and calibration**: least-squares flow reconciliation with the chi-square test, the
-  two-product formula, and Plitt calibration from a cyclone survey.
+- **Mass balance and calibration**: least-squares flow reconciliation with the chi-square test and the
+  uncertainty (+- 1 sd, 95 % interval) of every reconciled flow, the two-product formula, and Plitt
+  calibration from a cyclone survey.
+- **Validity limits**: the Hydrocyclone page and the Flowsheet studio say when an underflow is too dense
+  (roping) or a circulating load very high, each limit with its basis; the cyclone feed head can come from
+  the flow (Plitt's 1976 pressure equation) instead of a fixed head.
+- **Design study**: the cyclone battery of the grinding circuit (cyclones x spigot x feed solids) against
+  my design limits, in both head modes (docs/DESIGN_STUDY.md).
 - **Sensitivity studio**: one-way sweeps, two-way maps, tornado charts and goal seek on any model, unit or
   flowsheet.
 - **Projects, Library and Case manager**: save and open a whole session as a .benesim file, a feed and

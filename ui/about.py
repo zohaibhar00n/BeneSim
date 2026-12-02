@@ -3,12 +3,15 @@
 APP_NAME = "BeneSim"
 APP_TAGLINE = "Mineral Processing Simulation Suite"
 APP_HEADLINE = "Simulate a concentrator, unit by unit and as a whole plant"  # Home hero title
-APP_VERSION = "1.1"  # P25: BeneSim 2.0 interface (git tag v1.1)
+APP_VERSION = "1.2"  # P26: validity limits, uncertainty, cyclone head, design study (git tag v1.2)
 AUTHOR = "Zohaib"
 REG_NO = "2023-MIN-06"
 DEPARTMENT = "Department of Mining Engineering, UET Lahore"
 COURSE = "Mineral Processing"
 SUPERVISOR = "[Supervisor name]"
+# How BeneSim was made (Prompt 26, docs/AI_USE.md); the name and registration number are those of the report cover.
+CREDIT = (f"Developed by {AUTHOR}, {REG_NO} with the help of an AI coding assistant; models from King (2012); "
+          "results checked against the book or by tests.")
 REFERENCE = (
     "King, R.P. (2012). Modeling and Simulation of Mineral Processing Systems, "
     "2nd ed. Society for Mining, Metallurgy, and Exploration (SME), Englewood, Colorado."
