@@ -14,7 +14,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from models.cyclone import cyclone_plitt, cyclone_simple, plitt_head_m
+from models.cyclone import cyclone_plitt, cyclone_plitt_flow, cyclone_simple, plitt_head_m
 from models.flowsheet import Flowsheet, FlowsheetResult
 from models.stream import Stream
 
@@ -133,13 +133,14 @@ def _underflow_name(plant: Flowsheet, unit: str) -> str | None:
 
 
 def cyclone_functions() -> tuple[Any, ...]:
-    """The unit functions that are cyclones (Plitt or simple)."""
-    return (cyclone_plitt, cyclone_simple)
+    """The unit functions that are cyclones (Plitt with a fixed head or the head from the flow, or simple)."""
+    return (cyclone_plitt, cyclone_plitt_flow, cyclone_simple)
 
 
 def check_plant(plant: Flowsheet, result: FlowsheetResult, limits: Limits = Limits()) -> list[Finding]:
-    """The findings of a solved flowsheet: the underflow of every cyclone unit (Plitt or
-    simple), the head check of every fixed-head Plitt unit, and the circulating load of every
+    """The findings of a solved flowsheet: the underflow of every cyclone unit (Plitt, Plitt with
+    the head from the flow, or simple), the head check of every fixed-head Plitt unit, and the
+    circulating load of every
     tear stream (its solids / fresh feed solids x 100, as models/plant.plant_kpis)."""
     found: list[Finding] = []
     for name, unit in plant.units.items():

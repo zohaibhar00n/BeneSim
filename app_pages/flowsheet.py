@@ -12,7 +12,7 @@ import streamlit as st
 from models.builder import layout
 from models.flowsheet import FlowsheetResult
 from models.stream import Stream
-from models.templates import TEMPLATES, Template, solve_template, summary, what_if_feed_rate
+from models.templates import HEAD_MODES, TEMPLATES, Template, solve_template, summary, what_if_feed_rate
 from models.unit_library import unit_type
 from models.validity import Limits, check_plant
 from ui.calibration import factor_choice
@@ -36,6 +36,11 @@ CHECK_IDS = ["FIG-10.1", "RG-7.1", "RG-7.2", "RG-7.3"]
 TEMPLATE_CHECKS = {"grinding": ["RG-7.1"], "crushing": ["RG-7.2"], "fig_10_1": ["FIG-10.1"],
                    "flotation_circuit": ["RG-7.3"]}  # the check of each template's example
 CALIBRATED_UNIT = ("grinding", "cyclones")  # the unit that can use the factors calibrated from a survey
+HEAD_UNIT = ("grinding", "cyclones")  # the unit with the feed head switch (fixed or from the flow)
+HEAD_LABELS = {"fixed": "Fixed (King)", "flow": "From flow (Plitt 1976)"}
+HIDDEN_BY_HEAD = {"fixed": "kP", "flow": "head_m"}  # the input each head mode does not use
+KP_FIELD = Field("Pressure calibration factor kP (-)", 0.01, 10.0, 0.01, "%.3f",
+                 "Multiplies Plitt's (1976) pressure drop; used when the feed head comes from the flow.")
 
 
 def key(name: str) -> str:
@@ -64,7 +69,8 @@ FIELDS: dict[str, dict[str, dict[str, Field]]] = {
                  "sump": {"target_percent_solids": Field(
                      "Target solids (% by mass)", 5.0, 95.0, 0.5, "%.1f",
                      "The sump adds water to reach this; none when the pulp is already wetter.")},
-                 "cyclones": library_fields("cyclone_plitt"), "ball mill": library_fields("ball_mill")},
+                 "cyclones": {**library_fields("cyclone_plitt"), "kP": KP_FIELD},
+                 "ball mill": library_fields("ball_mill")},
     "crushing": {"feed": FEED_FIELDS, "screen": library_fields("screen"),
                  "cone crusher": library_fields("cone_crusher")},
     "fig_10_1": {"feed": FEED_FIELDS, **{unit: library_fields("splitter")
@@ -73,6 +79,8 @@ FIELDS: dict[str, dict[str, dict[str, Field]]] = {
                           "rougher": BANK_FIELDS, "cleaner": BANK_FIELDS, "scavenger": BANK_FIELDS},
 }
 # Unit results shown in the table: (unit, result name, label, unit of the value).
+HEAD_RESULTS = [("cyclones", "head_m", "Cyclone feed head H (Plitt 1976)", "m"),
+                ("cyclones", "pressure_kpa", "Cyclone feed pressure (Plitt 1976)", "kPa")]  # head from the flow only
 UNIT_RESULTS: dict[str, list[tuple[str, str, str, str]]] = {
     "grinding": [("sump", "water_added_tph", "Water added at the sump", "t/h"),
                  ("cyclones", "d50c", "Cyclone cut size d50c", "um"),
@@ -129,6 +137,17 @@ NOTES = """
   the residence time from the tailing flow (King Sec. 9.8). Each rate class is its own particle
   type, so the streams carry the rate classes round the recycles. Without entrainment in the
   model, cleaning cannot reject non-floating gangue, so the cleaner raises recovery but not grade.
+- **Feed head of the cyclones (grinding circuit):** "Fixed (King)" uses the head H of King Example 10.2
+  (3.81 m) whatever the flow. "From flow (Plitt 1976)" takes the head from the cyclones' own feed with Plitt's
+  pressure equation (L.R. Plitt, CIM Bulletin 69(776), 1976, as given on the SysCAD help page "Cyclone"):
+  ΔP = kP·1.88·Q^1.78·exp(0.0055·Cv)/(Dc^0.37·Di^0.94·h^0.28·(Du² + Do²)^0.87), ΔP in kPa, Q in L/min per
+  cyclone, sizes in cm, Cv the feed solids in % by volume, free discharge of both products; H = ΔP/(ρpulp·g).
+  kP is a calibration factor (default 1.0).
+- **Validity messages:** a cyclone underflow above 64 % solids by volume (physics: random close packing of equal
+  spheres) is shown in red, above 55 % as a warning (engineering judgement - adjustable), a circulating load above
+  400 % as a warning (engineering judgement - adjustable), and a fixed head that differs by more than 25 % from the
+  head Plitt's pressure equation needs as a note (published equation, Plitt 1976). Change them under **Validity
+  limits**.
 - **Calibrated cyclones:** after **Use calibrated cyclone** on the Mass balance page, the Cyclones of
   the grinding circuit offer **Calibrated from survey**: kS, kD and kL found from a cyclone survey.
 - **Circulating load** = recycle solids (cyclone underflow, screen oversize, classifier coarse, or
@@ -155,7 +174,19 @@ def example_values(template_key: str) -> dict[str, Any]:
     defaults = TEMPLATES[template_key].defaults
     values = {widget_key(template_key, unit, param): widget_value(f, defaults[unit][param])
               for unit, fields in FIELDS[template_key].items() for param, f in fields.items()}
+    if template_key == HEAD_UNIT[0]:
+        values[widget_key(*HEAD_UNIT, "head_mode")] = defaults[HEAD_UNIT[1]]["head_mode"]
     return {**values, **solver_values(key), key("ran"): {}}
+
+
+def head_choice(template_key: str, unit: str) -> str | None:
+    """The feed head switch of the grinding cyclones ("fixed" or "flow"); None for other units."""
+    if (template_key, unit) != HEAD_UNIT:
+        return None
+    return st.segmented_control("Feed head", list(HEAD_MODES), format_func=HEAD_LABELS.get, required=True,
+                                key=widget_key(template_key, unit, "head_mode"),
+                                help="Fixed: King's head H whatever the flow. From flow: the head Plitt's (1976) "
+                                     "pressure equation needs for the cyclones' own feed.")
 
 
 def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
@@ -168,8 +199,17 @@ def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
         with box:
             calibrated = (factor_choice(widget_key(template_key, unit, "factor_source"))
                           if (template_key, unit) == CALIBRATED_UNIT else None) or {}
-            settings[unit] = {param: calibrated[param] if param in calibrated else
-                              unit_input(f, widget_key(template_key, unit, param)) for param, f in fields.items()}
+            mode = head_choice(template_key, unit)
+            values = {}
+            for param, f in fields.items():
+                widget = widget_key(template_key, unit, param)
+                if param in calibrated:
+                    values[param] = calibrated[param]
+                elif mode is not None and param == HIDDEN_BY_HEAD[mode]:  # kept, but not used in this mode
+                    values[param] = widget_value(f, st.session_state[widget])
+                else:
+                    values[param] = unit_input(f, widget)
+            settings[unit] = values if mode is None else {**values, "head_mode": mode}
     return settings
 
 
@@ -293,10 +333,16 @@ def what_if_charts(t: Template, values: dict[str, float], table: pd.DataFrame) -
     return charts
 
 
+def unit_rows(t: Template, result: FlowsheetResult) -> list[tuple[str, str, str, str]]:
+    """The unit results of the template, with the cyclones' head and pressure when they come from the flow."""
+    extra = [row for row in HEAD_RESULTS if t.key == HEAD_UNIT[0] and row[1] in result.unit_results.get(row[0], {})]
+    return UNIT_RESULTS[t.key] + extra
+
+
 def unit_table(t: Template, result: FlowsheetResult) -> pd.DataFrame:
     """The main results of each unit."""
     return pd.DataFrame([{"Unit": unit, "Quantity": label, "Value": float(result.unit_results[unit][name]),
-                          "Unit of value": u} for unit, name, label, u in UNIT_RESULTS[t.key]],
+                          "Unit of value": u} for unit, name, label, u in unit_rows(t, result)],
                         columns=["Unit", "Quantity", "Value", "Unit of value"])
 
 
@@ -317,12 +363,14 @@ def result_rows(t: Template, result: FlowsheetResult, values: dict[str, float]) 
              ("Passes", values["passes"], ""), ("Balance error", values["balance_error"], ""),
              ("Tear streams", ", ".join(result.tears), ""), ("Calculation order", ", ".join(result.order), "")]
     return rows + [(label, float(result.unit_results[unit][name]), u)
-                   for unit, name, label, u in UNIT_RESULTS[t.key]]
+                   for unit, name, label, u in unit_rows(t, result)]
 
 
 def input_rows(inp: Inputs, params: dict[str, Any]) -> list[tuple]:
     """The settings of the run, for the report and Excel."""
     rows = [("Template", inp.template.title, "")]
+    if inp.template.key == HEAD_UNIT[0]:
+        rows.append(("Cyclones: Feed head", HEAD_LABELS[params["settings"][HEAD_UNIT[1]]["head_mode"]], ""))
     for unit, fields in FIELDS[inp.template.key].items():
         for param, f in fields.items():
             name, _, unit_text = f.label.rpartition(" (")

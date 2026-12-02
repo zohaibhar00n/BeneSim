@@ -110,3 +110,44 @@ def test_unknown_template_and_unit_raise() -> None:
         template("flotation")
     with pytest.raises(ValueError, match="has no unit 'mill'"):
         grinding_circuit({"mill": {"net_power_kw": 500.0}})
+
+
+# ---- Prompt 26: the grinding cyclones' head from the flow ------------------------------------
+
+from models.builder import solve_spec  # noqa: E402
+from models.templates import GRINDING_TEMPLATE_DEFAULTS, cyclone_unit, grinding_spec  # noqa: E402
+
+FLOW = {"cyclones": {"head_mode": "flow", "kP": 1.0}}
+
+
+def test_grinding_head_from_flow() -> None:
+    result = solve_template("grinding", FLOW, max_passes=2000)
+    s = result.streams
+    uf = s["cyclone underflow"]
+    values = summary("grinding", result)
+    assert values["circulating_load_pct"] == pytest.approx(225.9, rel=1e-3)
+    assert uf.percent_solids == pytest.approx(89.65, rel=1e-3)
+    assert 100.0 * uf.solids_volume_m3_h / uf.volume_flow_m3_h == pytest.approx(71.22, rel=1e-3)
+    assert values["product_p80_um"] == pytest.approx(392.2, rel=1e-3)
+    assert result.water_added_tph == pytest.approx(179.8, rel=1e-3)
+    assert result.unit_results["cyclones"]["head_m"] == pytest.approx(6.581, rel=1e-3)
+
+
+def test_fixed_head_is_unchanged() -> None:
+    plain = solve_template("grinding")
+    fixed = solve_template("grinding", {"cyclones": {"head_mode": "fixed", "kP": 0.5}})
+    for name, stream in plain.streams.items():
+        assert fixed.streams[name].solids == pytest.approx(stream.solids, rel=0, abs=0)
+        assert fixed.streams[name].water_tph == stream.water_tph
+    assert fixed.passes == plain.passes == 103
+    assert GRINDING_TEMPLATE_DEFAULTS["cyclones"]["head_mode"] == "fixed"
+
+
+def test_head_mode_in_the_builder_spec_and_bad_mode() -> None:
+    spec = grinding_spec(FLOW)
+    cyclones = next(u for u in spec["units"] if u["name"] == "cyclones")
+    assert cyclones["type"] == "cyclone_plitt_flow" and "head_m" not in cyclones["params"]
+    assert solve_spec(spec).unit_results["cyclones"]["head_m"] == pytest.approx(6.581, rel=1e-3)
+    assert cyclone_unit({"head_m": 3.81})[0] == "cyclone_plitt"
+    with pytest.raises(ValueError, match="head mode"):
+        cyclone_unit({"head_mode": "pressure"})

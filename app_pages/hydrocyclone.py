@@ -8,8 +8,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from models.cyclone import (CURVES, WATER_KG_M3, actual_partition, cyclone_plitt, cyclone_simple,
-                            head_from_pressure)
+from models.cyclone import (CURVES, WATER_KG_M3, actual_partition, calibrate_kP, cyclone_plitt, cyclone_plitt_flow,
+                            cyclone_simple, head_from_pressure, plitt_head_m)
 from models.stream import Stream
 from models.validity import Finding, Limits, check_unit
 from ui.calibration import factor_choice
@@ -34,6 +34,7 @@ BOOK_FEED = "King Fig. 10.8"
 CHECK_IDS = ["EX-4.5", "EX-10.2"]
 MODES = {"plitt": "Plitt model", "simple": "Simple (given curve)"}
 HEAD_MODES = {"head": "Head (m)", "pressure": "Pressure (kPa)"}
+HEAD_SOURCES = {"fixed": "Fixed", "flow": "From flow (Plitt 1976)"}
 WHAT_IF_SPIGOTS = np.linspace(0.1, 0.98, 45)  # multiples of the vortex-finder diameter Do
 ANIMATION_FRAMES = 8  # animated chart: spigot diameters
 TYPE_ROLES = ("product1", "product3", "feed", "product2")
@@ -72,6 +73,10 @@ FIELDS: dict[str, Field] = {
     "kS": Field("Calibration factor kS (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the volume split S."),
     "kD": Field("Calibration factor kD (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the cut size d50c."),
     "kL": Field("Calibration factor kL (-)", 0.01, 10.0, 0.01, "%.3f", "Multiplies the sharpness λ."),
+    "kP": Field("Pressure calibration factor kP (-)", 0.01, 10.0, 0.01, "%.4f",
+                "Multiplies Plitt's (1976) pressure drop; 1.0 is Plitt's equation."),
+    "measured_head": Field("Measured feed head (m)", 0.1, 100.0, 0.1, "%.2f",
+                           "The feed head measured on the plant, in m of slurry."),
     "d50c": Field("Cut size d50c (um)", 1.0, 10000.0, 1.0, "%.2f",
                   "Corrected cut size: the size with an equal chance of going to underflow and overflow "
                   "after the bypass is removed."),
@@ -86,7 +91,8 @@ FIELDS: dict[str, Field] = {
 # model gives for it (d50c, SI and Rf to four figures), so both modes give the same products.
 EXAMPLE = {"mode": "plitt", "Dc": 0.38, "Di": 0.100, "Do": 0.152, "Du": 0.076, "h": 1.281,
            "n_cyclones": 3, "head_mode": "head", "head": 3.81, "pressure": 70.0, "kS": 2.0, "kD": 1.0,
-           "kL": 0.362, "curve": "rosin_rammler", "d50c": 243.7, "si": 0.1274, "bypass": 25.32}
+           "kL": 0.362, "curve": "rosin_rammler", "d50c": 243.7, "si": 0.1274, "bypass": 25.32,
+           "head_source": "fixed", "kP": 1.0, "measured_head": 3.81}
 DIMENSIONS = ("Dc", "Di", "Do", "Du", "h")
 FACTORS = ("kS", "kD", "kL")
 
@@ -102,6 +108,9 @@ TEX = {
     "rf": r"R_f = \frac{R_v - \phi \sum_{i,j} e_{ij}\,p_{ij}\,\rho_{mean}/\rho_j}"
           r"{1 - \phi \sum_{i,j} e_{ij}\,p_{ij}\,\rho_{mean}/\rho_j}",
     "c_plitt": r"c_{ij} = R_f + (1 - R_f)\,e_{ij}",
+    "pressure": r"\Delta P = k_P\,\frac{1.88\,Q^{1.78}\,e^{0.0055\,C_v}}"
+                r"{D_c^{0.37}\,D_i^{0.94}\,h^{0.28}\,(D_u^2 + D_o^2)^{0.87}},"
+                r" \qquad H = \frac{\Delta P}{\rho_{pulp}\,g}",
     "c_simple": r"c = \alpha + (1 - \alpha)\,e(x), \qquad x = \frac{d_p}{d_{50c}}, \qquad"
                 r" \text{water to underflow} = \alpha",
     "rosin_rammler": r"e = 1 - \exp\left(-0.693\,x^{\lambda}\right), \qquad \lambda = \frac{-1.572}{\ln SI}",
@@ -127,6 +136,17 @@ NOTES = """
   the products; nothing is iterated. Q is the feed to one cyclone; φ is the volume fraction
   of solids in the feed; kS, kD and kL are calibration factors (default 1.0). Eq. 4.170 of
   the book is not used: it disagrees with Eq. 4.155 and 4.169.
+- **Feed head from the flow (Plitt 1976):** King's model takes the head H as an input (3.81 m in Example
+  10.2). With **Feed head: From flow**, H comes from Plitt's pressure equation (L.R. Plitt, "A mathematical
+  model of the hydrocyclone classifier", CIM Bulletin 69(776), 1976, as given on the SysCAD help page
+  "Cyclone"): ΔP = kP·1.88·Q^1.78·exp(0.0055·Cv)/(Dc^0.37·Di^0.94·h^0.28·(Du² + Do²)^0.87), with ΔP in kPa, Q
+  in L/min per cyclone, Dc, Di, Do, Du and h in cm and Cv the feed solids in % by volume, for free discharge
+  of both products; H = ΔP/(ρpulp·g) in m of slurry. kP is a calibration factor (default 1.0); **Calibrate kP
+  from a measured head** gives kP = measured head / head with kP = 1.
+- **Validity messages:** an underflow above 64 % solids by volume is shown in red (physics: random close
+  packing of equal spheres is about 0.64 by volume), above 55 % as a warning (engineering judgement -
+  adjustable), and a fixed head that differs by more than 25 % from the head Plitt's pressure equation needs
+  for this feed as a note (published equation, Plitt 1976).
 - **Several particle types (Eq. 4.175-4.176):** φ uses the total solids volume; each type
   gets its own d50c from its density, and the sum in Rf weights each type by ρmean/ρj.
 - **Simple mode:** the given curve applies to every particle type alike, and the water
@@ -159,10 +179,20 @@ class Inputs(NamedTuple):
     d50c_um: float
     si: float
     bypass: float
+    head_source: str = "fixed"
+    kP: float = 1.0
     limits: Limits = Limits()
 
+    @property
+    def from_flow(self) -> bool:
+        """True when the Plitt model takes its feed head from the flow (Plitt 1976 pressure equation)."""
+        return self.plitt and self.head_source == "flow"
+
     def head(self) -> float:
-        """Feed head in m of slurry: as given, or from the pressure and the feed's pulp density."""
+        """Feed head in m of slurry: as given, from the pressure and the feed's pulp density, or from
+        the flow with Plitt's pressure equation."""
+        if self.from_flow:
+            return plitt_head_m(self.feed, *self.dims.values(), self.n_cyclones, self.kP)
         if self.head_mode == "head":
             return self.head_m
         return head_from_pressure(self.pressure_kpa, self.feed.pulp_density_t_m3)
@@ -172,6 +202,9 @@ class Inputs(NamedTuple):
         if not self.plitt:
             return cyclone_simple(self.feed, self.d50c_um, self.si, self.bypass, self.curve)
         dims = {**self.dims, "Du": du_m or self.dims["Du"]}
+        if self.from_flow:
+            return cyclone_plitt_flow(self.feed, dims["Dc"], dims["Di"], dims["Do"], dims["Du"], dims["h"],
+                                      self.n_cyclones, **self.factors, kP=self.kP)
         return cyclone_plitt(self.feed, dims["Dc"], dims["Di"], dims["Do"], dims["Du"], dims["h"],
                              self.head(), self.n_cyclones, **self.factors)
 
@@ -189,7 +222,31 @@ def number(name: str) -> None:
                     help=f.help)
 
 
-def plitt_settings() -> dict[str, float] | None:
+def set_kP(value: float) -> None:
+    """Button callback: use the kP calibrated from a measured head."""
+    st.session_state[key("kP")] = min(max(value, FIELDS["kP"].low), FIELDS["kP"].high)
+    st.toast(f"kP set to {fmt(value)}", icon=":material/tune:")
+
+
+def kp_helper(feed: Stream | None) -> None:
+    """"Calibrate kP from a measured head": kP = measured head / head with kP = 1, and a button to use it."""
+    with st.expander("Calibrate kP from a measured head", icon=":material/tune:"):
+        number("measured_head")
+        if feed is None:
+            return
+        dims = [float(st.session_state[key(name)]) for name in DIMENSIONS]
+        try:
+            value = calibrate_kP(float(st.session_state[key("measured_head")]), feed, *dims,
+                                 int(st.session_state[key("n_cyclones")]))
+        except ValueError as exc:
+            show_error(exc)
+            return
+        st.caption(f"kP for this measured head and feed: {fmt(value)}")
+        st.button("Use this kP", key=key("use_kP"), icon=":material/check:", on_click=set_kP, args=(value,),
+                  help="Put this kP into the input above.")
+
+
+def plitt_settings(feed: Stream | None = None) -> dict[str, float] | None:
     """Equipment, operating conditions and calibration factors of the Plitt model; returns the
     factors calibrated from a survey when they are chosen, else None."""
     with section("Equipment", ":material/cyclone:"):
@@ -198,10 +255,18 @@ def plitt_settings() -> dict[str, float] | None:
         st.number_input("Number of cyclones (-)", 1, 200, step=1, key=key("n_cyclones"),
                         help="Cyclones in the battery; the feed divides equally between them.")
     with section("Operating conditions", ":material/settings:"):
-        head_mode = st.segmented_control("Feed head given as", list(HEAD_MODES), format_func=HEAD_MODES.get,
-                                         required=True, key=key("head_mode"),
-                                         help="The head in m of slurry, or the feed pressure in kPa.")
-        number(head_mode)
+        source = st.segmented_control("Feed head", list(HEAD_SOURCES), format_func=HEAD_SOURCES.get, required=True,
+                                      key=key("head_source"),
+                                      help="Fixed: the head or pressure you give (King). From flow: the head Plitt's "
+                                           "(1976) pressure equation needs for this feed.")
+        if source == "flow":
+            number("kP")
+            kp_helper(feed)
+        else:
+            head_mode = st.segmented_control("Feed head given as", list(HEAD_MODES), format_func=HEAD_MODES.get,
+                                             required=True, key=key("head_mode"),
+                                             help="The head in m of slurry, or the feed pressure in kPa.")
+            number(head_mode)
     with section("Model", ":material/tune:"):
         calibrated = factor_choice(key("factor_source"))
         if calibrated is None:
@@ -224,7 +289,8 @@ def read_inputs(feed: Stream | None) -> Inputs:
     s = {name: st.session_state[key(name)] for name in EXAMPLE}
     return Inputs(feed, s["mode"] == "plitt", {n: float(s[n]) for n in DIMENSIONS}, int(s["n_cyclones"]),
                   s["head_mode"], float(s["head"]), float(s["pressure"]), {n: float(s[n]) for n in FACTORS},
-                  s["curve"], float(s["d50c"]), float(s["si"]), float(s["bypass"]) / 100.0)
+                  s["curve"], float(s["d50c"]), float(s["si"]), float(s["bypass"]) / 100.0, s["head_source"],
+                  float(s["kP"]))
 
 
 def settings() -> Inputs:
@@ -242,7 +308,7 @@ def settings() -> Inputs:
     feed = feed_editor(FEED, book_feeds()[BOOK_FEED], prefer_stored=True)
     calibrated = None
     if mode == "plitt":
-        calibrated = plitt_settings()
+        calibrated = plitt_settings(feed)
     else:
         simple_settings()
     inp = read_inputs(feed)._replace(limits=limits_settings(PAGE, UNIT_FIELDS))
@@ -386,6 +452,8 @@ def result_rows(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) -> l
     rows = [(f"Cut size d50c{suffix(feed, j)}", cut, "um") for j, cut in enumerate(r["d50c_types"])]
     rows += [("Sharpness lambda", r["lam"], ""), ("Sharpness index SI", r["SI"], ""),
              ("Water to underflow", 100.0 * r["water_to_underflow"], "%")]
+    if "pressure_kpa" in r:
+        rows.append(("Feed pressure (Plitt 1976)", r["pressure_kpa"], "kPa"))
     if inp.plitt:
         rows += [("Feed head H", inp.head(), "m"), ("Solids volume fraction phi", r["phi"], ""),
                  ("Feed to one cyclone Q", 3600.0 * r["Q"], "m3/h"), ("Volume split S", r["S"], ""),
@@ -408,9 +476,12 @@ def input_rows(inp: Inputs) -> list[tuple]:
                        ("Sharpness index SI", inp.si, ""), ("Bypass to underflow", 100.0 * inp.bypass, "%")]
     rows += [(FIELDS[name].label.rsplit(" (", 1)[0], value, "m") for name, value in inp.dims.items()]
     rows.append(("Number of cyclones", inp.n_cyclones, ""))
-    if inp.head_mode == "pressure":
+    if inp.from_flow:
+        rows += [("Feed head", HEAD_SOURCES["flow"], ""), ("Pressure calibration factor kP", inp.kP, "")]
+    elif inp.head_mode == "pressure":
         rows.append(("Feed pressure", inp.pressure_kpa, "kPa"))
-    rows.append(("Feed head H", inp.head(), "m"))
+    if not inp.from_flow:
+        rows.append(("Feed head H", inp.head(), "m"))
     return rows + [(f"Calibration factor {name}", value, "") for name, value in inp.factors.items()]
 
 
@@ -419,7 +490,12 @@ def plitt_equations(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any]) 
     feed = streams["Feed"]
     density = {f"ρs{suffix(feed, j)}": (1000.0 * t.density_t_m3, "kg/m3") for j, t in enumerate(feed.types)}
     cuts = {f"d50c{suffix(feed, j)}": (cut, "um") for j, cut in enumerate(r["d50c_types"])}
-    return [
+    pressure = [{"label": "Feed head from the flow (Plitt 1976 pressure equation, SysCAD help page 'Cyclone')",
+                 "latex": TEX["pressure"],
+                 "values": {"Q": (3600.0 * r["Q"], "m3/h"), "Cv": (100.0 * r["phi"], "%"), "kP": inp.kP,
+                            "ΔP": (r["pressure_kpa"], "kPa"), "ρpulp": (feed.pulp_density_t_m3, "t/m3"),
+                            "H": (r["head_m"], "m")}}] if "pressure_kpa" in r else []
+    return [*pressure,
         {"label": "Feed to one cyclone", "latex": TEX["feed"],
          "values": {"φ": r["phi"], "Q": (r["Q"], "m3/s"), "Number of cyclones": inp.n_cyclones}},
         {"label": "Volume split (King Eq. 4.161-4.162)", "latex": TEX["s"],
@@ -453,6 +529,24 @@ def simple_equations(inp: Inputs, streams: dict[str, Stream], r: dict[str, Any])
 SPARK_NOTE = " The small line: the what-if against spigot diameter (Charts tab)."
 
 
+def flow_cards(streams: dict[str, Stream], r: dict[str, Any], several: str) -> None:
+    """The five result cards with the feed head from the flow: cut size, water split, underflow solids,
+    and the head and pressure of Plitt's (1976) pressure equation."""
+    kpi_row([
+        Kpi(f"Cut size d50c{suffix(streams['Feed'], 0)}", r["d50c"], "um",
+            "Corrected cut size: equal chances of underflow and overflow once the bypass is removed." + several),
+        Kpi("Water to underflow", fmt_pct(r["water_to_underflow"]),
+            help="Share of the feed water that goes to the underflow (Rf, equal to the bypass α)."),
+        Kpi("Underflow solids", fmt_pct(streams["Underflow"].percent_solids / 100.0),
+            help="Solids by mass in the underflow."),
+        Kpi("Feed head H", r["head_m"], "m", "Head Plitt's (1976) pressure equation needs for this feed, "
+                                             "in m of slurry: H = ΔP/(ρpulp·g)."),
+        Kpi("Feed pressure", r["pressure_kpa"], "kPa", "Pressure drop of one cyclone, Plitt's (1976) pressure "
+                                                      "equation with kP."),
+    ])
+    example_badge(key("example"), ["EX-10.2"])
+
+
 def spark(spigots: pd.DataFrame | None, column: str) -> list[float] | None:
     """A what-if column as the sparkline of a result card (the spigots with an answer), or None."""
     return None if spigots is None else [float(v) for v in spigots[column].dropna()]
@@ -464,6 +558,9 @@ def cards(streams: dict[str, Stream], r: dict[str, Any], spigots: pd.DataFrame |
     feed = streams["Feed"]
     several = " The other particle types are in the Table tab." if len(feed.types) > 1 else ""
     note = SPARK_NOTE if spigots is not None else ""
+    if "pressure_kpa" in r:
+        flow_cards(streams, r, several)
+        return
     kpi_row([
         Kpi(f"Cut size d50c{suffix(feed, 0)}", r["d50c"], "um",
             "Corrected cut size: equal chances of underflow and overflow once the bypass is removed."
@@ -483,7 +580,8 @@ def cards(streams: dict[str, Stream], r: dict[str, Any], spigots: pd.DataFrame |
 def findings(inp: Inputs, underflow: Stream) -> list[Finding]:
     """The validity findings of this cyclone: its underflow and, with the Plitt model at a given
     head, the head that Plitt's pressure equation needs for this feed."""
-    params = {**inp.dims, "n_cyclones": inp.n_cyclones, "head_m": inp.head()} if inp.plitt else None
+    fixed = inp.plitt and not inp.from_flow
+    params = {**inp.dims, "n_cyclones": inp.n_cyclones, "head_m": inp.head()} if fixed else None
     return check_unit(inp.feed, underflow, params, inp.limits, "Cyclones", "Underflow")
 
 

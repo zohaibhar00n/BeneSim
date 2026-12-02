@@ -23,8 +23,10 @@ class LimitField(NamedTuple):
 
 
 FIELDS: dict[str, LimitField] = {
-    "uf_warn": LimitField("Underflow warning (% solids by volume)", 100.0 * UF_WARN, 1.0, 99.0, 1.0, UF_WARN_BASIS),
-    "uf_limit": LimitField("Underflow limit (% solids by volume)", 100.0 * UF_LIMIT, 2.0, 100.0, 1.0, UF_LIMIT_BASIS),
+    "uf_warn": LimitField("Underflow warning (% solids by volume)", round(100.0 * UF_WARN, 6), 1.0, 99.0, 1.0,
+                          UF_WARN_BASIS),
+    "uf_limit": LimitField("Underflow limit (% solids by volume)", round(100.0 * UF_LIMIT, 6), 2.0, 100.0, 1.0,
+                           UF_LIMIT_BASIS),
     "cl_warn": LimitField("Circulating load warning (%)", CL_WARN, 10.0, 5000.0, 25.0, CL_BASIS),
 }
 UNIT_FIELDS = ("uf_warn", "uf_limit")  # a single cyclone has no circulating load

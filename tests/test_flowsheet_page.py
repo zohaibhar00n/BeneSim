@@ -261,3 +261,20 @@ def test_builder_canvas_view(at: AppTest) -> None:
     assert any("Drag a unit" in c.value for c in tab(at, "Builder").caption)
     at.button_group(key="flowsheet_builder_view").set_value("Results").run()
     assert not at.exception
+
+
+def test_grinding_head_from_flow_switch(at: AppTest) -> None:
+    """P26: the Feed head switch of the grinding cyclones; from the flow the circulating load is 225.9 %."""
+    template(at, "grinding").segmented_control(key="flowsheet_grinding_cyclones_head_mode").set_value("flow").run()
+    assert not at.exception
+    assert at.number_input(key="flowsheet_grinding_cyclones_kP").value == 1.0
+    assert not [n for n in at.number_input if n.key == "flowsheet_grinding_cyclones_head_m"]
+    at.button(key="flowsheet_run").click().run()
+    assert cards(at, 2)[1] == "225.9 %"
+    assert not any("needs about" in i.value for i in at.info)  # no head note when the head comes from the flow
+    item = report_item(at)
+    assert ("Cyclones: Feed head", "From flow (Plitt 1976)") in [(r["name"], r["value"]) for r in item["inputs"]]
+    assert any(r["name"] == "Cyclone feed head H (Plitt 1976)" for r in item["results"])
+    at.segmented_control(key="flowsheet_grinding_cyclones_head_mode").set_value("fixed").run()
+    at.button(key="flowsheet_run").click().run()
+    assert cards(at, 2)[1] == "238.5 %"

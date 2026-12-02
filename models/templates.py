@@ -17,7 +17,7 @@ import pandas as pd
 
 from models.builder import PRODUCT, Spec, build, empty_spec, layout, plain, stream_to_dict
 from models.crusher import CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CONE_REFERENCE_SETTINGS, crusher_cone
-from models.cyclone import cyclone_plitt
+from models.cyclone import cyclone_plitt, cyclone_plitt_flow
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um, sump
 from models.mill import FIG_10_12, ball_mill
 from models.screen import screen_karra
@@ -45,6 +45,12 @@ GRINDING_DEFAULTS: Settings = {
     "cyclones": dict(EXAMPLE_10_2_CYCLONES),
     "ball mill": {**FIG_10_12, "mixers": 1},
 }
+# Prompt 26: the cyclones' feed head is "fixed" (King: head_m) or comes from the "flow" (Plitt's
+# 1976 pressure equation with the calibration factor kP; head_m is then not used).
+HEAD_MODES: tuple[str, ...] = ("fixed", "flow")
+GRINDING_HEAD_DEFAULTS: dict[str, Any] = {"head_mode": "fixed", "kP": 1.0}
+GRINDING_TEMPLATE_DEFAULTS: Settings = {**GRINDING_DEFAULTS,
+                                        "cyclones": {**GRINDING_DEFAULTS["cyclones"], **GRINDING_HEAD_DEFAULTS}}
 CRUSHING_DEFAULTS: Settings = {
     "feed": {"solids_tph": 150.0, "percent_solids": 100.0, "density_t_m3": 2.65},
     "screen": {"aperture_mm": 16.0, "wire_mm": 4.0, "angle_deg": 15.0, "length_m": 6.0,
@@ -87,6 +93,20 @@ def merged(defaults: Settings, settings: Mapping[str, Mapping[str, Any]] | None)
     return result
 
 
+def cyclone_unit(params: Mapping[str, Any]) -> tuple[str, Callable[..., Any], dict[str, Any]]:
+    """The grinding cyclones as (unit-library type, function, parameters) from their settings:
+    head_mode "fixed" (default) gives cyclone_plitt with head_m; "flow" gives cyclone_plitt_flow
+    with kP (head_m unused)."""
+    c = {**GRINDING_HEAD_DEFAULTS, **params}
+    mode, kP = c.pop("head_mode"), c.pop("kP")
+    if mode not in HEAD_MODES:
+        raise ValueError(f"The cyclones' head mode must be one of {', '.join(HEAD_MODES)}; got '{mode}'.")
+    if mode == "fixed":
+        return "cyclone_plitt", cyclone_plitt, c
+    c.pop("head_m", None)
+    return "cyclone_plitt_flow", cyclone_plitt_flow, {**c, "kP": kP}
+
+
 def grinding_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[Flowsheet, Positions]:
     """The Geco grinding circuit of King Examples 10.2-10.4: fresh feed and mill discharge
     -> sump (water to the target % solids) -> Plitt cyclones; underflow -> ball mill ->
@@ -94,15 +114,17 @@ def grinding_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) ->
 
     settings: unit -> parameters over GRINDING_DEFAULTS: "feed" (solids_tph in t/h,
     percent_solids, density_t_m3), "sump" (target_percent_solids), "cyclones"
-    (cyclone_plitt), "ball mill" (ball_mill). The fresh feed's size distribution
-    (GRINDING_FEED_PASSING) is an assumption, not from the book.
+    (cyclone_plitt, plus head_mode "fixed" or "flow" and kP, see cyclone_unit), "ball mill"
+    (ball_mill). The fresh feed's size distribution (GRINDING_FEED_PASSING) is an assumption,
+    not from the book.
     """
     s = merged(GRINDING_DEFAULTS, settings)
     fresh = Stream.from_passing(SizeGrid(GRINDING_MESHES_UM), GRINDING_FEED_PASSING, s["feed"]["solids_tph"],
                                 s["feed"]["percent_solids"], s["feed"]["density_t_m3"])
+    _, cyclones, cyclone_params = cyclone_unit(s["cyclones"])
     plant = Flowsheet()
     plant.add_unit("sump", sump, s["sump"])
-    plant.add_unit("cyclones", cyclone_plitt, s["cyclones"], ("underflow", "overflow"))
+    plant.add_unit("cyclones", cyclones, cyclone_params, ("underflow", "overflow"))
     plant.add_unit("ball mill", ball_mill, s["ball mill"], ("discharge",))
     plant.add_feed("fresh feed", fresh, "sump")
     plant.connect("cyclones", "underflow", "ball mill", "cyclone underflow")
@@ -162,8 +184,9 @@ def grinding_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Sp
     s = merged(GRINDING_DEFAULTS, settings)
     fresh = Stream.from_passing(SizeGrid(GRINDING_MESHES_UM), GRINDING_FEED_PASSING, s["feed"]["solids_tph"],
                                 s["feed"]["percent_solids"], s["feed"]["density_t_m3"])
+    cyclone_type, _, cyclone_params = cyclone_unit(s["cyclones"])
     return _spec("Grinding circuit (Geco)", fresh, "sump",
-                 [_unit("sump", "sump", s["sump"]), _unit("cyclones", "cyclone_plitt", s["cyclones"]),
+                 [_unit("sump", "sump", s["sump"]), _unit("cyclones", cyclone_type, cyclone_params),
                   _unit("ball mill", "ball_mill", s["ball mill"])],
                  [_link("cyclones", "underflow", "ball mill", "cyclone underflow"),
                   _link("ball mill", "discharge", "sump", "mill discharge"),
@@ -278,7 +301,7 @@ class Template:
 
 TEMPLATES: dict[str, Template] = {
     "grinding": Template(
-        "grinding", "Grinding circuit (Geco)", grinding_circuit, GRINDING_DEFAULTS, "fresh feed",
+        "grinding", "Grinding circuit (Geco)", grinding_circuit, GRINDING_TEMPLATE_DEFAULTS, "fresh feed",
         "cyclone underflow", "cyclone overflow", "King Sec. 10.3, Examples 10.2-10.4", "um",
         "The fresh feed (163.2 t/h at 80 % solids and its size distribution) is an assumption "
         "for this project, not from the book.", grinding_spec),

@@ -202,3 +202,63 @@ def test_bad_inputs_raise() -> None:
 def test_too_small_spigot_for_the_solids_raises() -> None:
     with pytest.raises(ValueError, match="water split Rf"):
         cyclone_plitt(example_feed(), 0.38, 0.100, 0.152, 0.02, 1.281, 3.81, 3)
+
+
+# ---- Prompt 26: Plitt (1976) pressure equation and the head from the flow --------------------
+
+from models.cyclone import calibrate_kP, cyclone_plitt_flow, plitt_head_m, plitt_pressure_kpa  # noqa: E402
+
+DIMS_10_2 = (0.38, 0.100, 0.152, 0.076, 1.281)  # Dc, Di, Do, Du, h (m) of King Example 10.2
+
+
+def test_plitt_water_split_constant_in_si_units() -> None:
+    # Plitt's 1.9 (cm, L/min, m) becomes King's 3.79 in SI units (Prompt 26).
+    assert 1.9 * (1e4) ** 0.36 * 100**0.54 / 100**1.11 == pytest.approx(3.791, abs=5e-4)
+
+
+def si_pressure_kpa(q_m3_s: float, phi: float, Dc: float, Di: float, Do: float, Du: float, h: float,
+                    constant: float) -> float:
+    """The pressure equation written in SI units: Q in m3/s, sizes in m, exp(0.55 phi)."""
+    return constant * q_m3_s**1.78 * np.exp(0.55 * phi) / (Dc**0.37 * Di**0.94 * h**0.28 * (Du**2 + Do**2) ** 0.87)
+
+
+def test_pressure_equation_si_form() -> None:
+    constant = 1.88 * 60000**1.78 / (100**0.37 * 100**0.94 * 100**0.28 * (1e4) ** 0.87)
+    assert constant == pytest.approx(131.60, abs=5e-3)
+    for q_m3_h, phi, dims in ((108.74, 0.3661, DIMS_10_2), (37.0, 0.12, (0.25, 0.07, 0.09, 0.05, 0.8)),
+                              (520.0, 0.45, (0.66, 0.2, 0.25, 0.15, 2.0))):
+        original = plitt_pressure_kpa(q_m3_h, phi, *dims)
+        assert si_pressure_kpa(q_m3_h / 3600.0, phi, *dims, constant) == pytest.approx(original, rel=1e-9)
+
+
+def test_example_10_2_pressure_and_head() -> None:
+    feed = example_feed()
+    q = feed.volume_flow_m3_h / 3
+    phi = feed.solids_volume_m3_h / feed.volume_flow_m3_h
+    assert q == pytest.approx(108.74, rel=1e-3) and phi == pytest.approx(0.3661, rel=1e-3)
+    assert plitt_pressure_kpa(q, phi, *DIMS_10_2) == pytest.approx(80.52, rel=1e-3)
+    assert feed.pulp_density_t_m3 == pytest.approx(1.9152, rel=1e-3)
+    assert plitt_head_m(feed, *DIMS_10_2, 3) == pytest.approx(4.286, rel=1e-3)
+    assert calibrate_kP(3.81, feed, *DIMS_10_2, 3) == pytest.approx(0.8890, rel=1e-3)
+    assert plitt_head_m(feed, *DIMS_10_2, 3, kP=0.8890) == pytest.approx(3.81, rel=1e-3)
+
+
+def test_cyclone_plitt_flow_runs_plitt_with_its_own_head() -> None:
+    feed = example_feed()
+    under, over, r = cyclone_plitt_flow(feed, *DIMS_10_2, 3, 2.0, 1.0, 0.362)
+    assert r["head_m"] == pytest.approx(4.286, rel=1e-3) and r["pressure_kpa"] == pytest.approx(80.52, rel=1e-3)
+    assert r["kP"] == 1.0
+    fixed_under, _, fixed = cyclone_plitt(feed, *DIMS_10_2, r["head_m"], 3, 2.0, 1.0, 0.362)
+    assert under.solids_tph == pytest.approx(fixed_under.solids_tph, rel=1e-12)
+    assert r["d50c"] == pytest.approx(fixed["d50c"], rel=1e-12)
+    _, _, calibrated = cyclone_plitt_flow(feed, *DIMS_10_2, 3, 2.0, 1.0, 0.362, kP=0.8890)
+    assert calibrated["head_m"] == pytest.approx(3.81, rel=1e-3)
+
+
+def test_pressure_equation_bad_input() -> None:
+    with pytest.raises(ValueError, match="kP"):
+        plitt_pressure_kpa(100.0, 0.3, *DIMS_10_2, kP=0.0)
+    with pytest.raises(ValueError, match="phi"):
+        plitt_pressure_kpa(100.0, 1.3, *DIMS_10_2)
+    with pytest.raises(ValueError, match="Measured feed head"):
+        calibrate_kP(-1.0, example_feed(), *DIMS_10_2, 3)

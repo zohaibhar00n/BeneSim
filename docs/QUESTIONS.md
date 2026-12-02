@@ -1070,6 +1070,19 @@ written down so you can change it.
      (reconciled +- 1.96 sd, 4 significant figures) and "sd after / sd before". The Excel download and a new
      "Download streams (CSV)" button carry the same columns; the report rows add "Reconciled <stream> +- 1 sd".
 
+296. **Head mode settings (Stage 3).** GRINDING_DEFAULTS is unchanged (King's cyclones), so the independent
+     script kit_assets/p26/p26_reference.py still runs. The template's defaults are GRINDING_TEMPLATE_DEFAULTS =
+     GRINDING_DEFAULTS with cyclones.head_mode "fixed" and cyclones.kP 1.0; models/templates.cyclone_unit turns
+     them into cyclone_plitt (fixed, head_m) or cyclone_plitt_flow (flow, kP; head_m unused). "Copy to builder"
+     gives the unit type "Hydrocyclone, Plitt, head from flow" in flow mode.
+297. **Hydrocyclone page with the head from the flow.** The five cards become d50c, water to underflow,
+     underflow solids, feed head H (m) and feed pressure (kPa) (sharpness and overflow solids stay in the Table
+     tab), so the page keeps 3 to 5 cards. The head check (info) runs only with a fixed head. "Calibrate kP from a
+     measured head" shows kP = measured head / head with kP 1 for the current feed and a "Use this kP" button.
+298. **Plitt pressure equation in SI form.** The test writes the equation with Q in m3/s, sizes in m and
+     exp(0.55 phi); its constant is 1.88 x 60000^1.78 / (100^(0.37 + 0.94 + 0.28) x (10^4)^0.87) = 131.60.
+     Please check in your copy of King Sec. 4.4 whether King prints the pressure equation (docs/P26_FOR_ME.md).
+
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).

@@ -144,3 +144,28 @@ def test_two_particle_types_from_a_stored_feed() -> None:
 def test_book_check_tab(at: AppTest) -> None:
     badges = " ".join(m.value for m in at.markdown)
     assert "EX-4.5: Pass" in badges and "EX-10.2: Differs, explained" in badges
+
+
+def test_feed_head_from_flow_and_kp_calibration(at: AppTest) -> None:
+    """P26: Feed head from flow (Plitt 1976): head and pressure cards; kP from a measured head."""
+    at.segmented_control(key="hydrocyclone_head_source").set_value("flow").run()
+    assert not at.exception
+    shown = {m.label: m.value for m in at.metric}
+    assert shown["Feed head H"] == "4.286 m" and shown["Feed pressure"] == "80.52 kPa"
+    assert not any("needs about" in i.value for i in at.info)  # no head check when the head comes from the flow
+    assert any("kP for this measured head and feed: 0.8890" in c.value for c in at.caption)
+    at.button(key="hydrocyclone_use_kP").click().run()
+    assert at.number_input(key="hydrocyclone_kP").value == pytest.approx(0.8890, rel=1e-3)
+    assert {m.label: m.value for m in at.metric}["Feed head H"] == "3.810 m"
+    item = report_item(at)
+    assert any(r["name"] == "Feed pressure (Plitt 1976)" for r in item["results"])
+    assert any("Plitt 1976 pressure equation" in eq["label"] for eq in item["equations"])
+
+
+def test_validity_limits_can_be_changed_and_reset(at: AppTest) -> None:
+    """P26: the Validity limits expander changes the underflow warning and Reset restores it."""
+    at.number_input(key="hydrocyclone_limit_uf_warn").set_value(60.0).run()
+    assert not at.warning  # 58.1 % by volume is now below the warning
+    at.button(key="hydrocyclone_limits_reset").click().run()
+    assert at.number_input(key="hydrocyclone_limit_uf_warn").value == 55.0
+    assert "roping is likely" in at.warning[0].value

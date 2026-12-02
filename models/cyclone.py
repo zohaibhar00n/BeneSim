@@ -4,6 +4,11 @@ c(dp) is the fraction of the feed of size dp that goes to the UNDERFLOW (the coa
 product); e(x) is the corrected partition curve, x = dp/d50c. Particle sizes and d50c
 are in um; the Plitt model takes SI units (m, m3/s, kg/m3, head in m of slurry).
 
+Prompt 26 adds Plitt's (1976) pressure equation, which links the flow to one cyclone with the
+pressure drop (L.R. Plitt, "A mathematical model of the hydrocyclone classifier", CIM Bulletin
+69(776), 1976, as given on the SysCAD help page "Cyclone"), so that a battery can take its feed
+head from its own feed (cyclone_plitt_flow) instead of a fixed head.
+
 The book shortens three constants of the partition functions: 0.693 is ln 2 (so that
 e = 0.5 at x = 1), 1.572 is ln(ln 4/ln(4/3)) = 1.5725 and 2.1972 is 2 ln 3 (so that
 d25/d75 equals SI). BeneSim uses the full values; the results differ from the book's
@@ -226,13 +231,30 @@ def plitt_head_m(feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: fl
     feed: the battery's feed Stream (t/h); Dc, Di, Do, Du, h in m; n_cyclones: cyclones in the
     battery (the feed divides equally); kP: calibration factor (default 1.0).
     """
+    return head_from_pressure(_feed_pressure_kpa(feed, Dc, Di, Do, Du, h, n_cyclones, kP), feed.pulp_density_t_m3)
+
+
+def _feed_pressure_kpa(feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: float, n_cyclones: int,
+                       kP: float) -> float:
+    """plitt_pressure_kpa for `feed` divided equally over `n_cyclones` (sizes in m)."""
     if int(n_cyclones) != n_cyclones or n_cyclones < 1:
         raise ValueError(f"Number of cyclones must be a whole number of 1 or more; got {n_cyclones}.")
     if not feed.solids_tph > 0:
         raise ValueError("The feed carries no solids, so there is nothing to classify.")
     phi = feed.solids_volume_m3_h / feed.volume_flow_m3_h
-    dp = plitt_pressure_kpa(feed.volume_flow_m3_h / int(n_cyclones), phi, Dc, Di, Do, Du, h, kP)
-    return head_from_pressure(dp, feed.pulp_density_t_m3)
+    return plitt_pressure_kpa(feed.volume_flow_m3_h / int(n_cyclones), phi, Dc, Di, Do, Du, h, kP)
+
+
+def calibrate_kP(measured_head_m: float, feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: float,
+                 n_cyclones: int = 1) -> float:
+    """Calibration factor kP of Plitt's (1976) pressure equation from a measured feed head:
+    kP = measured head / head with kP = 1 (plitt_head_m; the head is proportional to kP).
+
+    measured_head_m: feed head measured on the plant, in m of slurry; feed: the battery's feed
+    Stream (t/h); Dc, Di, Do, Du, h in m; n_cyclones: cyclones in the battery.
+    """
+    measured = _positive(measured_head_m, "Measured feed head (m)")
+    return measured / plitt_head_m(feed, Dc, Di, Do, Du, h, n_cyclones, 1.0)
 
 
 def _split(feed: Stream, c: np.ndarray, water: float,
@@ -374,3 +396,20 @@ def cyclone_plitt(feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: f
                "SI": si_from_lam(lam, "rosin_rammler"), "d50c": float(d50c[0]), "d50c_types": d50c,
                "E": big_e, "Rf": rf, "bypass": rf, "e": e}
     return _split(feed, actual_partition(e, rf), rf, results)
+
+
+def cyclone_plitt_flow(feed: Stream, Dc: float, Di: float, Do: float, Du: float, h: float, n_cyclones: int = 1,
+                       kS: float = 1.0, kD: float = 1.0, kL: float = 1.0,
+                       kP: float = 1.0) -> tuple[Stream, Stream, dict[str, Any]]:
+    """A battery of Plitt hydrocyclones whose feed head comes from its own feed: the pressure drop
+    of Plitt's (1976) pressure equation (plitt_pressure_kpa, with the calibration factor kP) gives
+    H = dP/(rho_pulp*g), and cyclone_plitt (King (2012) Eq. 4.161-4.176) runs unchanged with it.
+
+    feed: the feed Stream (t/h); Dc, Di, Do, Du, h in m; n_cyclones: cyclones in the battery;
+    kS, kD, kL, kP: calibration factors (default 1.0). Returns (underflow, overflow, results);
+    results are those of cyclone_plitt plus "head_m" (m of slurry), "pressure_kpa" (kPa) and "kP".
+    """
+    pressure = _feed_pressure_kpa(feed, Dc, Di, Do, Du, h, n_cyclones, kP)
+    head = head_from_pressure(pressure, feed.pulp_density_t_m3)
+    underflow, overflow, results = cyclone_plitt(feed, Dc, Di, Do, Du, h, head, n_cyclones, kS, kD, kL)
+    return underflow, overflow, {**results, "head_m": head, "pressure_kpa": pressure, "kP": float(kP)}

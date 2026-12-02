@@ -18,7 +18,7 @@ from typing import Any
 import numpy as np
 
 from models.crusher import CONE_REFERENCE_SETTINGS, JAW_MODELS, crusher_cone, crusher_jaw
-from models.cyclone import CURVES, cyclone_plitt, cyclone_simple
+from models.cyclone import CURVES, cyclone_plitt, cyclone_plitt_flow, cyclone_simple
 from models.dense_medium import FORMS, partition, short_circuit
 from models.flotation import RESIDENCE_MODES, Mineral, flotation_cell
 from models.flowsheet import identity, splitter, sump
@@ -244,6 +244,22 @@ _UNITS: tuple[UnitType, ...] = (
         _p("kD", "Calibration factor kD", "-", 1.0, 0.01, 10.0, "Multiplies the cut size d50c."),
         _p("kL", "Calibration factor kL", "-", 0.362, 0.01, 10.0, "Multiplies the sharpness λ.")),
         cyclone_plitt, "King Sec. 4.4, Eq. 4.161-4.176", "Defaults: the three cyclones of King Example 10.2."),
+    UnitType("cyclone_plitt_flow", "Hydrocyclone, Plitt, head from flow", ("underflow", "overflow"), (
+        _p("Dc", "Cyclone diameter Dc", "m", 0.38, 0.01, 3.0, "Inside diameter of the cylinder."),
+        _p("Di", "Inlet diameter Di", "m", 0.100, 0.005, 1.5, "Diameter of the feed inlet."),
+        _p("Do", "Vortex-finder diameter Do", "m", 0.152, 0.005, 1.5, "Diameter of the overflow pipe."),
+        _p("Du", "Spigot diameter Du", "m", 0.076, 0.005, 1.0, "Diameter of the underflow outlet."),
+        _p("h", "Height h", "m", 1.281, 0.05, 10.0, "Distance from the bottom of the vortex finder to the spigot."),
+        _p("n_cyclones", "Number of cyclones", "-", 3, 1, 100, "Cyclones in the battery; the feed divides equally.",
+           "int"),
+        _p("kS", "Calibration factor kS", "-", 2.0, 0.01, 10.0, "Multiplies the volume split S."),
+        _p("kD", "Calibration factor kD", "-", 1.0, 0.01, 10.0, "Multiplies the cut size d50c."),
+        _p("kL", "Calibration factor kL", "-", 0.362, 0.01, 10.0, "Multiplies the sharpness λ."),
+        _p("kP", "Pressure calibration factor kP", "-", 1.0, 0.01, 10.0, "Multiplies Plitt's pressure drop.")),
+        cyclone_plitt_flow, "King Sec. 4.4, Eq. 4.161-4.176; Plitt (1976) pressure equation",
+        "The feed head comes from the cyclones' own feed with Plitt's (1976) pressure equation (CIM Bulletin "
+        "69(776), as given on the SysCAD help page 'Cyclone'); kP calibrates it. Defaults: the cyclones of King "
+        "Example 10.2."),
     UnitType("cyclone_simple", "Hydrocyclone (simple)", ("underflow", "overflow"), (
         _p("d50c_um", "Cut size d50c", "um", 243.7, 1.0, 10000.0, "Corrected cut size."),
         _p("si", "Sharpness index SI", "-", 0.1274, 0.01, 0.99, "d25/d75 of the corrected curve."),

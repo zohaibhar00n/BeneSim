@@ -52,6 +52,7 @@ BANK_CELLS = 4  # squares drawn for a flotation bank
 MARKER_SIZE = 22  # px of the invisible selection markers
 # Symbol of each unit type of models/unit_library.py; other types get a rounded rectangle.
 SYMBOLS: dict[str, str] = {"sump": "sump", "cyclone_plitt": "cyclone", "cyclone_simple": "cyclone",
+                           "cyclone_plitt_flow": "cyclone",
                            "ball_mill": "mill", "screen": "screen", "jaw_crusher": "crusher",
                            "cone_crusher": "crusher", "flotation_bank": "flotation"}
 

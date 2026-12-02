@@ -229,6 +229,10 @@ RESULT_METRICS: dict[str, tuple[tuple[str, str, str, str, float], ...]] = {
     "cyclone_plitt": (("d50c", "d50c_um", "Cut size d50c", "um", 1.0), ("lam", "lam", "Sharpness λ", "-", 1.0),
                       ("water_to_underflow", "water_split", "Water to the underflow", "%", 100.0)),
     "cyclone_simple": (("water_to_underflow", "water_split", "Water to the underflow", "%", 100.0),),
+    "cyclone_plitt_flow": (("d50c", "d50c_um", "Cut size d50c", "um", 1.0), ("lam", "lam", "Sharpness λ", "-", 1.0),
+                           ("water_to_underflow", "water_split", "Water to the underflow", "%", 100.0),
+                           ("head_m", "head_m", "Feed head H", "m", 1.0),
+                           ("pressure_kpa", "pressure_kpa", "Feed pressure", "kPa", 1.0)),
     "ball_mill": (("specific_energy", "specific_energy", "Specific energy", "kWh/t", 1.0),),
     "flotation_bank": (("mass_pull_pct", "mass_pull", "Mass pull", "%", 1.0),),
 }
@@ -343,6 +347,7 @@ UNIT_FEEDS: dict[str, Callable[[], tuple[str, Stream]]] = {
     "screen": lambda: ("crushing fresh feed", cone_feed(CRUSHING_DEFAULTS["feed"]["solids_tph"])),
     "cyclone_plitt": lambda: ("King Fig. 10.8", fig_10_8_feed(417.96)),
     "cyclone_simple": lambda: ("King Fig. 10.8", fig_10_8_feed(417.96)),
+    "cyclone_plitt_flow": lambda: ("King Fig. 10.8", fig_10_8_feed(417.96)),
     "jaw_crusher": lambda: ("jaw example feed", jaw_feed()),
     "cone_crusher": lambda: ("crushing fresh feed", cone_feed(CRUSHING_DEFAULTS["feed"]["solids_tph"])),
     "ball_mill": lambda: ("grinding fresh feed", grinding_feed()),
