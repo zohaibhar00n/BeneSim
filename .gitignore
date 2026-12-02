@@ -5,3 +5,4 @@ logs/
 *.pyc
 docs/ui_review/
 dist/
+.vscode/

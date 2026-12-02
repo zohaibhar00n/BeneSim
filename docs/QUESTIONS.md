@@ -1152,6 +1152,33 @@ written down so you can change it.
      with numbers computed with BeneSim; question g) leaves "my answer:" for you. ui/about.APP_VERSION is "1.2", for
      the git tag v1.2.
 
+## U4 - publish v1.1 and v1.2 (unattended choices)
+309. **AI build kit kept in place.** Unattended, the prompt's question "keep the AI build kit in the public
+     repository, or move it into development/?" was not asked: prompts/, AUTOPILOT.md, run_all.ps1, kit_assets/
+     (with ORDER.txt, SETUP.md and README_FIRST.txt) stay at the top, because run_all.ps1 needs prompts/ there.
+     docs/RELEASES.md says you can still move them.
+310. **pytest stays in requirements.txt.** The prompt names playwright, ruff and pytest-cov as development tools that
+     must not be listed; none of them is. pytest (with iniconfig and pluggy) was left in, because README.md installs
+     everything with `pip install -r requirements.txt` and then runs the tests with pytest, so a new computer (for
+     example from the hand-in zip) needs it. It only adds a few seconds to the cloud install; delete those three
+     lines if you want the cloud to skip them.
+311. **Tags already existed.** P25 made v1.1 and P26 made v1.2, so no tag was made (the prompt says skip if it
+     exists). v1.2 stays on the P26 commit ead14b2; the release commit after it only adds docs, extends .gitignore
+     and takes .vscode/settings.json out of git, so the app code of v1.2 and of the release commit is the same.
+     Tags were not moved.
+312. **.vscode/settings.json** was removed from git with `git rm --cached` (the file stays on your disk) and .vscode/
+     was added to .gitignore.
+313. **Your student e-mail is public.** docs/SETUP_REPORT.md names 2023min6@student.uet.edu.pk, and every commit
+     carries it as the author's address (GitHub already shows it for the commits pushed before). It is not a secret,
+     so it was left as it is.
+314. **A test that can fail by chance.** tests/test_project.py::test_saved_project_opens_again_unchanged failed
+     once in U4: it saves the demo project twice and compares the two files, and ui/project.meta() stamps
+     "modified" with the time of each save to the second, so the two saves differ when the clock ticks over a
+     second between them (09:27:59 against 09:28:00; everything else was identical). The full suite run again
+     gave 1280 passed, and U4 published after that. Nothing was changed, because U4 only publishes and a test is
+     never changed to make it pass. A fix for you to approve: compare the two saves without meta "modified", or
+     give both saves the same clock time in the test.
+
 ## Open questions for you (all prompts, as of P26)
 Please answer or confirm these; the item numbers above give the details. They are grouped in fives so you can
 answer one group at a time ("Read docs/P26_FOR_ME.md and ask me the questions one group at a time"); write each
@@ -1204,3 +1231,8 @@ answer under its item as "Answer, date: ...". Code changes only where an answer 
 24. Read docs/VIVA.md until you can answer every question without it; write your answer to question g).
 25. The hand-in zip puts the AI build material in a development/ folder (item 307); keep it or build with
     `--no-development`.
+
+**Group 6 - publishing (U4)**
+26. Keep the AI build kit at the top of the public repository, or move it into development/ (item 309)?
+27. Keep pytest in requirements.txt (item 310)?
+28. May the project test compare the two saves without the "modified" time (item 314)?
