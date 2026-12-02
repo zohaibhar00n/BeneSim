@@ -1083,6 +1083,61 @@ written down so you can change it.
      exp(0.55 phi); its constant is 1.88 x 60000^1.78 / (100^(0.37 + 0.94 + 0.28) x (10^4)^0.87) = 131.60.
      Please check in your copy of King Sec. 4.4 whether King prints the pressure equation (docs/P26_FOR_ME.md).
 
+299. **Design study page (Stage 4).** One head mode per run (the Feed head switch); each design point is cached, so a
+     grid that was run once shows again at once, and changing my design limits judges the points again without
+     solving (models/design_study.apply_limits). The value lists are typed as text ("3, 4, 5, 6"). "Load book
+     example" loads the review's grid (King's cyclones, 163.2 t/h). The cards: design points, points that meet my
+     limits, points without a result, the finest product and the least water of the points that meet them.
+     A point is also marked with the error level when its underflow is above 64 % by volume (it fails my 55 %
+     limit anyway). The Book check tab has no check (no book value; the 40 checks stay 40).
+300. **Design study page is a tool.** It is registered in the Plant section as a tool page (chapter 10), so the Home
+     hero now counts 17 tools; the number of King chapters (9) and of checks (40) is unchanged.
+301. **Scatter chart.** ui/charts.scatter_chart is a new chart kind "scatter" (colour from the one-hue scale of the
+     contour maps, a colour bar, circles for points that meet my limits and crosses for those that fail);
+     reports/figures.py draws it for the Word report. ui/format.highlight_rows highlights the rows that meet my
+     limits with a green rgba tint (works in light and dark mode).
+302. **docs/DESIGN_STUDY.md** takes its tables and two charts from tests/make_design_study.py (docs/design_study/:
+     the page's CSV export in both head modes, the scatter charts as PNG, the tables in Markdown). The four
+     closing sections are empty with guiding questions in italics, for you to write.
+303. **Sensitivity metrics.** Every flowsheet target now ends with "<stream> solids by volume" (%) of each stream
+     that leaves a cyclone by its underflow port, and "Water added" (t/h).
+
+304. **Ball mill still unconfirmed (Stage 5 item 1).** docs/king_pages/ does not exist (no photos of King pp.
+     202-252), so the comparison of models/mill.py Part B with the book was skipped: the ball-mill product model is
+     **still unconfirmed** and keeps its "UNCONFIRMED" label. Please photograph the pages (docs/P26_FOR_ME.md item 3).
+305. **The 19 Reference checks (Stage 5 item 2).** These checks have no printed book value in BeneSim; their
+     expected values were computed for this project. Please fill the last column from your copy of King, in batches
+     of 5 (rows 1-5, 6-10, 11-15, 16-19). Only a check you give a page for will be turned into a comparison with the
+     book; no expected value changes.
+
+     | Check | Source | Quantity | BeneSim value | Does King print this result? Page? |
+     |---|---|---|---|---|
+     | T-2.1 | King Table 2.1 | Rosin-Rammler D632 | 1.074 mm | |
+     | RG-13.1 | Prompt 20, King Fig. 7.7, Eq. 7.32-7.34 | Volume fraction C1 of the heavy component at the top of the bed (h = 1) | 0.08046 | |
+     | RG-12.1 | Prompt 19, King Eq. 8.42-8.47 | Detachment angle, 2 % magnetite by volume at 45 rev/min | 14.83° | |
+     | RG-5.1 | King Eq. 5.35-5.39 | Product passing the OSS of 100 mm, PT = 0.90 | 90.1 % | |
+     | RG-5.2 | King Eq. 5.46-5.53 | P80 of the cone reference case (CSS 12 mm) | 11.51 mm | |
+     | RG-6.1 | King Example 10.3 | P80 of the Fig. 10.12 mill (616 kW, 254.8 t/h, one mixer) | 386.7 µm | |
+     | RG-6.2 | King Eq. 5.29-5.34 | Specific energy, Wi 12 kWh/t, F80 10,000 µm to P80 100 µm | 10.8 kWh/t | |
+     | RG-7.1 | King Examples 10.2-10.4 | Circulating load, cyclone underflow over fresh feed | 238.5 % | |
+     | RG-7.2 | King Sec. 10.3 | Circulating load, screen oversize over fresh feed | 89.42 % | |
+     | RG-7.3 | King Sec. 9.8 and 10.3 | Cu recovery to the cleaner concentrate | 89.98 % | |
+     | T-10.6 | King Table 10.6 | Cumulative floats yield at 1.40 of the composite coal | 78.04 % | |
+     | RG-8.1 | King Sec. 7.2, Table 7.1 | Clean-coal yield, cut 1.50, Ic 0.02, form 3 (logistic) | 83.04 % | |
+     | RG-9.1 | King Sec. 9.8, Eq. 9.122-9.131 | Cu recovery of the reference bank (6 cells of 20 m³) | 89.9 % | |
+     | RG-14.1 | Prompt 21, King Sec. 9.7, Eq. 9.66-9.108 | Froth transmission gamma with R'B 0.2 and sigma 0 | 0.6388 | |
+     | RG-10.1 | King Sec. 6.2, Fig. 6.5 | Maximum feed flux fmax of the flocculated gold ore | 0.09455 kg/(m² s) | |
+     | MB-1 | Prompt 15 A (least squares) | Reconciled fresh feed | 163.2 t/h | |
+     | MB-2 | Prompt 15 B | Cu recovery from f 1.039, c 11.28, t 0.1144 % Cu | 89.9 % | |
+     | CAL-1 | Prompt 15 C, King Example 10.2 | 1 + largest relative error of kS, kD and kL | 1 | |
+     | SENS-1 | Prompt 17, King Eq. 5.29-5.34 | P80 that needs 10.8 kWh/t (Wi 12 kWh/t, F80 10,000 µm) | 100 µm | |
+
+306. **Own lab data (Stage 5 item 3).** data/own/README.txt says how to fill data/own/sieve_template.csv (size um,
+     mass retained g; the template's masses are placeholders, all 0). The Size analysis page shows **Load my lab
+     data** when data/own holds a .csv file other than the template; it loads the masses into the sieve table as
+     "mass retained" data. docs/REPORT_NOTES.md has a section "Validation with my own data" with an empty table.
+     Do you have lab sieve results from your own lab work (docs/P26_FOR_ME.md item 5)?
+
 ## Open questions for you (all prompts, as of P24)
 Please answer or confirm these; the item numbers above give the details.
 1. Fill in the supervisor's name in `ui/about.py` (SUPERVISOR) and check the King citation there (item 12).

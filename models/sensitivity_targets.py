@@ -20,7 +20,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from models.builder import Spec, build, problems, stream_from_dict, stream_to_dict
+from models.builder import Spec, build, connection_name, problems, stream_from_dict, stream_to_dict
 from models.checks import REFERENCE_MINERALS
 from models.crusher import (CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, JAW_EXAMPLE_DMAX_MM,
                             JAW_EXAMPLE_MESHES_MM, JAW_EXAMPLE_SLOPE)
@@ -41,6 +41,7 @@ from models.templates import (CRUSHING_DEFAULTS, GRINDING_DEFAULTS, GRINDING_FEE
                               TEMPLATES, flotation_feed, percent_passing, template, template_spec)
 from models.unit_library import LIBRARY, Param, unit_type
 from models.units import FOOT_M, INCH_MM, LB_FT3_KG_M3, SHORT_TON_T
+from models.validity import solids_volume_fraction
 
 FEED_RATE = "feed_tph"
 FEED_PREFIX = "feed:"  # flowsheet parameter of a fresh feed's rate, e.g. "feed:fresh feed"
@@ -425,9 +426,22 @@ def _feed_component(run: PlantRun, assay: str) -> float:
     return sum(component_tph(run.result.streams[n], assay) for n in run.result.feeds)
 
 
+CYCLONE_TYPES = ("cyclone_plitt", "cyclone_plitt_flow", "cyclone_simple")
+
+
+def _underflow_metrics(spec: Spec) -> list[TargetMetric]:
+    """The solids by volume (%) of every stream that leaves a cyclone by its underflow port (Prompt 26)."""
+    types = {u["name"]: u["type"] for u in spec["units"]}
+    names = [connection_name(c) for c in spec["connections"]
+             if c["port"] == "underflow" and types.get(c["from"]) in CYCLONE_TYPES]
+    return [TargetMetric(f"{n}:solids_volume", f"{n} solids by volume", "%",
+                         lambda r, s, n=n: 100.0 * solids_volume_fraction(r.result.streams[n])) for n in names]
+
+
 def _plant_metrics(plant: Flowsheet, spec: Spec, recycles: Sequence[str]) -> list[TargetMetric]:
-    """Circulating load, then solids, P80, % passing, grade and recovery of each product, and the
-    specific energy when a unit draws power."""
+    """Circulating load, then solids, P80, % passing, grade and recovery of each product, the
+    specific energy when a unit draws power, the solids by volume of every cyclone underflow and
+    the water added (Prompt 26)."""
     metrics = []
     if recycles:
         metrics.append(TargetMetric("circulating_load", "Circulating load", "%",
@@ -452,6 +466,8 @@ def _plant_metrics(plant: Flowsheet, spec: Spec, recycles: Sequence[str]) -> lis
     if any(u["type"] == "ball_mill" for u in spec["units"]):
         metrics.append(TargetMetric("specific_energy", "Specific energy", "kWh/t",
                                     lambda r, s: plant_kpis(r.plant, r.result)["specific_energy_kwh_t"]))
+    metrics += _underflow_metrics(spec)
+    metrics.append(TargetMetric("water_added", "Water added", "t/h", lambda r, s: r.result.water_added_tph))
     return metrics
 
 

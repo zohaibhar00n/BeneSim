@@ -385,6 +385,41 @@ def contour_chart(x: Sequence[float], y: Sequence[float], z: Sequence[Sequence[f
     return contour_figure(data), data
 
 
+def scatter_figure(data: Mapping[str, Any]) -> go.Figure:
+    """Markers of each group, coloured by their colour values on the one-hue scale (one colour bar
+    for all groups), with the hover text of each point."""
+    values = [v for s in data["series"] for v in s["c"]]
+    low, high = (min(values), max(values)) if values else (0.0, 1.0)
+    fig = go.Figure()
+    for k, s in enumerate(data["series"]):
+        marker = {"color": s["c"], "colorscale": data["scale"], "cmin": low, "cmax": high, "size": 11,
+                  "symbol": s["symbol"], "line": {"width": 1, "color": data["edge"]}, "showscale": k == 0,
+                  "colorbar": {"title": {"text": data["c_title"], "side": "right"}, "thickness": 12}}
+        fig.add_trace(go.Scatter(name=s["name"], x=s["x"], y=s["y"], mode="markers", marker=marker,
+                                 hovertext=s["hover"], hoverinfo="text"))
+    fig.update_layout(**base_layout("closest"))
+    fig.update_layout(title_text=data["title"], showlegend=len(data["series"]) > 1)
+    xs = [v for s in data["series"] for v in s["x"]]
+    ys = [v for s in data["series"] for v in s["y"]]
+    fig.update_xaxes(title_text=data["x_title"], type=axis_type(xs, data["log_x"]), **number_format(xs))
+    fig.update_yaxes(title_text=data["y_title"], type=axis_type(ys, data["log_y"]), **number_format(ys))
+    return fig
+
+
+def scatter_chart(groups: Mapping[str, Mapping[str, Any]], x_title: str, y_title: str, c_title: str,
+                  title: str) -> tuple[go.Figure, dict[str, Any]]:
+    """Points in groups (e.g. meets / fails), each group {"x", "y", "c" (colour values), "hover"
+    (one text per point), "symbol" (a Plotly marker symbol)}; the colour is the one-hue scale of
+    ui/theme.py with the colour bar titled `c_title`; titles carry units."""
+    series = [{"name": name, "x": _plain(g["x"]), "y": _plain(g["y"]), "c": _plain(g["c"]),
+               "hover": [str(h) for h in g["hover"]], "symbol": g.get("symbol", "circle")}
+              for name, g in groups.items()]
+    data = {"kind": "scatter", "title": title, "x_title": unit_symbol(x_title), "y_title": unit_symbol(y_title),
+            "c_title": unit_symbol(c_title), "log_x": False, "log_y": False, "series": series,
+            "scale": [list(step) for step in CONTOUR_SCALE], "edge": COLORS["feed"]}
+    return scatter_figure(data), data
+
+
 def hbar_figure(data: Mapping[str, Any]) -> go.Figure:
     """The Plotly horizontal bars of a stored "hbar" description (see tornado_chart)."""
     fig = go.Figure()

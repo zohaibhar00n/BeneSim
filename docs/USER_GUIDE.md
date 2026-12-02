@@ -14,6 +14,7 @@ Contents
 6. Projects and the Library
 7. The Case manager
 8. The Sensitivity studio
+   8a. The Design study
 9. The Report page
 10. The Book checks page
 11. Troubleshooting
@@ -194,6 +195,14 @@ also a book check (Section 10).
 - **Try:** King Example 10.2: d50c **243.7 µm**, λ 0.7631, 25.3 % of the water to the underflow, underflow
   **258.5 t/h** at 83.2 % solids (check EX-10.2; the book gives 254.8 t/h, 1.4 % apart, because the book
   gives no ore density and BeneSim assumes 3,500 kg/m³).
+- **Validity message:** that underflow is 58.1 % solids by volume, so the page shows the amber warning
+  "Dense underflow: roping is likely" under the cards (**Why?** gives its basis). Change the limits under
+  **Validity limits**; **Reset** puts them back to 55 % and 64 %.
+- **Feed head: Fixed / From flow.** King's model takes the head H as an input. Choose **From flow (Plitt
+  1976)** under Operating conditions and the head comes from the feed itself, with Plitt's pressure
+  equation; the cards then show the **Feed head H** and the **Feed pressure**. Try: Example 10.2 needs
+  **4.286 m** (80.52 kPa) instead of 3.81 m. Under **Calibrate kP from a measured head** type a head
+  measured on the plant: 3.81 m gives kP **0.8890**; **Use this kP** puts it into the kP input.
 
 ### 3.6 Crushers (Comminution)
 
@@ -319,6 +328,11 @@ gives this answer at all; the message is intended and the Overview shows it with
 The **Design study** page (Plant) looks for a cyclone battery that stays inside the limits, which you can
 change under **Validity limits** in the settings.
 
+**Feed head of the cyclones.** In the grinding template's **Cyclones** expander, **Feed head** switches between
+**Fixed (King)** (3.81 m whatever the flow) and **From flow (Plitt 1976)** with its calibration factor kP. Try: from
+the flow, the circulating load is **225.9 %** (instead of 238.5 %) and the cyclones need 6.581 m of head. With a
+fixed head, the Overview says how much head Plitt's pressure equation would need (7.04 m for the default).
+
 **Builder.** Build your own plant: the **Feed** table, the **units** table (name and type from the unit
 library: splitter, sump, screen, hydrocyclones, crushers, ball mill, dense-medium separator, flotation
 bank, thickener, magnetic drum, jig, and more), **Unit to edit** for a unit's parameters, and the
@@ -355,7 +369,10 @@ calculations under **Calculation**:
   least-squares method adjusts them so that every unit balances, and the chi-square test says whether
   the data hold a gross error. Try: the grinding-circuit survey gives **J = 4.175**, below the 95 % value
   7.815 (green), and the fresh feed reconciles to **163.2 t/h** (check MB-1). Type 140 for the cyclone
-  overflow to see a red J and a gross-error warning.
+  overflow to see a red J and a gross-error warning. The **Table** tab gives every reconciled flow with its
+  uncertainty: **+- 1 sd**, the **95 % interval** (±1.96 sd) and **sd after / sd before**. Try: the fresh feed is
+  163.2 ± 2.266 t/h (95 %: 158.8 to 167.7 t/h), better than the ±3.2 t/h it was measured with, because the node
+  balances add information. **Download streams (CSV)** saves the table.
 - **Node with assays** - the two-product formula: concentrate ratio, recovery, enrichment. Try: **89.9 %**
   recovery (check MB-2).
 - **Cyclone survey and calibration** - press **Load demo survey**: d50c **250.6 µm**, kS **1.903**, kD
@@ -413,6 +430,31 @@ circulating loads of 193.7 to 278.8 %. A run the model refuses (for example an o
 shown as a gap, with the reason in the Table tab.
 
 ![Sensitivity studio](screenshots/sensitivity.png)
+
+The flowsheet targets also offer **<stream> solids by volume** of every cyclone underflow and **Water added**.
+
+---
+
+## 8a. The Design study (Plant)
+
+The Design study looks for a cyclone battery for the grinding circuit when the requirements conflict: a finer
+product needs a more dilute cyclone feed, which raises the circulating load, the water and the flow; a bigger
+spigot thins the underflow but coarsens the product; more cyclones cost money.
+
+- **Settings:** the fresh feed, the lists to study (**Numbers of cyclones**, **Spigot diameters Du (mm)**,
+  **Cyclone feed solids (% by mass)**, typed with commas), **Feed head** (fixed, or from the flow with kP), and
+  **My design limits** (product P80, underflow solids by volume, circulating load) with their basis.
+- **Run** solves the circuit at every combination (about 30 s for 80 points, with a progress bar); a second run
+  of the same points shows at once. Changing a limit judges the points again without solving.
+- **Results:** cards (points, points that meet my limits, points without a result, the finest product and the
+  least water that meet them); **Charts**: product P80 against circulating load, coloured by the underflow solids
+  by volume, circles meet my limits, crosses fail (hover for the inputs); **Table**: every point, the rows that
+  meet my limits highlighted, with the reasons a point fails, and **Download CSV**.
+- **How to use this in your CEP** lists the questions to answer in the report; docs/DESIGN_STUDY.md has the
+  tables and charts and empty sections for your conclusion.
+
+Try: **Load book example**, **Run**: 3 of the 80 points meet the default limits (4, 5 or 6 cyclones with an 85 mm
+spigot at 62 % solids); switch **Feed head** to **From flow** and run again: 3 points again, but only one of them (6 cyclones, 85 mm, 62 %) is the same.
 
 ---
 
@@ -502,6 +544,9 @@ fields.
 - **Assumed values** where the book gives none (ore density in Example 10.2, mill speed and slurry for
   Table 10.3, the grinding-circuit fresh feed, the jaw, cone, drum and froth reference cases, the
   flotation rate constants, the demo survey). The Model notes tab of each page names them.
+- **Validity limits.** Plitt's water split has no spigot-capacity limit, so the model can send more solids to the
+  spigot than can flow out of it; BeneSim says so in red above 64 % solids by volume (physics) and in amber above
+  55 % (engineering judgement - adjustable). A real cyclone ropes long before the model shows it.
 - **Not modelled:** the ball-mill product model is unconfirmed (book pages missing from our PDF); crusher
   capacity tables; froth drainage; flotation entrainment; size effects in the jig.
 

@@ -208,8 +208,26 @@ def draw_hbar(ax: Axes, data: Mapping[str, Any]) -> None:
     _legend_below(ax, len(series))
 
 
+def draw_scatter(ax: Axes, data: Mapping[str, Any]) -> None:
+    """Markers of each group (a filled circle, or a cross for the symbol "x"), coloured by their
+    colour values on the stored scale, with one colour bar."""
+    colours = LinearSegmentedColormap.from_list("benesim", [(float(p), c) for p, c in data["scale"]])
+    values = [v for s in data["series"] for v in _numbers(s["c"])]
+    low, high = (min(values), max(values)) if values else (0.0, 1.0)
+    points = None
+    for s in data["series"]:
+        cross = s.get("symbol", "").startswith("x")
+        points = ax.scatter(_numbers(s["x"]), _numbers(s["y"]), c=_numbers(s["c"]), cmap=colours, vmin=low,
+                            vmax=high, marker="x" if cross else "o", s=36,
+                            edgecolors=None if cross else mpl_color(data["edge"]), label=s["name"])
+    if points is not None:
+        ax.figure.colorbar(points, ax=ax, label=plain_text(data.get("c_title", "")))
+    _axes_titles(ax, data)
+    _legend_below(ax, len(data["series"]))
+
+
 DRAW = {"line": draw_line, "bar": draw_bar, "donut": draw_donut, "drawing": draw_drawing,
-        "contour": draw_contour, "hbar": draw_hbar}
+        "contour": draw_contour, "hbar": draw_hbar, "scatter": draw_scatter}
 
 
 def figure_height(data: Mapping[str, Any]) -> float:
@@ -223,7 +241,7 @@ def figure_height(data: Mapping[str, Any]) -> float:
 
 
 def chart_figure(data: Mapping[str, Any]) -> Figure:
-    """The matplotlib figure of a stored chart (kinds: line, bar, donut, drawing, contour, hbar)."""
+    """The matplotlib figure of a stored chart (kinds: line, bar, donut, drawing, contour, hbar, scatter)."""
     kind = data.get("kind")
     if kind not in DRAW:
         raise ValueError(f"Chart kind must be one of {', '.join(DRAW)}; got '{kind}'.")

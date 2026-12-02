@@ -22,7 +22,7 @@ from reports.excel_report import build_report_workbook
 from reports.figures import chart_png
 from reports.word_report import (DEFAULT_META, LITERAL_STAR, build_report, build_report_and_warnings,
                                  default_abstract, item_blocks, outline, report_date, safe)
-from ui.charts import bar_chart, donut_chart, line_chart, size_curve_chart
+from ui.charts import bar_chart, donut_chart, line_chart, scatter_chart, size_curve_chart
 from ui.diagrams import cyclone_geometry, flowsheet_geometry, mill_section_geometry
 from ui.report import king_number, make_report_item
 from ui.state import to_plain
@@ -126,7 +126,7 @@ def test_logos_on_the_cover(items: list[dict], checks: pd.DataFrame, tmp_path: P
     assert not any("no logos" in w for w in again.warnings)
 
 
-@pytest.mark.parametrize("kind", ["line", "size", "bar", "donut", "cyclone", "mill", "flowsheet"])
+@pytest.mark.parametrize("kind", ["line", "size", "bar", "donut", "cyclone", "mill", "flowsheet", "scatter"])
 def test_every_chart_type_draws_to_png(kind: str) -> None:
     data = chart_data(kind)
     png = chart_png(data)
@@ -150,6 +150,11 @@ def chart_data(kind: str) -> dict:
         return cyclone_geometry(0.5, 0.2, 0.15, 0.1, 1.2)
     if kind == "mill":
         return mill_section_geometry(3.5, 0.35)
+    if kind == "scatter":  # P26: the design study
+        groups = {"Meets": {"x": [300.0], "y": [390.0], "c": [52.0], "hover": ["a"]},
+                  "Fails": {"x": [240.0, 430.0], "y": [400.0, 357.0], "c": [66.7, 64.5], "hover": ["b", "c"],
+                            "symbol": "x"}}
+        return scatter_chart(groups, "Circulating load (%)", "Product P80 (um)", "Underflow (% by volume)", "Points")[1]
     plant, positions = grinding_circuit()
     return flowsheet_geometry(plant, plant.solve(), positions)
 

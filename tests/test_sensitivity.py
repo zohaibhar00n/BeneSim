@@ -201,3 +201,13 @@ def test_unit_target_with_another_feed() -> None:
     assert t.base["feed_tph"] == pytest.approx(81.6) and "half feed" in t.title
     assert isinstance(sweep(t.run, t.base, "target_percent_solids", [50.0, 60.0],
                             {"w": t.metric("product_water")}), pd.DataFrame)
+
+
+def test_grinding_template_has_underflow_volume_and_water_metrics() -> None:
+    """P26: "<stream> solids by volume" of cyclone underflows and "Water added"."""
+    t = target("flowsheet:grinding")
+    names = [m.name for m in t.metrics]
+    assert "cyclone underflow:solids_volume" in names and "water_added" in names
+    run = t.run({})
+    assert t.metric("cyclone underflow:solids_volume")(run) == pytest.approx(66.67, rel=1e-3)
+    assert t.metric("water_added")(run) == pytest.approx(176.9, rel=1e-3)

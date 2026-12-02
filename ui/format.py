@@ -142,6 +142,16 @@ def fmt_table(df: pd.DataFrame, formats: Mapping[str, str] | None = None) -> Sty
     return df.style.format(styles, na_rep=MISSING)
 
 
+def highlight_rows(styler: Styler, rows: Sequence[bool], colour: str) -> Styler:
+    """`styler` (fmt_table) with a background `colour` (an rgba tint of ui/theme.py, so it works in
+    light and dark mode) on the rows where `rows` is True."""
+    marks = list(rows)
+    if len(marks) != len(styler.data):
+        raise ValueError(f"highlight_rows needs one True/False per table row ({len(styler.data)}); got {len(marks)}.")
+    shade = f"background-color: {colour}"
+    return styler.apply(lambda row: [shade if marks[styler.data.index.get_loc(row.name)] else ""] * len(row), axis=1)
+
+
 def fmt_value(value: object) -> str:
     """Any table value as text: numbers through fmt, True and False as Yes and No, a missing
     value as an en dash, anything else as it is."""
