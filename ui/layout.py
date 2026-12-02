@@ -306,12 +306,14 @@ FINDING_STYLES: dict[str, tuple[Any, str]] = {
 
 def finding_line(finding: Finding) -> str:
     """One plain line for a validity finding: where, the value against its limit, the message."""
+    where = finding.where.capitalize()
     if finding.unit == "m":
-        return f"{finding.where.capitalize()}: {finding.message}"
-    scale = 1.0 if finding.unit == "fraction" else 0.01
-    value, limit = fmt_pct(finding.value * scale), fmt_pct(finding.limit * scale)
-    return (f"{finding.where.capitalize()}: {finding.quantity.lower()} {value} against the limit {limit}. "
-            f"{finding.message}.")
+        return f"{where}: {finding.message}"
+    if finding.unit == "fraction":
+        return (f"{where}: {fmt_pct(finding.value)} solids by volume (limit {fmt_pct(finding.limit)}). "
+                f"{finding.message}.")
+    return (f"{where}: {finding.quantity.lower()} {fmt_pct(finding.value / 100.0)} (limit "
+            f"{fmt_pct(finding.limit / 100.0)}). {finding.message}.")
 
 
 def validity_messages(findings: Sequence[Finding]) -> None:

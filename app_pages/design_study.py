@@ -23,6 +23,7 @@ TITLE = "Design study"
 PURPOSE = "Choose a cyclone battery for the grinding circuit against conflicting requirements"
 KING_REF = "King Sec. 10.3, Examples 10.2-10.4"
 HEAD_LABELS = {"fixed": "Fixed (King)", "flow": "From flow (Plitt 1976)"}
+HEAD_WORDS = {"fixed": "fixed head (King)", "flow": "head from the flow (Plitt 1976)"}  # in titles and the footer
 MY_LIMIT = "my design limit"
 EXAMPLE: dict[str, Any] = {
     "fresh_tph": 163.2, "head_mode": "fixed", "kP": 1.0, "n_values": "3, 4, 5, 6",
@@ -204,7 +205,7 @@ def scatter(grid: pd.DataFrame, inp: Inputs) -> dict | None:
             groups[name] = {"x": part[ds.CL], "y": part[ds.P80], "c": part[ds.UF_VOL],
                             "hover": [hover(r) for _, r in part.iterrows()], "symbol": symbol}
     fig, data = scatter_chart(groups, ds.CL, ds.P80, "Underflow (% by volume)",
-                              f"Product P80 against circulating load ({HEAD_LABELS[inp.head_mode].lower()} head)")
+                              f"Product P80 against circulating load, {HEAD_WORDS[inp.head_mode]}")
     show_chart(fig, data, key=key("chart_scatter"))
     st.caption(f"My limits: P80 at most {fmt(inp.limits.p80_max_um, 'um')}, circulating load at most "
                f"{fmt(inp.limits.cl_max_pct, '%')}, underflow at most {fmt(100.0 * inp.limits.uf_max, '%')} by "
@@ -292,7 +293,7 @@ def show_results(inp: Inputs | None, run: bool) -> None:
                  charts=[chart] if chart else [], check_ids=[], equations=steps, sheets={"Design grid": grid},
                  purpose=PURPOSE)
     status_footer("Grinding template at every design point", KING_REF, time.perf_counter() - start,
-                  f"{len(grid)} points, head {HEAD_LABELS[inp.head_mode].lower()}")
+                  f"{len(grid)} points, {HEAD_WORDS[inp.head_mode]}")
 
 
 page_header(TITLE, PURPOSE, KING_REF, "Plant", ":material/science:")

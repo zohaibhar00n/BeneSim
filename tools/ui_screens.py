@@ -146,6 +146,8 @@ def shoot(args: argparse.Namespace) -> None:
                         page.wait_for_selector('[data-testid="stMetric"]', timeout=180000)
                         settle(page)
                         page.mouse.move(2, 2)
+                        page.locator('[data-testid="stMain"] h1').first.evaluate("e => e.scrollIntoView({block: 'start'})")
+                        time.sleep(0.5)
                     for choice in args.select:
                         choose(page, *choice.split("=", 1))
                     tab = tab or args.tab

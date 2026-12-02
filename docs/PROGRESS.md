@@ -28,6 +28,7 @@
 | P23 | done | 2026-11-30 | 1111 passed | Hand-in: docs/USER_GUIDE.md (start, page layout, every tool with an example and its number, Flowsheet studio, mass balance, projects, library, cases, sensitivity, report, book checks, troubleshooting, limits, 24 screenshots to take), docs/REPORT_NOTES.md (to rewrite in your own words; checks table written by tests/make_report_notes.py from checks.run_all()), docs/sample_report.docx (built by tests/make_sample_report.py through the app), final README.md, docs/DEPLOY.md, cover logos renamed to assets/uet_logo.png and dept_logo.png, every package pinned in requirements.txt, clean-install test (1111 passed), tag v1.0, ../BeneSim_hand_in.zip |
 | P24 | done | 2026-11-30 | 1192 passed | Animations: ui/motion.py (starting animation as one style-only st.html block: full-screen overlay in the sidebar colour with a teal glow, inline SVG hydrocyclone that draws itself, 24 particles (coarse amber out of the spigot, fine teal out of the vortex finder), title lines, progress line, fade-out at 2.8-3.3 s, Skip by a click, once per session, Replay intro; interface motion: page entrance, staggered result cards with hover lift, floating Home logo, tool-card hover, badge pop, button press, check mark after Add to report and Save case), sidebar toggle Animations (on by default) and prefers-reduced-motion switch everything off; animated Plotly charts in ui/charts.py (settling race, hydrocyclone spigots, mill power, flotation cells, jig alpha, dense-medium cut density) and the Flowsheet studio's Replay convergence (ui/diagrams.py, FlowsheetResult.pass_flows, models/plant.convergence_frames); tests/test_motion.py |
 | P25 | done | 2026-12-01 | 1229 passed | BeneSim 2.0 interface: the kit's design layer merged by hand after P24 (Inter fonts served from static/fonts, ui/benesim.css, header band, wrapping result cards, Home hero with share bar), interface fixes (mill filling what-if without gaps, closed balance error, boxed flowsheet labels with leader lines, fixed Sankey layout, kpi_grid wrap, Karra A in its own card, report legends under the plot, the book-check reading of Home everywhere), page polish (chart heights, Book checks status cards and pills, Report in three steps, Library, Case manager and Help card grids, answer card, empty states, sparklines), every page looked at on screenshots at 1366, 1536 and 1920 px, dark and phone (docs/UI_REVIEW.md, tools/ui_screens.py), docs/DESIGN.md, book checks byte-identical before and after (docs/ui_v2_checks_*.csv), version 1.1, tag v1.1 |
+| P26 | done | 2026-12-02 | 1280 passed | Engineering fixes from the review: physical validity checks (models/validity.py: underflow 55 % warning and 64 % error by volume, circulating load 400 %, Plitt head 25 %, each with its basis; shown on the Hydrocyclone page, in the Flowsheet studio and in the Word report; Validity limits expander; Solids (% by volume) column), uncertainty of reconciled flows (covariance, +- 1 sd, 95 % interval), Plitt (1976) pressure equation and cyclone_plitt_flow (head from the flow, kP, calibration from a measured head; Hydrocyclone page and grinding template switch), Design study page (Plant: 80 points x 2 head modes equal the independent reference grid, scatter chart, export, docs/DESIGN_STUDY.md), sensitivity metrics, Load my lab data (data/own), the 19 Reference checks listed for you, docs/AI_USE.md, Help credit line, tools/make_handin.py (hand-in zip with development/, 1280 tests passed in the unzipped copy), docs/VIVA.md, docs/P26_FOR_ME.md; 40 book checks byte-identical before and after; version 1.2, tag v1.2 |
 
 Last test run (P25): `1229 passed`
 
@@ -427,3 +428,19 @@ studio**, open **Diagram** for boxed stream labels and the stream inspector unde
 recycle loop inside the chart. **Book checks** has four status cards and pill filters, **Report** three numbered
 steps. With Windows set to dark mode the app opens in its dark theme. To photograph every page:
 `.venv/Scripts/python.exe tools/ui_screens.py` (docs/DESIGN.md).
+
+## P26 - how to try the engineering fixes
+Open the **Flowsheet studio**: the grinding template now shows a red message, because its cyclone underflow is
+66.7 % solids by volume, denser than a random packing of equal spheres (press **Why?** for the basis); change the
+limits under **Validity limits**. In the **Cyclones** expander switch **Feed head** to **From flow (Plitt 1976)** and
+press **Run**: the circulating load becomes 225.9 % and the cyclones need 6.581 m of head. On the **Hydrocyclone**
+page (Load book example) choose **Feed head: From flow** for 4.286 m and 80.52 kPa, and type 3.81 m under
+**Calibrate kP from a measured head** for kP 0.8890. On **Mass balance** (Load book example, Table tab) every
+reconciled flow has its +- 1 sd and 95 % interval (fresh feed 163.2 +- 2.266 t/h). Open **Plant > Design study**,
+press **Load book example** and **Run**: 3 of 80 points meet the default limits; read docs/DESIGN_STUDY.md,
+docs/VIVA.md and docs/P26_FOR_ME.md (the questions only you can answer), and build the hand-in zip with
+`.venv/Scripts/python.exe tools/make_handin.py --check`.
+
+Open points after P26: supervisor name, King Sec. 4.4 (Plitt pressure equation), photos of King pp. 202-252 (the
+ball-mill model is still unconfirmed), the Reference-check table, own lab data, rewriting AI_USE.md and the design
+conclusion in your own words (docs/P26_FOR_ME.md and the end of docs/QUESTIONS.md). Publish later with prompts/U4.txt.

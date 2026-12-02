@@ -392,7 +392,8 @@ def scatter_figure(data: Mapping[str, Any]) -> go.Figure:
     low, high = (min(values), max(values)) if values else (0.0, 1.0)
     fig = go.Figure()
     for k, s in enumerate(data["series"]):
-        marker = {"color": s["c"], "colorscale": data["scale"], "cmin": low, "cmax": high, "size": 11,
+        marker = {"color": s["c"], "colorscale": data["scale"], "cmin": low, "cmax": high,
+                  "size": 10 if s["symbol"].startswith("x") else 14,
                   "symbol": s["symbol"], "line": {"width": 1, "color": data["edge"]}, "showscale": k == 0,
                   "colorbar": {"title": {"text": data["c_title"], "side": "right"}, "thickness": 12}}
         fig.add_trace(go.Scatter(name=s["name"], x=s["x"], y=s["y"], mode="markers", marker=marker,
