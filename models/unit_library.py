@@ -4,7 +4,7 @@ Each entry gives the type name, its product ports, its parameters (name, unit, d
 min, max and help text) and the function f(feed, **params) -> products (plus a dict of
 results) that models/flowsheet.py runs. The library only wraps models that already
 exist; Prompts 19 to 21 add their units here (Prompt 19: the magnetic drum; Prompt 20:
-the jig).
+the jig; Prompt 27: the spiral and the shaking table of models/gravity.py).
 
 (models/units.py holds the metric and imperial unit conversions of Prompt 4, which
 models/sizes.py imports, so the library lives in this file.)
@@ -22,6 +22,7 @@ from models.cyclone import CURVES, cyclone_plitt, cyclone_plitt_flow, cyclone_si
 from models.dense_medium import FORMS, partition, short_circuit
 from models.flotation import RESIDENCE_MODES, Mineral, flotation_cell
 from models.flowsheet import identity, splitter, sump
+from models.gravity import NO_SIZE_EFFECT, SIZE_EFFECTS, gravity_concentrator
 from models.jig import FIG_7_7, jig
 from models.magnetic import DRUM_REFERENCE, magnetic_drum
 from models.mill import FIG_10_12, ball_mill
@@ -212,6 +213,30 @@ CYCLONE_DEFAULTS: dict[str, float] = {"Dc": 0.38, "Di": 0.100, "Do": 0.152, "Du"
 SIMPLE_CYCLONE_DEFAULTS: dict[str, Any] = {"d50c_um": 243.7, "si": 0.1274, "bypass": 0.2532,
                                            "model": "rosin_rammler"}
 
+
+def _gravity_params(size_effect: str) -> tuple[Param, ...]:
+    """Parameters of a spiral or shaking table: the dense-medium separator's partition (same
+    defaults), the cut point by size (default `size_effect`) and the concentrate solids."""
+    return (
+        _p("rho50", "Cut density ρ50", "t/m3", 1.50, 1.0, 25.0,
+           "Density at which half of a particle type goes to the concentrate."),
+        _p("form", "Curve form (King Table 7.1)", "-", 3, 1, 9,
+           "; ".join(f"{k} = {v}" for k, v in FORMS.items()) + ".", "int"),
+        _p("Ic", "Imperfection Ic", "-", 0.02, 0.001, 0.5, "Ic = EPM/ρ50 (King Eq. 7.8)."),
+        _p("size_effect", "Cut point by size (King Table 7.5)", "-", size_effect, 0, 0,
+           "'none' keeps ρ50 in every size class; a separator of King Table 7.5 raises the cut for fine "
+           "particles (Eq. 7.53-7.54).", "choice", SIZE_EFFECTS),
+        _p("conc_solids_pct", "Concentrate solids", "%", 35.0, 1.0, 99.0,
+           "Solids by mass in the concentrate; the rest of the water goes to the tailing."),
+        _p("n", "Power n of form 9", "-", 2.0, 0.1, 10.0, "Used by curve form 9 only."),
+        _p("alpha", "Short circuit to concentrate α", "-", 0.0, 0.0, 1.0,
+           "Fraction sent to the concentrate regardless (Eq. 7.6)."),
+        _p("beta", "Short circuit to tailing β", "-", 0.0, 0.0, 1.0,
+           "Fraction sent to the tailing regardless (Eq. 7.6)."))
+
+
+GRAVITY_REF = "King Sec. 7.2, Table 7.1, Eq. 7.6, 7.8, 7.53-7.54"
+
 _UNITS: tuple[UnitType, ...] = (
     UnitType("splitter", "Splitter", ("first", "second"), (
         _p("fraction", "Fraction to the first product", "-", 0.5, 0.0, 1.0,
@@ -342,6 +367,16 @@ _UNITS: tuple[UnitType, ...] = (
         jig, "King Sec. 7.3, Eq. 7.24-7.27, 7.41-7.51",
         "Each particle type is a density component, Cf from its volume in the whole feed. The model is for "
         "one particle size: size effects are not modelled. Defaults: King Fig. 7.7."),
+    UnitType("spiral", "Spiral concentrator", ("concentrate", "tailing"), _gravity_params(NO_SIZE_EFFECT),
+             gravity_concentrator, GRAVITY_REF,
+             "A density partition on each particle type; heavy types go to the concentrate. King Table 7.5 gives "
+             "no constants for spirals, so the cut density is the same in every size class unless you choose a "
+             "separator of Table 7.5. Defaults: the dense-medium separator's; set ρ50 and Ic from test data."),
+    UnitType("shaking_table", "Shaking table", ("concentrate", "tailing"), _gravity_params("shaking table"),
+             gravity_concentrator, GRAVITY_REF,
+             "A density partition on each particle type; heavy types go to the concentrate. The cut density "
+             "rises for fine particles with the shaking-table constants of King Table 7.5 (Eq. 7.53-7.54). "
+             "Defaults: the dense-medium separator's; set ρ50 and Ic from test data."),
     UnitType("thickener", "Thickener", ("underflow", "overflow"), (
         _p("underflow_solids_pct", "Underflow solids", "%", 50.0, 1.0, 99.0,
            "All the solids leave in the underflow at this solids content."),),
