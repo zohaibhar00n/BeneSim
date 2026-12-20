@@ -30,8 +30,10 @@
 | P25 | done | 2026-12-01 | 1229 passed | BeneSim 2.0 interface: the kit's design layer merged by hand after P24 (Inter fonts served from static/fonts, ui/benesim.css, header band, wrapping result cards, Home hero with share bar), interface fixes (mill filling what-if without gaps, closed balance error, boxed flowsheet labels with leader lines, fixed Sankey layout, kpi_grid wrap, Karra A in its own card, report legends under the plot, the book-check reading of Home everywhere), page polish (chart heights, Book checks status cards and pills, Report in three steps, Library, Case manager and Help card grids, answer card, empty states, sparklines), every page looked at on screenshots at 1366, 1536 and 1920 px, dark and phone (docs/UI_REVIEW.md, tools/ui_screens.py), docs/DESIGN.md, book checks byte-identical before and after (docs/ui_v2_checks_*.csv), version 1.1, tag v1.1 |
 | P26 | done | 2026-12-02 | 1280 passed | Engineering fixes from the review: physical validity checks (models/validity.py: underflow 55 % warning and 64 % error by volume, circulating load 400 %, Plitt head 25 %, each with its basis; shown on the Hydrocyclone page, in the Flowsheet studio and in the Word report; Validity limits expander; Solids (% by volume) column), uncertainty of reconciled flows (covariance, +- 1 sd, 95 % interval), Plitt (1976) pressure equation and cyclone_plitt_flow (head from the flow, kP, calibration from a measured head; Hydrocyclone page and grinding template switch), Design study page (Plant: 80 points x 2 head modes equal the independent reference grid, scatter chart, export, docs/DESIGN_STUDY.md), sensitivity metrics, Load my lab data (data/own), the 19 Reference checks listed for you, docs/AI_USE.md, Help credit line, tools/make_handin.py (hand-in zip with development/, 1280 tests passed in the unzipped copy), docs/VIVA.md, docs/P26_FOR_ME.md; 40 book checks byte-identical before and after; version 1.2, tag v1.2 |
 | U4 | done | 2026-12-02 | 1280 passed | Release of v1.1 (BeneSim 2.0 interface) and v1.2 (engineering fixes) for Streamlit Community Cloud: checks before publishing (tests, requirements.txt against the imports, static fonts in git, no file over 10 MB, no secrets), .vscode/settings.json out of git and .vscode/ in .gitignore, docs/RELEASES.md, docs/U4_RESULT.md with what to do next, release commit, then git push origin main and --tags (v1.0, v1.1, v1.2); the push result is docs/done/U4.done (pushed) or docs/done/U4.blocked (not pushed) |
+| P27 | done | 2026-12-20 | 1301 passed | Spiral concentrator and shaking table (models/gravity.py: King's partition method, Table 7.1 curve forms, imperfection Eq. 7.8, short circuits Eq. 7.6, cut density by size Eq. 7.53-7.54 with the Table 7.5 shaking-table constants, concentrate at a chosen % solids) in the unit library and the Sensitivity studio; the test count includes P28, run together |
+| P28 | done | 2026-12-20 | 1301 passed | Mineral tracking (models/mineral_tracking.py: each chosen mineral's flow, grade in % or g/t and recovery in every stream, mass pull, and each mineral's balance around every unit) in the Streams tab of the Flowsheet studio, with the Excel sheets Minerals and Mineral balance |
 
-Last test run (U4): `1280 passed`
+Last test run (P28): `1301 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -457,3 +459,17 @@ and what to do next: open the app's address and press Ctrl+F5; after 5 minutes w
 app on share.streamlit.io; on an error, read the log under **Manage app**; then check the dark hero on Home, every
 page, **Load book example** on two tool pages, the Inter fonts, dark mode and a phone. `git status` says "up to date
 with 'origin/main'" when the push worked.
+
+
+## P27 - how to try the spiral and the shaking table
+In the **Flowsheet studio**, open the **Builder** tab and add a unit of type **Spiral concentrator** or **Shaking
+table** (ports: concentrate, tailing). Set the cut density rho50 (t/m³), the imperfection Ic, the size effect and the
+concentrate % solids. In the **Sensitivity studio**, choose **Spiral concentrator** or **Shaking table** (King Table
+10.6 coal) and sweep rho50 to see the mass pull change. The spiral's defaults are placeholders until you set them
+from a lab test or from your MODSIM run (docs/QUESTIONS.md, item 316).
+
+## P28 - how to try mineral tracking
+Solve a circuit whose feed has two or more minerals (for example the rougher-scavenger-cleaner flotation template),
+open the **Streams** tab and the **Mineral tracking** expander, choose the minerals and the ones to show in g/t. The
+table gives every stream's flow, grade and recovery of each mineral; the second table checks each mineral's balance
+around every unit. **Download Excel** adds the sheets Minerals and Mineral balance.

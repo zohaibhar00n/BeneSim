@@ -1179,6 +1179,27 @@ written down so you can change it.
      never changed to make it pass. A fix for you to approve: compare the two saves without meta "modified", or
      give both saves the same clock time in the test.
 
+## P27 - spiral and shaking table (choices to confirm)
+315. **Model.** Both units use the partition method BeneSim already had for the dense-medium separator: King
+     Table 7.1 curve forms, imperfection Ic (Eq. 7.8), short circuits (Eq. 7.6) and the cut density changing with
+     size (Eq. 7.53-7.54). MODSIM describes its gravity separators by the same generalised partition method (R.P.
+     King, MODSIM training note "Manufactured-media gravity separators"). No MODSIM code was seen or copied: MODSIM
+     is copyrighted and not open source.
+316. **No spiral constants.** King Table 7.5 has rows for the water-only cyclone, dense-medium cyclone, shaking table
+     and coal washing drum, but none for a spiral. The spiral therefore starts with no size effect and with the
+     dense-medium unit's defaults (rho50 1.50 t/m3, Ic 0.02, form 3). These are placeholders: set them from a lab
+     spiral test (Prompt 31) or from your MODSIM run.
+317. **Shaking table** starts with the Table 7.5 "shaking table" constants (0.97, 0.3, 7.7) for the cut density by size.
+318. **Water.** The concentrate leaves at the chosen % solids; if the feed has too little water for that, all the
+     water goes to the concentrate and a warning shows. The imperfection Ic does not change with size (Eq. 7.53-7.54
+     move only the cut density).
+
+## P28 - mineral tracking (choices to confirm)
+319. **Grades and recoveries.** The Mineral tracking table (Flowsheet studio, Streams tab) gives each chosen mineral
+     in t/h, its grade in % or in g/t (1 g/t = 10^-6 of the solids by mass) and its recovery from all fresh feeds.
+     Mass pull = stream solids / fresh feed solids. The balance table gives each mineral in and out of every unit;
+     the error is (out - in) / in.
+
 ## Open questions for you (all prompts, as of P26)
 Please answer or confirm these; the item numbers above give the details. They are grouped in fives so you can
 answer one group at a time ("Read docs/P26_FOR_ME.md and ask me the questions one group at a time"); write each
