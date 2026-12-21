@@ -1,0 +1,18 @@
+# Minerals of the Attock placer sand feed (Prompt 29). One row per particle type; the first row is the gangue and
+# takes the rest of the solids. feed_unit: % (of the solids by mass), g/t, or xrf (worked out from data/attock/xrf.csv
+# by models/mineral_feed.py: ilmenite takes all TiO2, zircon all ZrO2, magnetite the Fe left after the other
+# Fe-bearing minerals). status: data, upper bound or placeholder (replace with Task 6 or the instructor's values).
+# Assays (Fe_pct, TiO2_pct, ZrO2_pct, P2O5_pct, REO_pct) are stoichiometric, from the ideal formula with standard
+# atomic weights. Densities: "List of common minerals in order of density", AusIMM Minerals Processing Toolbox
+# (ausimm.com/globalassets/insights-and-resources/minerals-processing-toolbox/mineraldens.pdf), read 20 Dec 2026.
+# chi_m3_kg: mass magnetic susceptibility; conductor: behaviour on a high-tension roll (Tripathy et al., NML India,
+# eprints.nmlindia.org/6303/1/559-563.PDF: ilmenite and rutile conduct; zircon, garnet and monazite do not).
+name,density_t_m3,feed_value,feed_unit,Fe_pct,TiO2_pct,ZrO2_pct,P2O5_pct,REO_pct,Au_pct,chi_m3_kg,conductor,status,basis
+quartz and feldspar,2.65,0,%,,,,,,,,no,data,"rest of the solids; quartz 2.65 (AusIMM); quartz is diamagnetic (chi -0.62e-8 m3/kg, IRM, University of Minnesota, cse.umn.edu/irm/2-classes-magnetic-materials), taken as non-magnetic because the magnetic models need chi of 0 or more"
+other heavies,3.2,2.0,%,,,,,,,,no,placeholder,"Indus sand heavy minerals are mostly amphibole with epidote, minor garnet and pyroxene (Garzanti group, EGU2019-7386); hornblende 3.2 (AusIMM); share until Task 6 sinks are known"
+garnet,4.25,0.2,%,33.66,,,,,,,no,placeholder,"almandine Fe3Al2Si3O12, almandite 4.25 (AusIMM); share until Task 6"
+magnetite,5.18,0,xrf,72.36,,,,,,5.79e-4,yes,upper bound,"Fe3O4, 5.18 (AusIMM); takes the XRF Fe left after ilmenite and garnet (an upper bound, other silicates hold Fe too); chi = kappa 3.0 / 5180 kg/m3, the drum reference of Prompt 19"
+ilmenite,4.7,0,xrf,36.81,52.64,,,,,,yes,data,"FeTiO3, 4.7 (AusIMM); all XRF TiO2 as ilmenite"
+zircon,4.68,0,xrf,,,67.22,,,,,no,data,"ZrSiO4, 4.68 (AusIMM); all XRF ZrO2 as zircon"
+monazite,5.15,0.10,%,,,,30.19,69.81,,,no,placeholder,"CePO4 (REO as Ce2O3); 5.15 = middle of 5.0-5.3 (AusIMM); at most 0.318 % if all XRF P2O5 were monazite, but apatite also holds P"
+gold,19.3,0.5,g/t,,,,,,100,,yes,placeholder,"native gold 15.0-19.3 (AusIMM), pure gold 19.3; no published Attock grade (GSP report not public)"

@@ -30,6 +30,7 @@ from ui.format import unit_symbol
 from ui.inputs import FEED_KEY, LIBERATED_FEED, book_feeds, feed_editor, stored_feeds, stored_streams
 from ui.layout import (empty_state, example_button, page_actions, section, settings_panel, show_error,
                        status_footer)
+from ui.mineral_feed import mineral_feed_editor
 from ui.plant_results import PlantView, first_assay, show_plant_results
 from ui.state import page_key, sent_froth_gamma
 from ui.validity import page_limits, report_lines
@@ -42,7 +43,8 @@ KING_REF = "King Sec. 10.3"
 EXAMPLE_FEED = "King Table 2.1"
 AS_LOADED, EXAMPLE, STORED, EDITOR = "As loaded", f"Example feed ({EXAMPLE_FEED})", "Stored feed", "Feed editor"
 LIBERATED = LIBERATED_FEED  # the grade-class feed kept by the Liberation page
-SOURCES = (AS_LOADED, EXAMPLE, STORED, EDITOR, LIBERATED)
+MINERAL = "Mineral feed (Attock data)"  # the mineral feed editor (Prompt 29)
+SOURCES = (AS_LOADED, EXAMPLE, STORED, EDITOR, LIBERATED, MINERAL)
 TYPE_TITLES = {t.title: k for k, t in LIBRARY.items()}
 PORTS = sorted({p for t in LIBRARY.values() for p in t.ports})
 MM_FROM_UM = 10000.0  # feeds with a top mesh from 10 mm show their sizes in mm
@@ -147,14 +149,17 @@ def example_feed() -> Stream:
                                spec.density_t_m3)
 
 
-def feed_stream(source: str, name: str, loaded: dict[str, Any], editor: Stream | None) -> dict | None:
-    """The stream data of one feed row from its source (None when there is none)."""
+def feed_stream(source: str, name: str, loaded: dict[str, Any], editor: Stream | None,
+                mineral: Stream | None = None) -> dict | None:
+    """The stream data of one feed row from its source (None when there is none); `mineral` is the feed of the
+    mineral feed editor."""
     if source == AS_LOADED:
         return loaded.get(name)
     if source == EXAMPLE:
         return stream_to_dict(example_feed())
     library = stored_streams()
     stream = (st.session_state.get(FEED_KEY) if source == STORED else editor if source == EDITOR
+              else mineral if source == MINERAL
               else stored_feeds().get(LIBERATED_FEED, {}).get("stream") if source == LIBERATED
               else library.get(source))
     return stream_to_dict(stream) if isinstance(stream, Stream) else None
@@ -169,15 +174,19 @@ def feeds_section(spec: Spec) -> list[dict[str, Any]]:
                "Stream": st.column_config.SelectboxColumn(
                    "Stream", options=[*SOURCES, *stored_streams()], required=True, default=EXAMPLE,
                    help="As loaded (from a template or file), the example feed, the feed stored last by another "
-                        "page, the feed editor below, the grade-class feed of the Liberation page (Use as feed) "
-                        "or a feed of the Library.")}
+                        "page, the feed editor below, the grade-class feed of the Liberation page (Use as feed), "
+                        "the mineral feed of the Attock data (several minerals) or a feed of the Library.")}
     with section("Feed", ":material/input:"):
         rows = table_editor("feeds", base, columns)
     editor = feed_editor(key("feed"), book_feeds()[EXAMPLE_FEED]) if any(r["Stream"] == EDITOR for r in rows) \
         else None
+    mineral = None
+    if any(r["Stream"] == MINERAL for r in rows):
+        with section("Mineral feed", ":material/diamond:"):
+            mineral = mineral_feed_editor(key("mineral_feed"))
     loaded = {f["name"]: f["stream"] for f in spec["feeds"]}
     return [{"name": r["Name"], "to": r["Receiving unit"], "stream": feed_stream(r["Stream"], r["Name"], loaded,
-                                                                                    editor)} for r in rows]
+                                                                                    editor, mineral)} for r in rows]
 
 
 def param_input(p: Param, value: Any, widget: str) -> Any:
