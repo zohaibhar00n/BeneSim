@@ -20,9 +20,11 @@ from models.crusher import CONE_REFERENCE_MESHES_MM, CONE_REFERENCE_PASSING, CON
 from models.cyclone import cyclone_plitt, cyclone_plitt_flow
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um, sump
 from models.mill import FIG_10_12, ball_mill
+from models.mineral_feed import DESIGN_PERCENT_SOLIDS, DESIGN_SOLIDS_TPH, attock_feed
 from models.screen import screen_karra
 from models.sizes import SizeGrid, passing_at
 from models.stream import ParticleType, Stream
+from models.unit_library import unit_type
 
 Positions = dict[str, tuple[float, float]]
 Settings = dict[str, dict[str, Any]]
@@ -81,6 +83,36 @@ FLOTATION_DEFAULTS: Settings = {
     "scavenger": {"n_cells": 4, **FLOTATION_BANK},
 }
 WHAT_IF_FACTORS = tuple(np.linspace(0.60, 1.25, 5))  # fresh feed rates as fractions of the base
+# Prompt 30: the wet gravity plant for the Attock placer sand of the CEP (feed of models/mineral_feed.py). Every unit
+# setting is a design choice or a placeholder (docs/QUESTIONS.md items 327-331), to be set from the lab tests or the
+# MODSIM run; none is from the book.
+ATTOCK_UNITS: dict[str, str] = {"scalping screen": "screen", "desliming cyclone": "cyclone_simple",
+                                "spiral sump": "sump", "rougher spiral": "spiral", "cleaner spiral": "spiral",
+                                "LIMS": "magnetic_drum", "shaking table": "shaking_table"}
+ATTOCK_DEFAULTS: Settings = {
+    "feed": {"solids_tph": DESIGN_SOLIDS_TPH, "percent_solids": DESIGN_PERCENT_SOLIDS},
+    "scalping screen": {"aperture_mm": 1.0, "wire_mm": 0.5, "angle_deg": 15.0, "length_m": 3.0, "width_m": 1.5,
+                        "bulk_density": 1600.0, "deck": 1, "wet": True},
+    "desliming cyclone": {"d50c_um": 75.0, "si": 0.5, "bypass": 0.15, "model": "rosin_rammler"},
+    "spiral sump": {"target_percent_solids": 30.0},
+    "rougher spiral": {**unit_type("spiral").defaults, "rho50": 3.0, "Ic": 0.10, "conc_solids_pct": 40.0},
+    "cleaner spiral": {**unit_type("spiral").defaults, "rho50": 3.5, "Ic": 0.08, "conc_solids_pct": 40.0},
+    "LIMS": dict(unit_type("magnetic_drum").defaults),
+    "shaking table": {**unit_type("shaking_table").defaults, "rho50": 10.0, "Ic": 0.05, "conc_solids_pct": 50.0},
+}
+ATTOCK_POSITIONS: Positions = {
+    "fresh feed": (-2.0, 0.0), "scalping screen": (0.0, 0.0), "desliming cyclone": (3.4, 0.0), "spiral sump": (6.4, 0.0),
+    "rougher spiral": (9.4, 0.0), "screen oversize": (0.0, 2.0), "slimes": (3.4, 2.0), "spiral tailing": (11.4, 0.0),
+    "cleaner spiral": (9.4, -4.2), "LIMS": (6.4, -4.2), "shaking table": (3.4, -4.2),
+    "magnetite concentrate": (5.8, -6.2), "LIMS middlings": (7.3, -6.2), "gold concentrate": (1.4, -4.2),
+    "non-magnetic heavy minerals": (3.4, -6.2)}
+ATTOCK_REF = "King Sec. 10.3 (plant), 4.2 (screen), 7.2 (spirals, table), 8.3 (drum)"
+ATTOCK_ASSUMPTION = (
+    "The Attock placer sand of the CEP: 1000 t/d of solids with 80 % water, the instructor's sieve analysis and XRF, "
+    "and the minerals of data/attock (gold 0.5 g/t, monazite 0.10 %, garnet and other heavies are placeholders; "
+    "magnetite is an upper bound). Each mineral has the same share in every size class until the Task 6 sink-float "
+    "gives them by size. The screen, cyclone, spiral and table settings are design choices and placeholders, to be "
+    "set from the lab tests or the MODSIM run; none is from the book.")
 
 
 def merged(defaults: Settings, settings: Mapping[str, Mapping[str, Any]] | None) -> Settings:
@@ -259,6 +291,39 @@ def flotation_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> S
                   _link("scavenger", "tailing", PRODUCT + "final tailing")])
 
 
+def attock_spec(settings: Mapping[str, Mapping[str, Any]] | None = None) -> Spec:
+    """The wet gravity plant for the Attock placer sand: fresh feed -> wet scalping screen (oversize out) ->
+    desliming cyclone (overflow = slimes) -> sump (water to the spirals' % solids) -> rougher spiral (tailing out);
+    rougher concentrate -> cleaner spiral, whose tailing goes back to the sump; cleaner concentrate (heavy mineral
+    concentrate) -> LIMS drum (magnetics = magnetite concentrate, middlings kept apart); its tailing -> shaking table
+    (concentrate = gold concentrate, tailing = non-magnetic heavy minerals). settings over ATTOCK_DEFAULTS: "feed"
+    (solids_tph in t/h, percent_solids) and one dict per unit of ATTOCK_UNITS."""
+    s = merged(ATTOCK_DEFAULTS, settings)
+    fresh = attock_feed(s["feed"]["solids_tph"], s["feed"]["percent_solids"])
+    return _spec("Attock placer sand (wet gravity plant)", fresh, "scalping screen",
+                 [_unit(name, type_key, s[name]) for name, type_key in ATTOCK_UNITS.items()],
+                 [_link("scalping screen", "oversize", PRODUCT + "screen oversize"),
+                  _link("scalping screen", "undersize", "desliming cyclone", "screen undersize"),
+                  _link("desliming cyclone", "overflow", PRODUCT + "slimes"),
+                  _link("desliming cyclone", "underflow", "spiral sump", "cyclone underflow"),
+                  _link("spiral sump", "product", "rougher spiral", "spiral feed"),
+                  _link("rougher spiral", "tailing", PRODUCT + "spiral tailing"),
+                  _link("rougher spiral", "concentrate", "cleaner spiral", "rougher concentrate"),
+                  _link("cleaner spiral", "tailing", "spiral sump", "cleaner tailing"),
+                  _link("cleaner spiral", "concentrate", "LIMS", "heavy mineral concentrate"),
+                  _link("LIMS", "magnetics", PRODUCT + "magnetite concentrate"),
+                  _link("LIMS", "middlings", PRODUCT + "LIMS middlings"),
+                  _link("LIMS", "tailing", "shaking table", "LIMS non-magnetics"),
+                  _link("shaking table", "concentrate", PRODUCT + "gold concentrate"),
+                  _link("shaking table", "tailing", PRODUCT + "non-magnetic heavy minerals")])
+
+
+def attock_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[Flowsheet, Positions]:
+    """The Attock wet gravity plant (attock_spec), drawn in a U: the wet front end on the top row, the concentrate
+    cleaning on the row below."""
+    return build(attock_spec(settings)), dict(ATTOCK_POSITIONS)
+
+
 def fig_10_1_circuit(settings: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[Flowsheet, Positions]:
     """King Fig. 10.1 with splitters (fig_10_1_spec), with the automatic layout."""
     plant = build(fig_10_1_spec(settings))
@@ -278,7 +343,8 @@ class Template:
     recycle (plus more_recycles): the streams whose solids over the fresh feed's give the
     circulating load; size_unit: "um" or "mm", the unit the page shows its sizes in; spec:
     the builder spec of the template; auto_layout: positions from models/builder.layout;
-    assay (e.g. "Cu_pct"), assay_label and tailing: the summary adds grade and recovery.
+    assay (e.g. "Cu_pct"), assay_label and tailing: the summary adds grade and recovery; minerals and
+    minerals_gpt: the particle types the Streams tab tracks to start with, and those shown in g/t.
     """
 
     key: str
@@ -297,6 +363,8 @@ class Template:
     assay: str = ""
     assay_label: str = ""
     tailing: str = ""
+    minerals: tuple[str, ...] = ()
+    minerals_gpt: tuple[str, ...] = ()
 
 
 TEMPLATES: dict[str, Template] = {
@@ -322,6 +390,10 @@ TEMPLATES: dict[str, Template] = {
         "not from the book. Without entrainment in the model, cleaning cannot reject non-floating gangue, so "
         "the cleaner raises recovery but not grade.", flotation_spec, True, ("cleaner tailing",), "Cu_pct",
         "Cu", "final tailing"),
+    "attock_placer": Template(
+        "attock_placer", "Attock placer sand (wet gravity plant)", attock_circuit, ATTOCK_DEFAULTS, "fresh feed",
+        "cleaner tailing", "gold concentrate", ATTOCK_REF, "mm", ATTOCK_ASSUMPTION, attock_spec, False, (), "Au_pct",
+        "Au", "spiral tailing", ("magnetite", "monazite", "gold"), ("gold",)),
 }
 
 

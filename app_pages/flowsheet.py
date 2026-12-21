@@ -64,11 +64,12 @@ def library_fields(type_key: str, names: tuple[str, ...] | None = None) -> dict[
 
 
 BANK_FIELDS = library_fields("flotation_bank", ("n_cells", "v_cell_m3", "gamma", "conc_solids_pct"))
+SUMP_FIELDS = {"target_percent_solids": Field("Target solids (% by mass)", 5.0, 95.0, 0.5, "%.1f",
+                                              "The sump adds water to reach this; none when the pulp is already wetter.")}
+GRAVITY_FIELDS = ("rho50", "form", "Ic", "conc_solids_pct")
 FIELDS: dict[str, dict[str, dict[str, Field]]] = {
     "grinding": {"feed": FEED_FIELDS,
-                 "sump": {"target_percent_solids": Field(
-                     "Target solids (% by mass)", 5.0, 95.0, 0.5, "%.1f",
-                     "The sump adds water to reach this; none when the pulp is already wetter.")},
+                 "sump": SUMP_FIELDS,
                  "cyclones": {**library_fields("cyclone_plitt"), "kP": KP_FIELD},
                  "ball mill": library_fields("ball_mill")},
     "crushing": {"feed": FEED_FIELDS, "screen": library_fields("screen"),
@@ -77,6 +78,13 @@ FIELDS: dict[str, dict[str, dict[str, Field]]] = {
                                         for unit in ("classifier", "rougher", "scavenger", "cleaner")}},
     "flotation_circuit": {"feed": {name: FEED_FIELDS[name] for name in ("solids_tph", "percent_solids")},
                           "rougher": BANK_FIELDS, "cleaner": BANK_FIELDS, "scavenger": BANK_FIELDS},
+    "attock_placer": {"feed": {name: FEED_FIELDS[name] for name in ("solids_tph", "percent_solids")},
+                      "scalping screen": library_fields("screen"),
+                      "desliming cyclone": library_fields("cyclone_simple"), "spiral sump": SUMP_FIELDS,
+                      "rougher spiral": library_fields("spiral", GRAVITY_FIELDS),
+                      "cleaner spiral": library_fields("spiral", GRAVITY_FIELDS),
+                      "LIMS": library_fields("magnetic_drum"),
+                      "shaking table": library_fields("shaking_table", GRAVITY_FIELDS)},
 }
 # Unit results shown in the table: (unit, result name, label, unit of the value).
 HEAD_RESULTS = [("cyclones", "head_m", "Cyclone feed head H (Plitt 1976)", "m"),
@@ -98,6 +106,12 @@ UNIT_RESULTS: dict[str, list[tuple[str, str, str, str]]] = {
     "fig_10_1": [],
     "flotation_circuit": [(unit, "mass_pull_pct", f"{unit.capitalize()} mass pull", "%")
                           for unit in ("rougher", "cleaner", "scavenger")],
+    "attock_placer": [("scalping screen", "d50", "Screen cut size d50", "mm"),
+                      ("scalping screen", "efficiency", "Screen efficiency", ""),
+                      ("desliming cyclone", "d50c", "Cyclone cut size d50c", "um"),
+                      ("spiral sump", "water_added_tph", "Water added at the sump", "t/h"),
+                      *[(unit, "mass_pull_pct", f"{unit.capitalize()} mass pull", "%")
+                        for unit in ("rougher spiral", "cleaner spiral", "shaking table")]],
 }
 
 NOTES = """
@@ -137,6 +151,16 @@ NOTES = """
   the residence time from the tailing flow (King Sec. 9.8). Each rate class is its own particle
   type, so the streams carry the rate classes round the recycles. Without entrainment in the
   model, cleaning cannot reject non-floating gangue, so the cleaner raises recovery but not grade.
+- **Attock placer sand (wet gravity plant, the CEP):** fresh feed (1000 t/d of solids with 80 % water, the
+  instructor's sieve analysis and XRF, minerals of data/attock) goes to a wet scalping screen (1 mm); the undersize
+  goes to a desliming cyclone (d50c 75 µm, overflow = slimes) and a sump (water to 30 % solids), then to the rougher
+  spiral (tailing out) and the cleaner spiral, whose tailing returns to the sump. The cleaner concentrate goes to a
+  LIMS drum (magnetics = magnetite concentrate, middlings kept apart); its tailing goes to a shaking table (concentrate = gold
+  concentrate, tailing = non-magnetic heavy minerals with the monazite, ilmenite and zircon). Spirals and table use
+  King's partition method (Sec. 7.2), the drum Sec. 8.3. Gold 0.5 g/t, monazite, garnet and other heavies are
+  placeholders, and every mineral has the same share in each size class until the Task 6 sink-float gives them by
+  size. All unit settings are design choices or placeholders, to be set from the lab tests or the MODSIM run.
+  Gold recovery and grade on the cards use Au (the gold particles taken as pure gold).
 - **Feed head of the cyclones (grinding circuit):** "Fixed (King)" uses the head H of King Example 10.2
   (3.81 m) whatever the flow. "From flow (Plitt 1976)" takes the head from the cyclones' own feed with Plitt's
   pressure equation (L.R. Plitt, CIM Bulletin 69(776), 1976, as given on the SysCAD help page "Cyclone"):
@@ -195,7 +219,7 @@ def unit_settings(template_key: str) -> dict[str, dict[str, Any]]:
     settings: dict[str, dict[str, Any]] = {}
     for unit, fields in FIELDS[template_key].items():
         box = section("Feed", ":material/input:") if unit == "feed" else \
-            st.expander(unit.capitalize(), icon=":material/precision_manufacturing:")
+            st.expander(unit[:1].upper() + unit[1:], icon=":material/precision_manufacturing:")
         with box:
             calibrated = (factor_choice(widget_key(template_key, unit, "factor_source"))
                           if (template_key, unit) == CALIBRATED_UNIT else None) or {}
@@ -289,7 +313,7 @@ def plant_view(inp: Inputs, params: dict[str, Any], result: FlowsheetResult) -> 
     plant, positions = t.build(params["settings"])
     routes = layout(plant).routes if t.auto_layout else None
     return PlantView(PAGE, TITLE, t.king_ref, plant, result, positions, routes, t.size_unit, f"Flowsheet: {t.title}",
-                     t.product, (t.recycle, *t.more_recycles), t.assay, t.assay_label)
+                     t.product, (t.recycle, *t.more_recycles), t.assay, t.assay_label, t.minerals, t.minerals_gpt)
 
 
 def size_chart(t: Template, result: FlowsheetResult) -> dict | None:
