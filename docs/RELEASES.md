@@ -3,6 +3,23 @@
 Each version is a git tag. The public app on Streamlit Community Cloud runs the `main` branch of
 https://github.com/zohaibhar00n/BeneSim, so it shows the newest version a few moments after a push.
 
+## v1.3 - 2026-12-21
+Whole-plant gravity concentration for the Attock placer sand CEP, and a page to set BeneSim beside MODSIM
+(prompts P27 to P31). No book value changed: the 40 book checks give the same results.
+- **Spiral concentrator and shaking table** in the unit library and the Sensitivity studio, with King's
+  partition method (Sec. 7.2: Table 7.1 curve forms, imperfection Eq. 7.8, short circuits Eq. 7.6, cut
+  density by size Eq. 7.53-7.54, the Table 7.5 shaking-table constants).
+- **Mineral tracking.** The Streams tab of the Flowsheet studio follows each chosen mineral through every
+  stream (t/h, grade in % or g/t, recovery) and checks its balance around every unit.
+- **Mineral feed.** A feed of several minerals with densities, assays and shares in %, g/t or from an XRF
+  analysis, the same in every size class or by size from a sink-float test; the Attock placer sand data
+  (sieve analysis, XRF, minerals with their sources) in data/attock.
+- **Attock placer template.** A wet gravity plant (screen, desliming cyclone, rougher and cleaner spirals,
+  LIMS drum, shaking table) with gold grade and recovery on the cards; its settings are placeholders until
+  the lab tests (docs/QUESTIONS.md 327-331).
+- **Compare with MODSIM** (Evidence): MODSIM's stream table beside BeneSim's, stream by stream, with the
+  differences, a parity chart, report and Excel; docs/MODSIM_MAPPING.md lists the inputs to set the same in
+  both programs.
 ## v1.2 - 2026-12-02 (published 2026-12-02, together with v1.1)
 Engineering fixes from the review (prompt P26). No book value changed: the 40 book checks give the
 same results before and after.

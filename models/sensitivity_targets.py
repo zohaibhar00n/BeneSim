@@ -236,6 +236,8 @@ RESULT_METRICS: dict[str, tuple[tuple[str, str, str, str, float], ...]] = {
                            ("pressure_kpa", "pressure_kpa", "Feed pressure", "kPa", 1.0)),
     "ball_mill": (("specific_energy", "specific_energy", "Specific energy", "kWh/t", 1.0),),
     "flotation_bank": (("mass_pull_pct", "mass_pull", "Mass pull", "%", 1.0),),
+    "spiral": (("mass_pull_pct", "mass_pull", "Mass pull", "%", 1.0),),
+    "shaking_table": (("mass_pull_pct", "mass_pull", "Mass pull", "%", 1.0),),
 }
 
 
@@ -356,6 +358,8 @@ UNIT_FEEDS: dict[str, Callable[[], tuple[str, Stream]]] = {
     "flotation_bank": lambda: ("Prompt 10 flotation feed", flotation_feed(100.0, 30.0)),
     "magnetic_drum": lambda: ("magnetite grade classes", magnetite_feed(grinding_feed())),
     "jig": lambda: ("King Table 10.6 coal", coal_feed()),
+    "spiral": lambda: ("King Table 10.6 coal", coal_feed()),
+    "shaking_table": lambda: ("King Table 10.6 coal", coal_feed()),
     "thickener": lambda: ("grinding fresh feed", grinding_feed()),
     "separator_by_type": lambda: ("grinding fresh feed", grinding_feed()),
     "pass_through": lambda: ("grinding fresh feed", grinding_feed()),

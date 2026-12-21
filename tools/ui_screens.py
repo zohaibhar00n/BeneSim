@@ -31,6 +31,7 @@ SIZES = {1366: 768, 1536: 864, 1920: 1080}
 # USER_GUIDE.md names that are not simply the page file name
 # Pages without a book example: the button that fills them for a screenshot
 PREPARE = {"book_checks": "Run all checks", "cases": "Load demo project", "library": "Load demo project",
+           "modsim_compare": "Load example",
            "report": "Load demo project"}
 RUN_AFTER = {"design_study"}  # pages whose results wait for their Run button (P26)
 GUIDE_EXTRA = {"page_layout": ("hydrocyclone", None), "flowsheet_overview": ("flowsheet", None),

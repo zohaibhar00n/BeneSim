@@ -14,6 +14,7 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from models.flowsheet import Flowsheet, FlowsheetResult, p80_um
+from models.mineral_tracking import fresh_feed_tph, mineral_balance, mineral_table
 from models.plant import (ASSAY_BASIS, WATER_COLUMN, assay_names, convergence_frames, plant_kpis, sankey_bases,
                           sankey_data, stream_summary, water_balance)
 from models.stream import Stream
@@ -62,6 +63,8 @@ class PlantView:
     recycles: tuple[str, ...] = ()
     assay: str = ""
     assay_label: str = ""
+    minerals: tuple[str, ...] = ()
+    minerals_gpt: tuple[str, ...] = ()
 
     def key(self, name: str) -> str:
         """Widget key on this tab."""
@@ -341,8 +344,46 @@ STREAM_HELP = {"Solids (%)": "Solids by mass of the pulp.",
                "D50": "Size that 50 % of the solids pass.", "D80": "Size that 80 % of the solids pass."}
 
 
+GPT_BELOW = 1e-4  # minerals under 0.01 % of the fresh feed (100 g/t) start in g/t
+
+
+def mineral_choice(view: PlantView) -> tuple[list[str], list[str]]:
+    """The minerals to track and those shown in g/t, chosen by the user (the view's minerals,
+    or every particle type, to start with)."""
+    names = list(view.result.streams[view.result.feeds[0]].type_names)
+    feed = fresh_feed_tph(view.result)
+    start = [m for m in view.minerals if m in names] or names
+    small = list(view.minerals_gpt) or [n for n, t in zip(names, feed) if feed.sum() > 0 and t / feed.sum() < GPT_BELOW]
+    chosen = st.multiselect("Minerals to track", names, default=start, key=view.key("minerals"),
+                            help="Particle types whose flow, grade and recovery are followed through every stream.")
+    gpt = st.multiselect("Grades in g/t", names, default=[n for n in small if n in names], key=view.key("minerals_gpt"),
+                         help="Minerals whose grade is shown in grams per tonne instead of %, e.g. gold.")
+    return chosen, gpt
+
+
+def mineral_section(view: PlantView) -> dict[str, pd.DataFrame]:
+    """Mineral tracking when the plant carries several particle types: the chosen minerals' t/h,
+    grade and recovery in every stream, and their balance around every unit. Returns the tables
+    for the Excel download."""
+    if len(view.result.streams[view.result.feeds[0]].types) < 2:
+        return {}
+    with st.expander("Mineral tracking", expanded=True, icon=":material/diamond:"):
+        chosen, gpt = mineral_choice(view)
+        if not chosen:
+            st.info("Choose at least one mineral to track.")
+            return {}
+        table = mineral_table(view.plant, view.result, chosen, [m for m in gpt if m in chosen])
+        show_table(table)
+        st.caption("Grade: the mineral's share of the stream's solids. Recovery: its flow over its flow in the "
+                   "fresh feed. Mass pull: the stream's solids over the fresh feed solids.")
+        balance = mineral_balance(view.plant, view.result, chosen)
+        st.markdown("**Balance of each mineral around each unit**")
+        show_table(balance)
+    return {"Minerals": table, "Mineral balance": balance}
+
+
 def streams_tab(view: PlantView) -> None:
-    """The stream table with units and formats, and its Excel download."""
+    """The stream table with units and formats, mineral tracking, and their Excel download."""
     table = streams_frame(view)
     columns = {c: st.column_config.NumberColumn(unit_symbol(c), help=STREAM_HELP.get(c, STREAM_HELP.get(c.split(" (")[0])))
                for c in table.columns if c != "Stream"}
@@ -350,7 +391,8 @@ def streams_tab(view: PlantView) -> None:
     st.dataframe(fmt_table(table, percent), hide_index=True,
                  width="stretch", column_config={"Stream": st.column_config.TextColumn("Stream", pinned=True),
                                                  **columns})
-    excel_download({"Streams": table}, f"BeneSim_{view.page}_streams", f"{view.title}: streams",
+    minerals = mineral_section(view)
+    excel_download({"Streams": table, **minerals}, f"BeneSim_{view.page}_streams", f"{view.title}: streams",
                    key=view.key("streams_excel"))
 
 

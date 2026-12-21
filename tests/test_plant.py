@@ -131,7 +131,7 @@ def test_sankey_balances(key: str) -> None:
             assert abs(flow_in - flow_out) <= 1e-9 * max(flow_in, flow_out, 1e-300)
     water = sankey_data(plant, result, "water")
     has_water_node = any(n["name"] == WATER_NODE for n in water["nodes"])
-    assert has_water_node == (key == "grinding")
+    assert has_water_node == (key in ("grinding", "attock_placer"))  # the templates whose sump adds water (P30)
 
 
 def test_sankey_nodes_and_kinds(grinding) -> None:

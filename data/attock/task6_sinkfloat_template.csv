@@ -1,0 +1,18 @@
+# Task 6 sink-float of the spiral feed (Attock placer sand). Fill one row per size class, coarse to fine, in grams.
+# liquid_density_t_m3: density of the heavy liquid used (for example bromoform 2.89). floats_g + sinks_g = mass_g.
+# magnetic_sinks_g: the sinks a hand magnet picks up (magnetite); leave empty if not measured.
+# models/mineral_feed.py turns the table into the mineral shares of each size class (Prompt 29).
+size_from_mm,size_to_mm,mass_g,floats_g,sinks_g,magnetic_sinks_g,liquid_density_t_m3,notes
+1.414,1.000,,,,,,
+1.000,0.894,,,,,,
+0.894,0.710,,,,,,
+0.710,0.590,,,,,,
+0.590,0.420,,,,,,
+0.420,0.295,,,,,,
+0.295,0.219,,,,,,
+0.219,0.149,,,,,,
+0.149,0.125,,,,,,
+0.125,0.106,,,,,,
+0.106,0.100,,,,,,
+0.100,0.075,,,,,,
+0.075,0,,,,,,

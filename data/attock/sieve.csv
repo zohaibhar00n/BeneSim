@@ -1,0 +1,18 @@
+# Source: instructor's sieve analysis of the Attock placer sand sample (495.1 g in all), CEP Mineral Processing,
+# MINE-390, UET Lahore, December 2026. retained_pct = weight % retained on the mesh (pan = finer than 75 um).
+# The weight % add up to 100.02 as printed; BeneSim scales them to 100. The class above 1 mm gets a top mesh one
+# root-2 step larger (1.414 mm), the feed editor's rule (King Sec. 2.2).
+mesh_mm,retained_pct
+1.000,12.72
+0.894,2.02
+0.710,0.61
+0.590,3.64
+0.420,6.87
+0.295,18.18
+0.219,19.19
+0.149,17.98
+0.125,1.82
+0.106,8.08
+0.100,0.02
+0.075,0.61
+0,8.28
