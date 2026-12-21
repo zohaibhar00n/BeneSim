@@ -32,8 +32,11 @@
 | U4 | done | 2026-12-02 | 1280 passed | Release of v1.1 (BeneSim 2.0 interface) and v1.2 (engineering fixes) for Streamlit Community Cloud: checks before publishing (tests, requirements.txt against the imports, static fonts in git, no file over 10 MB, no secrets), .vscode/settings.json out of git and .vscode/ in .gitignore, docs/RELEASES.md, docs/U4_RESULT.md with what to do next, release commit, then git push origin main and --tags (v1.0, v1.1, v1.2); the push result is docs/done/U4.done (pushed) or docs/done/U4.blocked (not pushed) |
 | P27 | done | 2026-12-20 | 1301 passed | Spiral concentrator and shaking table (models/gravity.py: King's partition method, Table 7.1 curve forms, imperfection Eq. 7.8, short circuits Eq. 7.6, cut density by size Eq. 7.53-7.54 with the Table 7.5 shaking-table constants, concentrate at a chosen % solids) in the unit library and the Sensitivity studio; the test count includes P28, run together |
 | P28 | done | 2026-12-20 | 1301 passed | Mineral tracking (models/mineral_tracking.py: each chosen mineral's flow, grade in % or g/t and recovery in every stream, mass pull, and each mineral's balance around every unit) in the Streams tab of the Flowsheet studio, with the Excel sheets Minerals and Mineral balance |
+| P29 | done | 2026-12-21 | 1342 passed | Mineral feed (models/mineral_feed.py, ui/mineral_feed.py): a feed of several minerals with densities, assays and shares in %, g/t or from the XRF, the same in every size class or by size from a Task 6 sink-float table; the Attock placer sand data in data/attock (instructor's sieve analysis and XRF, minerals with sources, blank Task 6 form); a builder feed source "Mineral feed (Attock data)"; the test count includes P30 and P31, run together |
+| P30 | done | 2026-12-21 | 1342 passed | Attock placer template (models/templates.py): wet scalping screen, desliming cyclone, sump, rougher and cleaner spirals, LIMS drum and shaking table on the Attock feed, drawn in a U; cards with Au grade and recovery, magnetite, monazite and gold tracked; every unit setting is a design choice or placeholder (docs/QUESTIONS.md 327-331) |
+| P31 | done | 2026-12-21 | 1342 passed | Compare with MODSIM (models/modsim_compare.py, app_pages/modsim_compare.py, Evidence): a template solved by BeneSim beside MODSIM's stream table (CSV with BeneSim's column names, blank form to download), streams matched by name and editable, differences in units and %, parity and difference charts, report and Excel; docs/MODSIM_MAPPING.md lists every input to set the same in MODSIM |
 
-Last test run (P28): `1301 passed`
+Last test run (P31): `1342 passed`
 
 ## How to open the app
 Double-click `run_app.bat` in the BeneSim folder, or type in a terminal in this folder:
@@ -473,3 +476,30 @@ Solve a circuit whose feed has two or more minerals (for example the rougher-sca
 open the **Streams** tab and the **Mineral tracking** expander, choose the minerals and the ones to show in g/t. The
 table gives every stream's flow, grade and recovery of each mineral; the second table checks each mineral's balance
 around every unit. **Download Excel** adds the sheets Minerals and Mineral balance.
+
+## P29 - how to try the mineral feed
+In the **Flowsheet studio**, open the **Builder** tab; in **Feed**, set a feed's source to **Mineral feed (Attock
+data)**. The **Mineral feed** section starts from the Attock placer sand: the instructor's sieve analysis and XRF,
+and the minerals of data/attock/minerals.csv. Edit a mineral's density or share (in %, g/t, or "xrf" to work it out
+from the XRF), the feed rate (t/h) and the % solids; the table under it gives each mineral's share in % and g/t, and
+the note lists the placeholders. When your Task 6 results are in, fill data/attock/task6_sinkfloat_template.csv and
+upload it under **Sink-float by size class**: the minerals then get their own share in each size class. **Keep in
+Library** stores the feed for every tool and the project file.
+
+## P30 - how to try the Attock template
+In the **Flowsheet studio**, **Templates** tab, choose **Attock placer sand (wet gravity plant)**. It solves at once:
+the cards give the gold concentrate, the circulating load, the Au grade and the Au recovery. **Streams** tracks
+magnetite, monazite and gold (in g/t) through every stream, with each mineral's balance around every unit; **Diagram**
+draws the plant. Change a unit under its name on the left (for example the spirals' rho50 and Ic) and press **Run**.
+In the **Builder** tab, **Start from template** copies the plant so you can change its circuit to match your MODSIM
+flowsheet; in the **Sensitivity studio**, the group **Flowsheets** has the template for sweeps and two-way maps
+(Task 5). The unit settings are placeholders until your lab tests (docs/QUESTIONS.md, items 327-331).
+
+## P31 - how to compare with MODSIM
+Open **Compare with MODSIM** (Evidence) and press **Load example**: the Attock template is compared with its own
+results rounded to 4 significant figures, so every difference is small. For your CEP: set up MODSIM with the inputs of
+docs/MODSIM_MAPPING.md, solve it, then on this page choose the plant and the minerals, press **Download blank form**,
+copy MODSIM's stream values into it and upload it under **Upload CSV**. The cards give the streams and values
+compared, the mean and largest difference and the share within the agreement limit; **Charts** has the parity chart
+of the solids and the difference of each stream; **Table** lets you change which MODSIM stream matches which BeneSim
+stream. **Add to report** and **Download Excel** take the comparison into your report.

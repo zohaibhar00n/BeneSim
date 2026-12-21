@@ -1200,6 +1200,62 @@ written down so you can change it.
      Mass pull = stream solids / fresh feed solids. The balance table gives each mineral in and out of every unit;
      the error is (out - in) / in.
 
+## P29 - mineral feed and Attock data (choices to confirm)
+320. **Attock data files.** data/attock holds the instructor's sieve analysis (13 classes, 495.1 g), the XRF and the
+     minerals with the source of every value. The +1 mm class gets a top mesh of 1.414 mm (the feed editor's root-2
+     rule, King Sec. 2.2); the real top size of that class is not known. Its weight % add up to 100.02 and are scaled
+     to 100.
+321. **Shares from the XRF** (a normative calculation from the ideal formulas): ilmenite takes all the TiO2 (0.1964 %),
+     zircon all the ZrO2 (0.00506 %), and magnetite the Fe left after ilmenite and garnet (0.5195 %). The magnetite
+     share is an upper bound, because amphibole and other silicates also hold Fe. A hand-magnet split of the Task 6
+     sinks gives the real value.
+322. **Placeholders** until Task 6 or your instructor gives values: other heavies 2.0 % at 3.2 t/m3 (Indus heavy
+     minerals are mostly amphibole with epidote, minor garnet and pyroxene), garnet 0.2 %, monazite 0.10 % (at most
+     0.318 % if all the P2O5 were monazite, but apatite also holds P) and gold 0.5 g/t (no published Attock grade).
+323. **Densities** from the AusIMM "List of common minerals in order of density": quartz 2.65, hornblende 3.2,
+     almandite 4.25, ilmenite 4.7, zircon 4.68, magnetite 5.18, monazite 5.0-5.3 (5.15 used), gold 15.0-19.3 (19.3,
+     pure gold, used; placer gold with silver is lighter).
+324. **Quartz is non-magnetic in BeneSim.** It is diamagnetic (-0.62e-8 m3/kg, IRM Minnesota), but King's magnetic
+     models need chi of 0 or more. Magnetite's chi is kappa 3.0 / 5,180 kg/m3 = 5.79e-4 m3/kg, the drum reference of
+     Prompt 19.
+325. **data/minerals.csv is unchanged.** Its test holds only the King prompt values, and it already has King's
+     magnetite at 5,010 kg/m3, so the Attock minerals have their own file.
+326. **Sink-float to shares by size.** From a Task 6 table, magnetite in each class = the sinks a hand magnet picks up;
+     the other heavies = the sinks minus magnetite minus the other named minerals at their overall shares. Every
+     mineral but the gangue is taken as a sink (denser than the heavy liquid).
+
+## P30 - Attock placer template (choices to confirm)
+327. **Circuit.** A wet gravity plant only: wet scalping screen, desliming cyclone, sump, rougher and cleaner spirals
+     (cleaner tailing back to the sump), LIMS drum for magnetite, shaking table for gold. The non-magnetic heavy
+     mineral concentrate (monazite, ilmenite, zircon, garnet) is a product for a later dry plant, which is not
+     modelled (no electrostatic, WHIMS or dryer units, to keep BeneSim to what the MODSIM comparison needs). The LIMS
+     middlings are a product of their own (0 t/h with this feed, because only magnetite has a susceptibility).
+328. **Design choices, not from the book or a source:** screen 1 mm aperture, 0.5 mm wire, 15 deg, 3 m x 1.5 m, wet,
+     bulk density 1,600 kg/m3; cyclone d50c 75 um (the usual lower limit of spirals), sharpness 0.5, bypass 0.15;
+     sump to 30 % solids (spiral feed); spiral and table concentrates at 40 % and 50 % solids. Change them to match
+     your MODSIM run.
+329. **Placeholders until the lab tests or MODSIM:** rougher spiral rho50 3.0 t/m3, Ic 0.10; cleaner spiral rho50 3.5,
+     Ic 0.08; shaking table rho50 10, Ic 0.05 with King's Table 7.5 size effect; LIMS = the drum defaults of
+     Prompt 19. With these the table concentrate is 88 % Au (too sharp for a real table) and gold recovery 78.7 %.
+330. **Even shares by size.** Every mineral has the same share in each size class until Task 6 gives them by size, so
+     the screen oversize (14.7 %) and the slimes (6.6 %) take the same share of the gold, magnetite and monazite as
+     of the quartz. Real placer gold is mostly fine, so the gold lost to the oversize is overstated.
+331. **Au assay and diagram.** The gold particles carry Au_pct 100 (pure gold) so the cards show Au grade and
+     recovery; placer gold holds some silver. The diagram has fixed positions in a U; with 16 streams in the 560 px
+     drawing a few stream labels touch (as in King Fig. 10.1); every stream can be opened in the inspector.
+
+## P31 - Compare with MODSIM (choices to confirm)
+332. **MODSIM table format.** MODSIM's export format could not be read here (MODSIM is not on this computer and its
+     manual is not reachable), so the page takes a CSV with BeneSim's own column names; **Download blank form**
+     gives it. If your MODSIM export has other names, rename the columns in the CSV.
+333. **Which run.** The page solves the template with the settings of its last run in the Flowsheet studio (or its
+     defaults); a builder flowsheet is not offered yet.
+334. **Agreement limit 5 %** (engineering judgement - adjustable). Difference (%) is of MODSIM's value; when MODSIM
+     gives 0 and BeneSim does not, the % is left empty and the value counts as outside the limit.
+335. **Example.** BeneSim's own results rounded to 4 significant figures stand in for a MODSIM report, so the
+     example only shows the method; it is not MODSIM data. docs/MODSIM_MAPPING.md lists every input to set the same
+     in both programs.
+
 ## Open questions for you (all prompts, as of P26)
 Please answer or confirm these; the item numbers above give the details. They are grouped in fives so you can
 answer one group at a time ("Read docs/P26_FOR_ME.md and ask me the questions one group at a time"); write each
