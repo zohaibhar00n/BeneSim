@@ -3,7 +3,7 @@
 APP_NAME = "BeneSim"
 APP_TAGLINE = "Mineral Processing Simulation Suite"
 APP_HEADLINE = "Simulate a concentrator, unit by unit and as a whole plant"  # Home hero title
-APP_VERSION = "1.2"  # P26: validity limits, uncertainty, cyclone head, design study (git tag v1.2)
+APP_VERSION = "1.3"  # P27-P31: spirals, tables, mineral tracking, Attock template, compare with MODSIM (git tag v1.3)
 AUTHOR = "Zohaib"
 REG_NO = "2023-MIN-06"
 DEPARTMENT = "Department of Mining Engineering, UET Lahore"

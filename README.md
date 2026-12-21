@@ -21,9 +21,11 @@ cards on every tool page, light and dark themes, and pages checked at three scre
   - Comminution: Crushers (jaw, gyratory, cone), Grinding mill (power, ball-mill product, Bond)
   - Separation: Dense-medium separation, Jig stratification, Magnetic separation, Flotation, Bubbles and
     froth, Thickening and filtration
-- **Flowsheet studio**: grinding, crushing, King Fig. 10.1 and flotation templates; a builder with a
+- **Flowsheet studio**: grinding, crushing, King Fig. 10.1, flotation and Attock placer (spirals, LIMS, shaking table)
+  templates; a builder with a
   unit library and a drag-and-drop canvas; sequential modular solution of recycles; Overview, Diagram with
-  a stream inspector, Sankey, Streams, Water balance and Convergence tabs.
+  a stream inspector, Sankey, Streams (with each mineral's flow, grade and recovery), Water balance and Convergence
+  tabs; feeds of several minerals from a sieve analysis, an XRF and a sink-float test.
 - **Mass balance and calibration**: least-squares flow reconciliation with the chi-square test and the
   uncertainty (+- 1 sd, 95 % interval) of every reconciled flow, the two-product formula, and Plitt
   calibration from a cyclone survey.
@@ -34,6 +36,8 @@ cards on every tool page, light and dark themes, and pages checked at three scre
   my design limits, in both head modes (docs/DESIGN_STUDY.md).
 - **Sensitivity studio**: one-way sweeps, two-way maps, tornado charts and goal seek on any model, unit or
   flowsheet.
+- **Compare with MODSIM**: MODSIM's stream table beside BeneSim's for the same plant, with the differences and a
+  parity chart (docs/MODSIM_MAPPING.md).
 - **Projects, Library and Case manager**: save and open a whole session as a .benesim file, a feed and
   mineral library, and side-by-side comparison of saved cases.
 - **Book checks**: 40 checks: 14 match King's printed result, 7 differ for a documented reason (mostly slips
@@ -73,7 +77,7 @@ guide is docs/USER_GUIDE.md.
 .venv/Scripts/python.exe -m pytest -q
 ```
 
-About 1,100 tests: every model against its equations and the book examples, and every page in Streamlit's
+About 1,350 tests: every model against its equations and the book examples, and every page in Streamlit's
 AppTest with its book example loaded (about five minutes).
 
 ## Folder structure

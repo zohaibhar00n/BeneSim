@@ -316,10 +316,11 @@ Sec. 10.3. It has two tabs, **Templates** and **Builder**, which share the same 
 
 **Templates.** Choose a ready-made plant under **Template**: the **grinding circuit** of King Examples
 10.2-10.4 (sump, three cyclones, ball mill), the **crushing circuit** (screen and cone crusher), **King
-Fig. 10.1 (splitters)** and **Rougher-scavenger-cleaner flotation**. Change a unit in its expander and
-press **Run**. Try: the grinding circuit gives **163.2 t/h** of product and a circulating load of
+Fig. 10.1 (splitters)**, **Rougher-scavenger-cleaner flotation** and **Attock placer sand (wet gravity
+plant)** of the CEP. Change a unit in its expander and press **Run**. Try: the grinding circuit gives **163.2 t/h** of product and a circulating load of
 **238.5 %** (check RG-7.1); the crushing circuit 89.4 % (check RG-7.2); the flotation circuit 90.0 %
-recovery (check RG-7.3).
+recovery (check RG-7.3); the Attock placer plant 78.7 % gold recovery with its placeholder settings
+(docs/QUESTIONS.md 327-331).
 
 **Validity messages.** The grinding template now shows a red message: its cyclone underflow holds 87.5 %
 solids by mass, which is 66.7 % by volume, denser than a random packing of equal spheres (about 64 %), so a
@@ -335,10 +336,12 @@ fixed head, the Overview says how much head Plitt's pressure equation would need
 
 **Builder.** Build your own plant: the **Feed** table, the **units** table (name and type from the unit
 library: splitter, sump, screen, hydrocyclones, crushers, ball mill, dense-medium separator, flotation
-bank, thickener, magnetic drum, jig, and more), **Unit to edit** for a unit's parameters, and the
+bank, thickener, magnetic drum, jig, spiral concentrator, shaking table, and more), **Unit to edit** for a unit's parameters, and the
 **connections** (to a unit, or "product: <name>"). **Start from template** copies a template in. Press
 **Check** for a list of problems in plain words, then **Solve**. **Save flowsheet (JSON)** and **Open
-flowsheet (JSON)** keep the plant as a file. Under **View**, **Canvas** lets you drag units, draw a
+flowsheet (JSON)** keep the plant as a file. A feed's source **Mineral feed (Attock data)** opens the mineral
+feed: the Attock sieve analysis, XRF and minerals, each mineral's density and share (in %, g/t or from the XRF),
+and **Sink-float by size class** for the Task 6 results. Under **View**, **Canvas** lets you drag units, draw a
 connection between two units or delete one with a right-click.
 
 ![Flowsheet builder](screenshots/flowsheet_builder.png)
@@ -351,7 +354,9 @@ connection between two units or delete one with a right-click.
   size curve and particle types, with **Use as feed in other tools** and **Add stream to report**. Try:
   the cyclone underflow of the grinding circuit carries **389.2 t/h** of solids at 87.5 % solids.
 - **Sankey** - the flows of solids, water or a metal as bands whose width is the flow.
-- **Streams** - every stream in one table, with an Excel download.
+- **Streams** - every stream in one table, with an Excel download. For a feed of several minerals,
+  **Mineral tracking** gives each chosen mineral's t/h, grade (% or g/t) and recovery in every stream and
+  checks its balance around every unit. Try: in the Attock template, gold is 0.5 g/t in the fresh feed.
 - **Water balance** - water in (feeds, water added at sumps) and out (products). Try: 40.8 t/h in the feed
   plus 176.8 t/h added at the sump = 217.6 t/h out.
 - **Convergence** - the change at each pass of the solver (the grinding circuit settles in 103 passes).
@@ -411,6 +416,18 @@ report** or **Download Excel**. Try: after **Load demo project**, compare the 12
 cases: the circulating load differs by **+44.70** points.
 
 ![Case manager](screenshots/cases.png)
+
+---
+
+## 7a. Compare with MODSIM (Evidence)
+
+Sets BeneSim's stream results beside MODSIM's for the same plant. Choose the plant (a template, with the
+settings of its last run in the Flowsheet studio) and the minerals, press **Download blank form**, copy MODSIM's
+stream values into it and upload it. The cards give the streams and values compared, the mean and largest
+difference and the share within the agreement limit; **Charts** has the parity chart of the solids, **Table** the
+stream matching (editable) and every value compared. docs/MODSIM_MAPPING.md lists every input to set the same
+in MODSIM. Try: **Load example** compares the Attock template with its own results rounded to 4 significant
+figures: 16 of 16 streams, largest difference 0.04154 %.
 
 ---
 
